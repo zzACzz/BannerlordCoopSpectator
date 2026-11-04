@@ -371,6 +371,15 @@ namespace CoopSpectator.Patches
             }
 
 #if !COOPSPECTATOR_DEDICATED
+            if (CoopPreMissionTopologyRuntimeState.TryGetActive(runtimeScene, out var powerTopology, out _) &&
+                CoopBattlePowerNetworkController.SupportsStandardBattleMission(powerTopology.ScenarioContext, runtimeScene))
+            {
+                if (!list.Any(behavior => behavior is CoopBattlePowerNetworkController))
+                    list.Add(new CoopBattlePowerNetworkController());
+                if (!list.Any(behavior => behavior is CoopSpectator.UI.CoopBattlePowerScoreView))
+                    list.Add(new CoopSpectator.UI.CoopBattlePowerScoreView(replaceNativeBattleHeader: true));
+            }
+
             if (ExperimentalFeatures.EnableCustomCoopSelectionOverlay)
             {
                 TryAddBehaviorIfMissing(

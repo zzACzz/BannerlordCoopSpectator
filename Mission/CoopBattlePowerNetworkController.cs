@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using CoopSpectator.Infrastructure;
+using CoopSpectator.Infrastructure.Relief;
+using CoopSpectator.Infrastructure.VillageBattle;
 using CoopSpectator.Network.Messages;
 using TaleWorlds.Core;
 using TaleWorlds.MountAndBlade;
@@ -23,6 +25,17 @@ namespace CoopSpectator.MissionBehaviors
 
         public static CoopBattlePowerState CurrentClientState { get; private set; }
 
+        internal static bool SupportsStandardBattleMission(
+            BattleScenarioContextMessage scenarioContext,
+            string runtimeScene)
+        {
+            return ExactVillageBattleScenarioContract.IsValidatedPreMissionScenario(
+                       scenarioContext, runtimeScene, out _) ||
+                   (!ExactReliefScenarioContract.IsReliefScenario(scenarioContext) &&
+                    ExactLandBattleScenarioContract.IsValidatedPreMissionFieldBattleScenario(
+                        scenarioContext, runtimeScene, out _));
+        }
+
         public override void OnBehaviorInitialize()
         {
             base.OnBehaviorInitialize();
@@ -39,6 +52,15 @@ namespace CoopSpectator.MissionBehaviors
                 Revision = 1
             };
             InitializeServerPower();
+        }
+
+        internal void TrackExistingActiveAgents()
+        {
+            foreach (Agent agent in Mission.Agents)
+            {
+                if (agent.IsActive())
+                    TrackBuiltAgent(agent);
+            }
         }
 
         protected override void AddRemoveMessageHandlers(

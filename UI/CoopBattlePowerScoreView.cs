@@ -17,6 +17,24 @@ namespace CoopSpectator.UI
         private GauntletLayer _layer;
         private GauntletMovieIdentifier _movie;
         private CoopBattlePowerScoreVM _viewModel;
+        private Action<bool> _setNativeBattleHeaderReplaced;
+        private bool _nativeBattleHeaderReplaced;
+
+        public CoopBattlePowerScoreView() : this(false)
+        {
+        }
+
+        internal CoopBattlePowerScoreView(bool replaceNativeBattleHeader)
+        {
+            ReplacesNativeBattleHeader = replaceNativeBattleHeader;
+        }
+
+        internal bool ReplacesNativeBattleHeader { get; }
+
+        internal void BindNativeBattleHeader(Action<bool> setReplaced)
+        {
+            _setNativeBattleHeaderReplaced = setReplaced;
+        }
 
         public override void OnMissionScreenInitialize()
         {
@@ -32,11 +50,25 @@ namespace CoopSpectator.UI
                 return;
             if (_viewModel == null)
                 TryCreateLayer();
-            _viewModel?.Update(CoopBattlePowerNetworkController.CurrentClientState);
+            CoopBattlePowerState state = CoopBattlePowerNetworkController.CurrentClientState;
+            if (ReplacesNativeBattleHeader)
+            {
+                bool replace = _movie != null && _setNativeBattleHeaderReplaced != null &&
+                    CoopBattlePowerContract.CanRender(state);
+                if (replace || _nativeBattleHeaderReplaced)
+                    _setNativeBattleHeaderReplaced?.Invoke(replace);
+                _nativeBattleHeaderReplaced = replace;
+                if (!replace)
+                    state = null;
+            }
+
+            _viewModel?.Update(state);
         }
 
         public override void OnMissionScreenFinalize()
         {
+            _setNativeBattleHeaderReplaced = null;
+            _nativeBattleHeaderReplaced = false;
             ReleaseLayer();
             base.OnMissionScreenFinalize();
         }

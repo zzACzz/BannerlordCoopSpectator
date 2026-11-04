@@ -7374,6 +7374,7 @@ namespace CoopSpectator.MissionBehaviors
                 CoopBattlePhaseRuntimeState.AdvanceToAtLeast(CoopBattlePhase.SideSelection, "dedicated observer mission detected", mission);
             }
 
+            TryEnsureDedicatedObserverBattlePower(mission);
             TryEnsureDedicatedObserverLandBattleMoraleBehaviors(mission);
 
             bool dedicatedObserverOwnsExactSiegeLifecycle =
@@ -7479,6 +7480,35 @@ namespace CoopSpectator.MissionBehaviors
             {
                 ModLogger.Info("CoopMissionSpawnLogic: dedicated observer failed to attach mission behavior: " + ex.Message);
                 return false;
+            }
+        }
+
+        private static void TryEnsureDedicatedObserverBattlePower(Mission mission)
+        {
+            if (mission.GetMissionBehavior<CoopBattlePowerNetworkController>() != null)
+                return;
+
+            BattleSnapshotMessage snapshot = BattleSnapshotRuntimeState.GetCurrent();
+            if (snapshot?.IsPlayerMapEvent != true ||
+                !CoopBattlePowerNetworkController.SupportsStandardBattleMission(snapshot.ScenarioContext, mission.SceneName) ||
+                !ExactLandBattleScenarioContract.IsValidatedScenario(snapshot, mission.SceneName, out _))
+            {
+                return;
+            }
+
+            var controller = new CoopBattlePowerNetworkController();
+            try
+            {
+                mission.AddMissionBehavior(controller);
+                controller.OnAfterMissionCreated();
+                controller.OnBehaviorInitialize();
+                controller.TrackExistingActiveAgents();
+            }
+            catch (Exception ex)
+            {
+                ModLogger.Error("CoopMissionSpawnLogic: could not attach battle power to the standard battle mission.", ex);
+                if (controller.Mission == mission)
+                    mission.RemoveMissionBehavior(controller);
             }
         }
 

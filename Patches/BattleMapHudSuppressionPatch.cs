@@ -3,6 +3,7 @@ using System.Reflection;
 using CoopSpectator.GameMode;
 using CoopSpectator.Infrastructure;
 using CoopSpectator.MissionBehaviors;
+using CoopSpectator.UI;
 using HarmonyLib;
 using TaleWorlds.Engine.GauntletUI;
 using TaleWorlds.GauntletUI.BaseTypes;
@@ -35,6 +36,7 @@ namespace CoopSpectator.Patches
         private static PropertyInfo _warmupInfoTextProperty;
         private static PropertyInfo _isGeneralWarningCountdownActiveProperty;
         private static PropertyInfo _generalWarningCountdownProperty;
+        private static PropertyInfo _showPowerLevelsProperty;
 
         public static void Apply(Harmony harmony)
         {
@@ -138,6 +140,7 @@ namespace CoopSpectator.Patches
             _warmupInfoTextProperty = _hudVmType.GetProperty("WarmupInfoText", InstanceFlags);
             _isGeneralWarningCountdownActiveProperty = _hudVmType.GetProperty("IsGeneralWarningCountdownActive", InstanceFlags);
             _generalWarningCountdownProperty = _hudVmType.GetProperty("GeneralWarningCountdown", InstanceFlags);
+            _showPowerLevelsProperty = _hudVmType.GetProperty("ShowPowerLevels", InstanceFlags);
         }
 
         private static void MissionMultiplayerHudExtensionVM_Constructor_Postfix(object __instance)
@@ -179,7 +182,7 @@ namespace CoopSpectator.Patches
                     return;
                 }
 
-                TryHideNativeTeamBannerWidgets(__result, mission);
+                TryHideNativeTeamBannerWidgets(__result, mission, dataSource);
             }
             catch (Exception ex)
             {
@@ -191,7 +194,8 @@ namespace CoopSpectator.Patches
 
         private static void TryHideNativeTeamBannerWidgets(
             GauntletMovieIdentifier movieIdentifier,
-            Mission mission)
+            Mission mission,
+            ViewModel dataSource)
         {
             object movie = GetPropertyValue(movieIdentifier, "Movie");
             Widget rootWidget = GetPropertyValue(movie, "RootWidget") as Widget;
@@ -213,6 +217,27 @@ namespace CoopSpectator.Patches
             if (!layoutMatches)
             {
                 LogBannerLayoutFailureOnce(mission);
+                return;
+            }
+
+            CoopBattlePowerScoreView powerView = mission.GetMissionBehavior<CoopBattlePowerScoreView>();
+            if (powerView?.ReplacesNativeBattleHeader == true)
+            {
+                // The stock power comparer is a sibling of the banner/score header.
+                Widget nativePower = rootWidget.ChildCount > 5 ? rootWidget.GetChild(5) : null;
+                ListPanel powerContent = nativePower?.ChildCount == 1 ? nativePower.GetChild(0) as ListPanel : null;
+                if (powerContent?.ChildCount != 3 || _showPowerLevelsProperty?.PropertyType != typeof(bool))
+                {
+                    LogBannerLayoutFailureOnce(mission);
+                    return;
+                }
+
+                bool nativeHeaderVisible = headerWidget.IsVisible;
+                powerView.BindNativeBattleHeader(replaced =>
+                {
+                    headerWidget.IsVisible = !replaced && nativeHeaderVisible;
+                    nativePower.IsVisible = !replaced && _showPowerLevelsProperty.GetValue(dataSource) is true;
+                });
                 return;
             }
 
