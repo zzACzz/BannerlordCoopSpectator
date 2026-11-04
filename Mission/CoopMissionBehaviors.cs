@@ -26390,6 +26390,15 @@ namespace CoopSpectator.MissionBehaviors
         private static MaterializedBattleResultEntryRuntimeState TryGetMaterializedBattleResultEntryByAgent(Agent agent, out string entryId)
         {
             entryId = null;
+            if (agent == null || agent.IsMount)
+                return null;
+
+            // A projectile or commander reference can outlive the agent's removal.
+            // Reading that historical identity must not enroll a new spawn or
+            // disturb the live agent that may now own the same numeric index.
+            if (!agent.IsActive())
+                return TryGetHistoricalMaterializedBattleResultEntryByAgent(agent, out entryId);
+
             if (!TryRefreshMaterializedAgentIdentityCache(
                     agent,
                     out entryId,
@@ -26410,6 +26419,45 @@ namespace CoopSpectator.MissionBehaviors
             if (!_materializedBattleResultEntriesByEntryId.TryGetValue(entryId, out MaterializedBattleResultEntryRuntimeState state))
                 return null;
 
+            return state;
+        }
+
+        private static MaterializedBattleResultEntryRuntimeState TryGetHistoricalMaterializedBattleResultEntryByAgent(
+            Agent agent,
+            out string entryId)
+        {
+            entryId = null;
+            if (agent?.Mission == null ||
+                !ReferenceEquals(agent.Mission, _lastMaterializedBattleResultMission))
+            {
+                return null;
+            }
+
+            ExactCampaignArmyBootstrap.TryGetEntryId(agent, out string resolvedEntryId);
+            if (string.IsNullOrWhiteSpace(resolvedEntryId))
+            {
+                CoopExactCampaignHideoutAmbushMissionController.TryResolveSyntheticCampaignIdentity(
+                    agent,
+                    out resolvedEntryId,
+                    out _);
+            }
+
+            if (string.IsNullOrWhiteSpace(resolvedEntryId) &&
+                _materializedAgentInstanceByIndex.TryGetValue(agent.Index, out Agent cachedAgent) &&
+                ReferenceEquals(cachedAgent, agent))
+            {
+                _materializedArmyEntryIdByAgentIndex.TryGetValue(agent.Index, out resolvedEntryId);
+            }
+
+            if (string.IsNullOrWhiteSpace(resolvedEntryId) ||
+                !_materializedBattleResultEntriesByEntryId.TryGetValue(
+                    resolvedEntryId,
+                    out MaterializedBattleResultEntryRuntimeState state))
+            {
+                return null;
+            }
+
+            entryId = resolvedEntryId;
             return state;
         }
 
