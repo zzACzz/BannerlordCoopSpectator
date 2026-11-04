@@ -1,5 +1,42 @@
 # Code Map
 
+Host siege integration11, source-verified2026-11-03:
+- `Campaign/CoopHostSiegeOpening.cs`: detached typed siege-opener reservation,
+  native initializer factory and exact pre-open snapshot admission.
+- `Infrastructure/CoopHostSiegeContract.cs`: pure wall/engine validation and complete
+  side planning before native writes; stage-advance predicate, no native references.
+- `Campaign/SiegeAssault/ExactSiegeAssaultCampaignBattleAdapter.cs`: restored owned
+  campaign stock engine application alongside unchanged mission-backed admission.
+- `Tests/CoopBattleStartup.ContractTests/HostSiegeContractTests.cs`:66 functional
+  detached-data assertions. Native coverage/status: host guide and verification11.
+
+Host participation, source-verified 2026-11-02:
+- `Campaign/CoopHostBattleParticipation.cs`: opt-in transition and restoration owner.
+- `Campaign/CoopHostBattleOpening.cs`, `BattleDetector.HostCheckpoint.cs`: exact
+  field/village pre-open capture and restored native aftermath integration.
+- `Campaign/CoopHostCampaignCheckpoint.cs`: native save/load, schema2 world-owned
+  storage lease/metadata and exact current-runtime restoration.
+- `Infrastructure/CoopHostCampaignCheckpointContract.cs`: schema2 persisted record,
+  versioned native-world storage key, completed replacement and exact resume rules;
+  distinct from runtime result-journal ownership. Native r13 reload/reuse accepted.
+- `Campaign/CoopHostBattleJoin.cs`: native request ownership, strict server matching,
+  release/Logout-to-Idle barrier and explicit-only bounded server-list metadata.
+- `DedicatedServer/CoopCampaignMissionServer.cs`: exact owned native mission flow;
+  shared Start now invokes stock UpdateCustomGameDataOnLobby after options are
+  validated and before physical mission dispatch, preventing stale advertised Map.
+- `Infrastructure/CoopHostBattleParticipationContract.cs`: pure transition decisions
+  and CoopHostPendingTasks, which retains every issued login task until settled.
+- `Multiplayer/Automation/CoopLobbyAutomationDriver.cs`: shared exact native API
+  adapter, including signature-checked public Logout and observed Idle admission.
+- `Tests/CoopBattleStartup.ContractTests/HostBattleParticipationTests.cs` and
+  `Tests/CoopAutomationJoin.ContractTests/Program.cs`: contracts and installed PE
+  ownership/logout/listing-refresh signature verification. No new test project.
+r12 native evidence: `artifacts/runtime/host-field-cycle-r12-20261102/RESULT.md`
+and `field-acceptance.json` record two full base field cycles in one host PID,
+checkpoint reuse, exactly-once aftermath and the user-confirmed second map return.
+No additional source change was needed during these acceptance cycles.
+See [canonical host scope and remaining gates](HOST_CAMPAIGN_BATTLE_PARTICIPATION.md).
+
 b34/r102 candidate (installed for r103 verification): the same water preparation lease now
 tracks initialization-started and consumes exact-scene retirement before a public
 ClearRuntimeGPUMemory(true)/DeleteWaterWakeRenderer pair. MissionView's common

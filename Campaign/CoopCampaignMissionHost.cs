@@ -21,15 +21,92 @@ namespace CoopSpectator.Campaign
         private static string _appliedBattleKey = "";
         private static CoopCampaignReloadFrame _reload;
         private static long _reloadOrdinal;
+        private static CoopHostBattleIdentity _hostCheckpoint;
+        private static bool _holdHostBattle;
         public static bool OwnsCommands => _state != null;
         // A faulted owner must keep command ownership (no legacy fallback), but
         // cannot justify rebuilding a large roster every frame after save reload.
         public static bool CanAttemptBattleStart => _state == null ||
-            (!_faulted && _reload == null && _campaign != null && ReferenceEquals(_campaign, TaleWorlds.CampaignSystem.Campaign.Current));
+            (!_faulted && _reload == null && _hostCheckpoint == null && _campaign != null && ReferenceEquals(_campaign, TaleWorlds.CampaignSystem.Campaign.Current));
+
+        internal static CoopCampaignMissionEnvelope CaptureBattleBinding()
+        {
+            if (!CanAttemptBattleStart || _state?.Dedicated == null || !_state.Dedicated.IsAlive() ||
+                string.IsNullOrEmpty(_state.RosterSha256))
+                throw new InvalidOperationException("The owned dedicated battle binding is unavailable.");
+            return CoopCampaignMissionChannel.Decode(CoopCampaignMissionChannel.Encode(_state));
+        }
+
+        internal static bool OwnsAppliedFollowup(CoopHostBattleIdentity identity) =>
+            identity != null && CanAttemptBattleStart && _state != null && !_finalApplied &&
+            _state.Intent.Session == identity.Session && _state.CampaignId == identity.CampaignId &&
+            _state.BattleInstanceId == identity.BattleInstanceId &&
+            _state.RosterSha256 == identity.RosterSha256 && _appliedBattleKey == identity.RosterSha256;
+
+        internal static void DetachForHostCheckpoint(CoopHostBattleIdentity identity)
+        {
+            var bound = CaptureBattleBinding();
+            if (identity == null || identity.Session != bound.Intent.Session || identity.CampaignId != bound.CampaignId ||
+                identity.BattleId != bound.BattleId || identity.BattleInstanceId != bound.BattleInstanceId ||
+                identity.RosterSha256 != bound.RosterSha256 || _hostCheckpoint != null)
+                throw new InvalidOperationException("Host checkpoint identity does not own this battle.");
+            _hostCheckpoint = identity;
+            _campaign = null; // No live campaign owner survives the normal teardown.
+        }
+
+        internal static void PublishProtectedHostBattle(CoopHostBattleIdentity identity)
+        {
+            if (_hostCheckpoint == null || !_hostCheckpoint.Matches(identity) || !_holdHostBattle)
+                throw new InvalidOperationException("Only the protected checkpoint owner may publish this battle.");
+            _holdHostBattle = false;
+            _nextPulse = 0;
+            Tick();
+        }
+
+        internal static void RebindHostCheckpoint(CoopHostBattleIdentity identity)
+        {
+            if (_hostCheckpoint == null || !_hostCheckpoint.Matches(identity) || _state == null || _reload != null ||
+                TaleWorlds.CampaignSystem.Campaign.Current == null ||
+                !BattleResultWritebackJournalBehavior.TryGetActiveCampaignId(out string campaignId) || campaignId != identity.CampaignId)
+                throw new InvalidOperationException("Restored host campaign binding is unavailable.");
+            _campaign = TaleWorlds.CampaignSystem.Campaign.Current;
+            _hostCheckpoint = null;
+            _holdHostBattle = false;
+            _nextPulse = 0;
+        }
+
+        internal static void AbandonHostCheckpoint(CoopHostBattleIdentity identity)
+        {
+            RebindHostCheckpoint(identity);
+            // A verified restore without an outcome abandons only this owned
+            // server stage through the existing native teardown/reset handshake.
+            _campaign = null;
+            ObserveCampaignLoaded();
+        }
+
+        internal static void CancelPreparedHostBattle(CoopHostBattleIdentity identity = null)
+        {
+            if (!_holdHostBattle || _state == null) return;
+            if (_hostCheckpoint != null)
+            {
+                if (identity == null || !_hostCheckpoint.Matches(identity) ||
+                    TaleWorlds.CampaignSystem.Campaign.Current == null ||
+                    !BattleResultWritebackJournalBehavior.TryGetActiveCampaignId(out string activeId) || activeId != identity.CampaignId) return;
+                _campaign = TaleWorlds.CampaignSystem.Campaign.Current;
+                _hostCheckpoint = null;
+            }
+            _state.BattleId = _state.BattleInstanceId = _state.Scene = _state.GameType = _state.RosterSha256 = "";
+            _state.Intent = new CoopCampaignMissionIntent { Session = _state.Intent.Session };
+            _appliedBattleKey = ""; _finalApplied = true; _holdHostBattle = false;
+            _nextPulse = 0;
+        }
 
         internal static void ObserveCampaignLoaded()
         {
             var campaign = TaleWorlds.CampaignSystem.Campaign.Current;
+            // The checkpoint owner verifies and explicitly rebinds its exact
+            // restored campaign. Ordinary reload must still create a new epoch.
+            if (_hostCheckpoint != null) return;
             if (_state == null || campaign == null || ReferenceEquals(_campaign, campaign)) return;
             if (_state.Dedicated == null || !_state.Dedicated.IsAlive() ||
                 !BattleResultWritebackJournalBehavior.TryGetActiveCampaignId(out string campaignId))
@@ -74,10 +151,12 @@ namespace CoopSpectator.Campaign
             _revision = _pulse = _nextPulse = 0; _faulted = false;
             _appliedBattleKey = ""; _finalApplied = true;
             _reload = null; _reloadOrdinal = 0;
+            _hostCheckpoint = null;
+            _holdHostBattle = false;
             CoopCampaignMissionChannel.HostSession = null;
         }
 
-        public static bool QueueBattle()
+        public static bool QueueBattle(bool publishImmediately = true)
         {
             if (_state == null || !CanAttemptBattleStart) return false;
             try
@@ -97,6 +176,7 @@ namespace CoopSpectator.Campaign
                 _state.BattleId = battle.BattleId; _state.BattleInstanceId = battle.BattleInstanceId;
                 _state.Scene = battle.MultiplayerScene; _state.GameType = battle.MultiplayerGameType;
                 _state.RosterSha256 = key; _state.Intent.BattleKey = key;
+                _holdHostBattle = !publishImmediately;
                 _finalApplied = false;
                 _nextPulse = 0;
                 Tick();
@@ -125,7 +205,7 @@ namespace CoopSpectator.Campaign
             {
                 // Loading temporarily removes/replaces Campaign.Current. Wait for
                 // its session-launched callback instead of faulting the process pair.
-                if (!ReferenceEquals(_campaign, TaleWorlds.CampaignSystem.Campaign.Current)) return;
+                if (_hostCheckpoint == null && !ReferenceEquals(_campaign, TaleWorlds.CampaignSystem.Campaign.Current)) return;
                 if (!_state.Dedicated.IsAlive()) { Fail("dedicated-identity-lost"); return; }
                 if (_reload != null)
                 {
@@ -141,18 +221,18 @@ namespace CoopSpectator.Campaign
                     _appliedBattleKey = ""; _finalApplied = true; _lastIntent = null; _reload = null;
                     ModLogger.Info("CampaignMissionHost: owned-session reset acknowledged; loaded world active.");
                 }
-                if (!BattleResultWritebackJournalBehavior.TryGetActiveCampaignId(out string campaignId) || campaignId != _state.CampaignId)
+                if (_hostCheckpoint == null && (!BattleResultWritebackJournalBehavior.TryGetActiveCampaignId(out string campaignId) || campaignId != _state.CampaignId))
                 { Fail("loaded-campaign-binding-unavailable"); return; }
                 // Once final results are applied, Loot-mode screens are map-backed
                 // read-only presentation too. The existing final/applied-key gates
                 // still forbid returning during an intermediate siege/hideout stage.
-                bool onMap = Mission.Current == null &&
+                bool onMap = _hostCheckpoint == null && Mission.Current == null &&
                     (GameStateManager.Current?.ActiveState is TaleWorlds.CampaignSystem.GameState.MapState ||
                      CoopCampaignAftermathCapture.IsAftermathState(GameStateManager.Current?.ActiveState));
                 bool awaitingBattle = !string.IsNullOrEmpty(_state.Intent.BattleKey) && _appliedBattleKey != _state.Intent.BattleKey;
                 var intent = new CoopCampaignMissionIntent {
                     Session = _state.Intent.Session, BattleKey = _state.Intent.BattleKey ?? "",
-                    Kind = awaitingBattle ? CoopCampaignMissionIntentKind.Battle : onMap && _finalApplied ? CoopCampaignMissionIntentKind.Map : CoopCampaignMissionIntentKind.Hold,
+                    Kind = awaitingBattle && !_holdHostBattle ? CoopCampaignMissionIntentKind.Battle : onMap && _finalApplied ? CoopCampaignMissionIntentKind.Map : CoopCampaignMissionIntentKind.Hold,
                     HostOnGlobalMap = onMap, AftermathApplied = !string.IsNullOrEmpty(_appliedBattleKey),
                     AppliedBattleKey = _appliedBattleKey, FollowupStagePending = !_finalApplied };
                 if (_lastIntent == null || !_lastIntent.SameContent(intent)) _revision = checked(_revision + 1);

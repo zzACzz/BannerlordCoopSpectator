@@ -219,6 +219,8 @@
     <Compile Include="..\Infrastructure\CoopCampaignMissionLifecycle.cs" Link="Infrastructure\CoopCampaignMissionLifecycle.cs" />
     <Compile Include="..\Infrastructure\CoopCampaignMissionOpening.cs" Link="Infrastructure\CoopCampaignMissionOpening.cs" />
     <Compile Include="..\Infrastructure\CoopCampaignMissionChannel.cs" Link="Infrastructure\CoopCampaignMissionChannel.cs" />
+    <Compile Include="..\Infrastructure\CoopHostBattleServerObservation.cs" Link="Infrastructure\CoopHostBattleServerObservation.cs" />
+    <Compile Include="..\Infrastructure\CoopHostBattleServerIdentity.cs" Link="Infrastructure\CoopHostBattleServerIdentity.cs" />
     <Compile Include="CoopCampaignMissionServer.cs" />
     <Compile Include="..\Infrastructure\CoopCampaignMapConversationTableauState.cs" Link="Infrastructure\CoopCampaignMapConversationTableauState.cs" />
     <Compile Include="..\Infrastructure\CoopCampaignMapConversationMissionScene.cs" Link="Infrastructure\CoopCampaignMapConversationMissionScene.cs" />

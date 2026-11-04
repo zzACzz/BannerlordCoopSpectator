@@ -10,6 +10,9 @@ namespace CoopSpectator.Campaign
         private readonly object _sync = new object();
         private string _campaignId;
         private List<string> _consumedResultIds = new List<string>();
+        private List<string> _abandonedHostBattleInstances = new List<string>();
+        private readonly HashSet<string> _abandonedHostBattleInstanceSet = new HashSet<string>(StringComparer.Ordinal);
+        private bool _durableAbandonmentLoaded;
         private readonly HashSet<string> _consumedResultIdSet = new HashSet<string>(StringComparer.Ordinal);
 
         public override void RegisterEvents()
@@ -28,6 +31,8 @@ namespace CoopSpectator.Campaign
 
                 dataStore.SyncData("CoopSpectatorBattleResultCampaignId", ref _campaignId);
                 dataStore.SyncData("CoopSpectatorConsumedBattleResultIds", ref _consumedResultIds);
+                dataStore.SyncData("CoopSpectatorAbandonedHostBattleInstances", ref _abandonedHostBattleInstances);
+                if (dataStore.IsLoading) _durableAbandonmentLoaded = false;
 
                 EnsureCampaignIdLocked();
                 RebuildJournalLocked();
@@ -60,6 +65,37 @@ namespace CoopSpectator.Campaign
 
             lock (behavior._sync)
                 return behavior._consumedResultIdSet.Contains(resultId);
+        }
+
+        internal static bool IsAbandonedHostBattle(string instance)
+        {
+            var behavior = ResolveActiveBehavior();
+            if (behavior == null || string.IsNullOrEmpty(instance)) return false;
+            lock (behavior._sync)
+            {
+                behavior.EnsureCampaignIdLocked();
+                if (!behavior._durableAbandonmentLoaded)
+                {
+                    behavior._abandonedHostBattleInstances.AddRange(CoopHostBattleAbandonmentJournal.Read(
+                        CoopSpectator.Infrastructure.Automation.CoopAutomationRuntimeBridge.ResolveCoopFolderPath(), behavior._campaignId));
+                    behavior.RebuildJournalLocked();
+                    behavior._durableAbandonmentLoaded = true;
+                }
+                return behavior._abandonedHostBattleInstanceSet.Contains(instance);
+            }
+        }
+
+        internal static bool TryAbandonHostBattle(CoopHostBattleIdentity identity)
+        {
+            var behavior = ResolveActiveBehavior();
+            if (behavior == null || identity == null) return false;
+            lock (behavior._sync)
+            {
+                if (behavior._campaignId != identity.CampaignId) return false;
+                behavior._abandonedHostBattleInstances.Add(identity.BattleInstanceId);
+                behavior.RebuildJournalLocked();
+                return behavior._abandonedHostBattleInstanceSet.Contains(identity.BattleInstanceId);
+            }
         }
 
         public static void MarkConsumed(string resultId)
@@ -112,6 +148,10 @@ namespace CoopSpectator.Campaign
 
         private void RebuildJournalLocked()
         {
+            _abandonedHostBattleInstances = CoopBattleResultCampaignGuardContract.NormalizeJournal(
+                _abandonedHostBattleInstances).FindAll(CoopBattleResultCampaignGuardContract.IsValidCampaignId);
+            _abandonedHostBattleInstanceSet.Clear();
+            foreach (string instance in _abandonedHostBattleInstances) _abandonedHostBattleInstanceSet.Add(instance);
             _consumedResultIds = CoopBattleResultCampaignGuardContract.NormalizeJournal(
                 _consumedResultIds);
 

@@ -45,7 +45,7 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
     /// коли `Mission.Current` переходить з null → не-null, // Описуємо основний сигнал
     /// ми відправляємо клієнтам `BATTLE_START:{json}`. // Описуємо результат
     /// </summary> // Завершуємо XML-коментар
-    public sealed class BattleDetector // Оголошуємо sealed сервіс-клас (стан + простий tick)
+    public sealed partial class BattleDetector // Оголошуємо sealed сервіс-клас (стан + простий tick)
     { // Починаємо блок класу
         private const string SyntheticAllCampaignTroopsBattleId = "synthetic_all_campaign_troops";
         private const string SyntheticLiveHeroesBattleId = "synthetic_live_heroes";
@@ -140,6 +140,7 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
             public int MapPatchSceneIndex { get; set; } = -1;
             public float MapPatchNormalizedX { get; set; }
             public float MapPatchNormalizedY { get; set; }
+            public bool IsFixedSiegeScene { get; set; }
             public string Source { get; set; }
         }
 
@@ -1068,7 +1069,7 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
         {
             try
             {
-                CoopBattleResultBridgeFile.BattleResultSnapshot result = CoopBattleResultBridgeFile.ReadResult(logRead: false);
+                CoopBattleResultBridgeFile.BattleResultSnapshot result = _hostRestoredResult ?? CoopBattleResultBridgeFile.ReadResult(logRead: false);
                 if (result == null)
                     return;
 
@@ -3796,7 +3797,7 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
         private void TryHandleBattleResultMissionExit()
         {
             Mission mission = Mission.Current;
-            if (mission == null ||
+            if (mission == null && _hostRestoredResult == null ||
                 GameNetwork.IsClient && !IsHostedLocalCampaignBattleClient() ||
                 TaleWorlds.CampaignSystem.Campaign.Current == null)
                 return;
@@ -3806,7 +3807,7 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
 
             _nextMissionBattleResultPollUtc = DateTime.UtcNow.AddMilliseconds(250);
 
-            CoopBattleResultBridgeFile.BattleResultSnapshot result = CoopBattleResultBridgeFile.ReadResult(logRead: false);
+            CoopBattleResultBridgeFile.BattleResultSnapshot result = _hostRestoredResult ?? CoopBattleResultBridgeFile.ReadResult(logRead: false);
             if (result == null)
                 return;
 
@@ -3891,13 +3892,13 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
                 BattleSnapshotMessage snapshot =
                     BattleSnapshotRuntimeState.GetCurrent() ??
                     BattleSnapshotRuntimeState.GetState()?.Snapshot;
-                if (!ExactSiegeAssaultCampaignBattleAdapter
-                        .TryApplyMissionSiegeEngineResult(
-                            PlayerEncounter.Battle,
-                            snapshot,
-                            mission,
-                            result,
-                            out string siegeAssaultEngineDiagnostics))
+                string siegeAssaultEngineDiagnostics;
+                bool enginesApplied = _hostRestoredResult != null
+                    ? ExactSiegeAssaultCampaignBattleAdapter.TryApplyRestoredCampaignSiegeEngineResult(
+                        PlayerEncounter.Battle, snapshot, result, out siegeAssaultEngineDiagnostics)
+                    : ExactSiegeAssaultCampaignBattleAdapter.TryApplyMissionSiegeEngineResult(
+                        PlayerEncounter.Battle, snapshot, mission, result, out siegeAssaultEngineDiagnostics);
+                if (!enginesApplied)
                 {
                     if (!string.Equals(
                             _lastMissionExitFailedBattleResultKey,
@@ -3917,10 +3918,13 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
             }
             if (useNativeSiegeAmbushAftermath)
             {
-                if (!SiegeAmbushCampaignBattleAdapter.TryApplyMissionSiegeEngineResult(
-                        mission,
-                        result,
-                        out string siegeAmbushEngineDiagnostics))
+                string siegeAmbushEngineDiagnostics;
+                bool enginesApplied = _hostRestoredResult != null
+                    ? ExactSiegeAssaultCampaignBattleAdapter.TryApplyRestoredCampaignSiegeAmbushEngineResult(
+                        currentBattle, currentSnapshot, result, out siegeAmbushEngineDiagnostics)
+                    : SiegeAmbushCampaignBattleAdapter.TryApplyMissionSiegeEngineResult(
+                        mission, result, out siegeAmbushEngineDiagnostics);
+                if (!enginesApplied)
                 {
                     if (!string.Equals(
                             _lastMissionExitFailedBattleResultKey,
@@ -4064,7 +4068,7 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
                             out hideoutNativeAftermathDiagnostics);
                 }
             }
-            bool exitRequested = TryRequestLocalMissionExit(mission, "campaign battle_result bridge");
+            bool exitRequested = _hostRestoredResult != null || TryRequestLocalMissionExit(mission, "campaign battle_result bridge");
             if (exitRequested)
             {
                 bool dedicatedEndMissionRequested = false;
@@ -4943,7 +4947,8 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
                 BattleSnapshotRuntimeState.GetCurrent() ??
                 BattleSnapshotRuntimeState.GetState()?.Snapshot;
             bool hasStrongActiveBattleIdentity =
-                Mission.Current != null &&
+                (Mission.Current != null || _hostRestoredResult != null &&
+                    ReferenceEquals(currentSnapshot, _hostRestoredSnapshot)) &&
                 !string.IsNullOrWhiteSpace(_activeBattleInstanceId) &&
                 !string.IsNullOrWhiteSpace(currentSnapshot?.BattleInstanceId) &&
                 string.Equals(
@@ -4976,7 +4981,8 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
                 hasStrongActiveBattleIdentity,
                 activeBattleInstanceId,
                 requireModernBattleInstanceMatch,
-                BattleResultWritebackJournalBehavior.IsConsumed);
+                BattleResultWritebackJournalBehavior.IsConsumed,
+                BattleResultWritebackJournalBehavior.IsAbandonedHostBattle);
         }
 
         private bool TryEnsureBattleResultApplicationLease(
@@ -5644,12 +5650,27 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
 
             // 1) Scene selection context (campaign battle scene + world map wrapper) // Пояснюємо блок
             CampaignSceneSelectionContext sceneContext = TryBuildCampaignSceneSelectionContextSafe();
+            if (_hostCaptureInitializer.HasValue)
+                sceneContext.BattleSceneName = _hostCaptureInitializer.Value.SceneName;
             message.MapScene = sceneContext?.BattleSceneName ?? "unknown";
             message.WorldMapScene = sceneContext?.WorldMapSceneName ?? "unknown";
             message.MapPatchSceneIndex = sceneContext?.MapPatchSceneIndex ?? -1;
             message.MapPatchNormalizedX = sceneContext?.MapPatchNormalizedX ?? 0f;
             message.MapPatchNormalizedY = sceneContext?.MapPatchNormalizedY ?? 0f;
-            if (CoopHideoutBossPhaseContract.IsSupportedDayHideoutSceneName(message.MapScene))
+            if (_hostCaptureFieldSiege && _hostCaptureInitializer is MissionInitializerRecord fieldSiege)
+            {
+                message.MapPatchNormalizedX = fieldSiege.PatchCoordinates.x;
+                message.MapPatchNormalizedY = fieldSiege.PatchCoordinates.y;
+                message.PatchEncounterDirX = fieldSiege.PatchEncounterDir.x;
+                message.PatchEncounterDirY = fieldSiege.PatchEncounterDir.y;
+                message.HasPatchEncounterDirection = !float.IsNaN(message.PatchEncounterDirX) &&
+                    !float.IsNaN(message.PatchEncounterDirY) &&
+                    !float.IsInfinity(message.PatchEncounterDirX) &&
+                    !float.IsInfinity(message.PatchEncounterDirY) &&
+                    fieldSiege.PatchEncounterDir.LengthSquared > 0.000001f;
+                message.PatchEncounterDirectionSource = "native-field-siege-initializer";
+            }
+            else if (CoopHideoutBossPhaseContract.IsSupportedDayHideoutSceneName(message.MapScene))
             {
                 message.HasPatchEncounterDirection = false;
                 message.PatchEncounterDirX = 0f;
@@ -5662,6 +5683,13 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
                 message.PatchEncounterDirX = 0f;
                 message.PatchEncounterDirY = 0f;
                 message.PatchEncounterDirectionSource = "village-battle-no-map-patch";
+            }
+            else if (sceneContext?.IsFixedSiegeScene == true)
+            {
+                message.HasPatchEncounterDirection = false;
+                message.PatchEncounterDirX = 0f;
+                message.PatchEncounterDirY = 0f;
+                message.PatchEncounterDirectionSource = "fixed-siege-scene-no-map-patch";
             }
             else
             {
@@ -5738,8 +5766,8 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
                         "LordsHall",
                         StringComparison.OrdinalIgnoreCase))
                 {
-                    if (_pendingLordsHallCaptainEntryIds.Count == 0 ||
-                        _pendingLordsHallCaptainCombatGroups.Count == 0)
+                    if (_hostCaptureHall == null && (_pendingLordsHallCaptainEntryIds.Count == 0 ||
+                        _pendingLordsHallCaptainCombatGroups.Count == 0))
                     {
                         CoopBattleResultBridgeFile.BattleResultSnapshot previousStageResult =
                             CoopBattleResultBridgeFile.ReadResult(logRead: false);
@@ -5978,7 +6006,7 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
 
             if (battle?.IsHideoutBattle == true || encounterSettlement?.IsHideout == true || LooksLikeUnsupportedHideoutScene(missionScene))
             {
-                if (HideoutAmbushCampaignBattleAdapter.IsCampaignStage(
+                if (_hostCaptureHideout?.IsNight == true || HideoutAmbushCampaignBattleAdapter.IsCampaignStage(
                         battle,
                         encounterSettlement,
                         Mission.Current))
@@ -6040,6 +6068,8 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
                 missionShellScene,
                 out string missionShell,
                 out _);
+            if (!string.IsNullOrEmpty(_hostCaptureMissionShell))
+                missionShell = _hostCaptureMissionShell;
             var siegeContext = new BattleSiegeContextMessage
             {
                 SiegeSubtype = siegeSubtype ?? string.Empty,
@@ -6151,6 +6181,7 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
             {
                 Mission mission = Mission.Current;
                 object boxedRecord =
+                    (object)_hostCaptureInitializer ??
                     TryGetPropertyValue(mission, "InitializerRecord") ??
                     TryGetPropertyValue(mission, "<InitializerRecord>k__BackingField");
                 if (!(boxedRecord is MissionInitializerRecord record))
@@ -6203,6 +6234,7 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
             {
                 Mission mission = Mission.Current;
                 object boxedRecord =
+                    (object)_hostCaptureInitializer ??
                     TryGetPropertyValue(mission, "InitializerRecord") ??
                     TryGetPropertyValue(mission, "<InitializerRecord>k__BackingField");
                 if (boxedRecord is MissionInitializerRecord record &&
@@ -10207,6 +10239,11 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
             BattleSideSnapshotMessage sideSnapshot,
             string sideId)
         {
+            if (_hostCaptureHideout != null)
+                return _hostCaptureHideout.BuildEntryOrder(sideId, sideSnapshot);
+            if (_hostCaptureHall != null)
+                return _hostCaptureHall.BuildEntryOrder(sideId, sideSnapshot);
+
             var orderedEntryIds = new List<string>();
             if (sideObject == null || sideSnapshot?.Troops == null || sideSnapshot.Troops.Count == 0)
                 return orderedEntryIds;
@@ -11870,9 +11907,18 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
             try
             {
                 Mission mission = Mission.Current;
-                string missionSceneName = mission?.SceneName ?? string.Empty;
+                string missionSceneName = _hostCaptureInitializer?.SceneName ?? mission?.SceneName ?? string.Empty;
                 MapEvent battle = PlayerEncounter.Battle ?? PlayerEncounter.EncounteredBattle ?? MobileParty.MainParty?.MapEvent;
                 Settlement encounterSettlement = ResolveEncounterSettlementSafe(battle);
+
+                if (_hostCaptureHall != null || (_hostCaptureMissionShell != null &&
+                    SiegeAmbushCampaignBattleAdapter.IsCampaignStage(battle, encounterSettlement)))
+                {
+                    context.BattleSceneName = missionSceneName;
+                    context.IsFixedSiegeScene = true;
+                    context.Source = "native-fixed-siege-pre-open-scene";
+                    return context;
+                }
 
                 if (LordsHallCampaignBattleAdapter.IsCampaignStage(battle, encounterSettlement))
                 {
@@ -11918,6 +11964,14 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
                     encounterSettlement?.IsHideout == true;
                 if (isHideoutEncounter)
                 {
+                    if (_hostCaptureHideout != null)
+                    {
+                        context.BattleSceneName = _hostCaptureHideout.Scene;
+                        context.Source = _hostCaptureHideout.IsNight
+                            ? "native-night-hideout-pre-open-scene" : "native-day-hideout-pre-open-scene";
+                        return context;
+                    }
+
                     bool dayContractValid = TryValidateSupportedDayHideoutAssaultMission(
                         mission,
                         out string dayHideoutDiagnostics);
@@ -11945,8 +11999,15 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
                     return context;
                 }
 
-                bool useMissionSceneForSiegeAssault =
-                    ShouldUseMissionSceneForSiegeAssault(battle, encounterSettlement, missionSceneName);
+                if (ShouldUseMissionSceneForSiegeAssault(battle, encounterSettlement, missionSceneName))
+                {
+                    // A fixed settlement scene must never acquire field patch
+                    // coordinates or a field encounter direction downstream.
+                    context.BattleSceneName = missionSceneName;
+                    context.IsFixedSiegeScene = true;
+                    context.Source = "mission-scene-siege-assault";
+                    return context;
+                }
 
                 if (battle != null &&
                     encounterSettlement?.IsVillage == true &&
@@ -11989,13 +12050,6 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
                 object mapPatch = getMapPatchAtPosition.Invoke(mapSceneWrapper, mapPatchArgs);
                 if (mapPatch == null)
                 {
-                    if (useMissionSceneForSiegeAssault)
-                    {
-                        context.BattleSceneName = missionSceneName;
-                        context.Source = "mission-scene-siege-assault/map-patch-null";
-                        return context;
-                    }
-
                     context.BattleSceneName = string.IsNullOrWhiteSpace(context.WorldMapSceneName) ? "unknown" : context.WorldMapSceneName;
                     context.Source = "map-patch-null";
                     return context;
@@ -12013,13 +12067,6 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
                 {
                     context.MapPatchNormalizedX = mapPatchNormalizedX;
                     context.MapPatchNormalizedY = mapPatchNormalizedY;
-                }
-
-                if (useMissionSceneForSiegeAssault)
-                {
-                    context.BattleSceneName = missionSceneName;
-                    context.Source = "mission-scene-siege-assault/map-patch";
-                    return context;
                 }
 
                 if (sceneModel == null)

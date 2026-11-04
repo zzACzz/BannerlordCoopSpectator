@@ -52,6 +52,11 @@ namespace CoopSpectator.Campaign
             _campaign = TaleWorlds.CampaignSystem.Campaign.Current;
             _nextTick = 0;
         }
+        internal static void SuspendForHostCheckpoint()
+        {
+            // Retain process-pair/run identity, release the unloaded world.
+            _campaign = null;
+        }
         internal static void Tick()
         {
             if (_binding == null || _ownerThread != System.Threading.Thread.CurrentThread.ManagedThreadId) return;
@@ -60,7 +65,7 @@ namespace CoopSpectator.Campaign
             _nextTick = now + Math.Max(1, Stopwatch.Frequency / 10);
             try
             {
-                if (!ReferenceEquals(_campaign, TaleWorlds.CampaignSystem.Campaign.Current)) return;
+                if (_campaign == null || !ReferenceEquals(_campaign, TaleWorlds.CampaignSystem.Campaign.Current)) return;
                 if (_binding.Dedicated == null) return; // Failed/unattached launch retains no cross-campaign reference.
                 if (now >= _nextLivenessCheck)
                 {

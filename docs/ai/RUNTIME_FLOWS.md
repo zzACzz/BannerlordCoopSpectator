@@ -1,5 +1,67 @@
 # Runtime Flows
 
+Fixed standard siege context correction12/source-verified2026-11-03: the existing
+guarded city-scene selection returns BEFORE GetMapPatchAtPosition, leaving index-1,
+coords0/0 and IsFixedSiegeScene=true. Payload uses that same flag to avoid field
+direction resolution. This corrects actual r18 rejection with patch100; no guard
+relaxation. Field/relief and prior village/hideout/ambush/hall branches retained.
+Build/contracts pass; exact native repeat is prepared as r19, not yet accepted.
+
+Host siege source-verified2026-11-03/integration11: typed standard on-walls siege
+opener -> detached initializer/shell/wall/engine capture -> existing protected
+checkpoint/unload/owned join -> native Idle -> exact restored campaign -> both-side
+engine plan -> stock SiegeEvent state setter -> existing encounter result/journal.
+Only stock player-attacker victory advances the unchanged on-walls stage. No host
+takeover for hall/ambush/sally/relief; siege native/multi-stage proof remains pending.
+See HOST_CAMPAIGN_BATTLE_PARTICIPATION.md and verification11 RESULT for boundaries.
+
+Approved correction10: when a projectile/captain/commander query names an inactive
+agent, result lookup reads same-mission historical identity and the existing entry
+without refreshing live index maps or registering a spawn. The active path remains.
+This preserves a delayed arrow after its owner's terminal event without clearing
+that removal or displacing a new agent that reused the index. Both builds/27
+canonical projects/compiled purity gates pass; r16 native ordering acceptance pending.
+
+r15 follow-up: ordinary reload in the same host/dedicated -> fresh field snapshot
+with correct patch99/direction -> own join -> user combat/victory -> actual native
+Idle -> exact current checkpoint restore ->1 additional consumption -> user-confirmed
+loot/map passed.2 total completions. This admits scene/lifecycle behavior only;
+separate field result-counter finding is open. See the counter note and r15 field proof.
+
+r14 native village boundary is REJECTED: pre-open initializer overrides only the
+scene AFTER TryBuildCampaignSceneSelectionContextSafe falls back to field patch95.
+The resulting empire_village_004/VillageBattle context fails exact village
+materialization, so mission join succeeds while interactive readiness stays Loading.
+Approved correction09 now resolves the exact pre-open scene before selecting the
+complete scene context; readiness/equipment validation is unchanged. Both builds/
+all27 canonical projects pass. r15 native village raid passed coherent capture,
+interactive combat/attacker victory, native Idle/exact restore, once-only aftermath
+and continued raiding. Other64 saves unchanged; roles stay open for the pending
+current-candidate field regression. See r14 FIX_PLAN/RESULT and r15 RESULT/acceptance.
+Native connected pre-battle failure recovery did restore the exact
+checkpoint without an outcome, completed it and durably abandoned the failed instance.
+
+Host participation, source-verified 2026-11-02: opt-in field/village pre-open ->
+fresh owned checkpoint -> campaign unload -> apply native mission options -> stock
+UpdateCustomGameDataOnLobby -> native owned StartMission -> bound readiness -> native
+login -> exact server selection -> one join -> authoritative result -> all issued
+requests settled -> owned mission/network closed -> public Logout -> native Idle
+acknowledged -> exact checkpoint restored -> native aftermath once. Failure uses
+durable abandoned-instance rejection before ordinary result audit is released.
+r11 proves two native Logout/Idle acknowledgements, same-PID failure returns and
+fresh second login. It isolated stale advertised Map despite correct physical
+scene. r12 then confirms the stock listing refresh, exact own join and two complete
+base field victories in the same host/dedicated processes, including player
+knockout, native Logout/Idle, checkpoint reuse and once-only aftermath/map return.
+The user confirmed the second loot/map sequence. Other scenarios and broader
+failure outcomes remain open; r12 is now closed with verified cleanup. Schema2
+checkpoint flow now resolves the stable serialized native-world key before files/
+unload, retains runtime result identity and verifies schema/key in native metadata
+on exact resume. Source/contracts and native r13 ordinary reload/reuse pass with
+fresh journal identities, two full field cycles and no old replay. Roles remain
+open at r13 acceptance; consult exact current identities before cleanup. See the
+[canonical host flow and remaining gates](HOST_CAMPAIGN_BATTLE_PARTICIPATION.md).
+
 Current b34/r102 candidate (installed for r103 verification): canonical module admission -> current
 ready scene -> validated public water shader flag -> once-only stock wake setup.
 At common owned map release, after actor retirement but before layer removal:

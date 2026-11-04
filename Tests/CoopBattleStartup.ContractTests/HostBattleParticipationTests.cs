@@ -1,0 +1,332 @@
+using System;
+using CoopSpectator.Infrastructure;
+
+internal static class HostBattleParticipationTests
+{
+    private static int _assertions;
+
+    internal static void Run()
+    {
+        HappyPath();
+        DelayedJoinIsOneShot();
+        LateConnectionCannotReviveExpiredJoin();
+        ForeignBattleCannotAcknowledgeAnything();
+        FailedJoinMustQuiesceBeforeRestore();
+        CancellationBeforeProtectionCannotPublish();
+        CancellationWithProtectionAcknowledgementRestores();
+        LostResultNeverInventsOutcome();
+        ResultReplacementIsTerminalForApplication();
+        AftermathContextLossCannotRetry();
+        CompletedStageCannotJoinAgain();
+        IdentityAndClockValidation();
+        CheckpointCannotAccumulateOrReplaceUserSaves();
+        CheckpointResumeRequiresFreshExactBytes();
+        CheckpointStorageSurvivesOldSaveReloadWithoutSharingResults();
+        CheckpointRejectsAmbiguousWorldsAndForeignRecords();
+        EveryIssuedNativeRequestMustSettle();
+        Console.WriteLine("Host participation invariants: " + _assertions + " assertions passed.");
+    }
+
+    private static void EveryIssuedNativeRequestMustSettle()
+    {
+        var tasks = new CoopHostPendingTasks();
+        var first = new System.Threading.Tasks.TaskCompletionSource<bool>();
+        var second = new System.Threading.Tasks.TaskCompletionSource<bool>();
+        Equal(true, tasks.Settled);
+        tasks.Add(first.Task); tasks.Add(first.Task); tasks.Add(second.Task);
+        second.SetResult(true);
+        Equal(false, tasks.Settled); // A newer completed request cannot hide the older one.
+        tasks.ClearCompleted();
+        Equal(false, tasks.Settled);
+        first.SetResult(true);
+        Equal(true, tasks.Settled);
+        Equal(false, tasks.Failed);
+        tasks.ClearCompleted();
+        var cancelled = new System.Threading.Tasks.TaskCompletionSource<bool>();
+        tasks.Add(cancelled.Task); cancelled.SetCanceled();
+        Equal(true, tasks.Settled); Equal(true, tasks.Failed);
+        tasks.ClearCompleted(); Equal(false, tasks.Failed);
+    }
+
+    private sealed class Harness
+    {
+        internal readonly CoopHostBattleIdentity Identity = Id();
+        internal readonly CoopHostBattleParticipationContract Owner;
+        internal readonly CoopHostBattleObservation Observation;
+        internal double Time;
+        internal Harness()
+        {
+            Owner = new CoopHostBattleParticipationContract(Identity, 10);
+            Observation = new CoopHostBattleObservation { Identity = Identity, DedicatedAlive = true };
+        }
+        internal CoopHostBattleDecision Tick()
+        { Observation.Sequence++; Time += 0.01; return Owner.Step(Observation, Time); }
+        internal void Join()
+        {
+            Equal(CoopHostBattleAction.ProtectCampaign, Tick().Action);
+            Observation.ProgressProtected = true;
+            Equal(CoopHostBattleAction.PublishBattle, Tick().Action);
+            Observation.DedicatedBattleReady = true;
+            Equal(CoopHostBattleAction.JoinOwnedBattle, Tick().Action);
+        }
+        internal void Battle()
+        { Join(); Observation.ConnectedToExpectedBattle = true; Tick(); }
+    }
+
+    private static void HappyPath()
+    {
+        var run = new Harness(); run.Battle();
+        run.Time += 10000;
+        Equal(CoopHostBattleAction.Wait, run.Tick().Action); // Long battle is permitted.
+        run.Observation.AuthoritativeResultId = "result-1";
+        Equal(CoopHostBattleAction.ReleaseNetwork, run.Tick().Action);
+        Equal(CoopHostBattleAction.Wait, run.Tick().Action);
+        run.Observation.NetworkReleased = true;
+        Equal(CoopHostBattleAction.RestoreCampaign, run.Tick().Action);
+        run.Observation.CampaignRestored = true;
+        var apply = run.Tick();
+        Equal(CoopHostBattleAction.ApplyResult, apply.Action);
+        Equal("result-1", apply.ResultId);
+        Equal(CoopHostBattleAction.Wait, run.Tick().Action);
+        run.Observation.JournaledResultId = "another-result";
+        Equal(CoopHostBattleAction.Wait, run.Tick().Action);
+        run.Observation.JournaledResultId = "result-1"; run.Tick();
+        Equal(CoopHostBattlePhase.Completed, run.Owner.Phase);
+    }
+
+    private static void DelayedJoinIsOneShot()
+    {
+        var run = new Harness(); run.Join();
+        for (int i = 0; i < 200; i++) Equal(CoopHostBattleAction.Wait, run.Tick().Action);
+        run.Time += 11;
+        Equal(CoopHostBattleAction.Wait, run.Tick().Action);
+        Equal(CoopHostBattleAction.ReleaseNetwork, run.Tick().Action);
+        Equal(CoopHostBattlePhase.ReleasingNetwork, run.Owner.Phase);
+    }
+
+    private static void ForeignBattleCannotAcknowledgeAnything()
+    {
+        var run = new Harness(); run.Join();
+        var foreign = new CoopHostBattleObservation { Identity = Id(), Sequence = 900,
+            ConnectedToExpectedBattle = true, NetworkReleased = true, CampaignRestored = true,
+            AuthoritativeResultId = "foreign-result", JournaledResultId = "foreign-result" };
+        Equal(CoopHostBattleAction.Wait, run.Owner.Step(foreign, run.Time + 1).Action);
+        Equal(CoopHostBattlePhase.Joining, run.Owner.Phase);
+        run.Time += 2;
+        run.Observation.ConnectedToExpectedBattle = true; run.Tick();
+        Equal(CoopHostBattlePhase.InBattle, run.Owner.Phase);
+        Equal(CoopHostBattleAction.Wait, run.Tick().Action);
+    }
+
+    private static void LateConnectionCannotReviveExpiredJoin()
+    {
+        var run = new Harness(); run.Join();
+        run.Time += 11;
+        run.Observation.ConnectedToExpectedBattle = true;
+        Equal(CoopHostBattleAction.Wait, run.Tick().Action);
+        Equal(CoopHostBattlePhase.ReleasingNetwork, run.Owner.Phase);
+        Equal(CoopHostBattleAction.ReleaseNetwork, run.Tick().Action);
+        Equal("native-transition-timeout", run.Owner.FailureReason);
+    }
+
+    private static void FailedJoinMustQuiesceBeforeRestore()
+    {
+        var run = new Harness(); run.Join();
+        run.Observation.Failed = true;
+        Equal(CoopHostBattleAction.ReleaseNetwork, run.Tick().Action);
+        run.Observation.CampaignRestored = true;
+        for (int i = 0; i < 20; i++) Equal(CoopHostBattleAction.Wait, run.Tick().Action);
+        Equal(CoopHostBattlePhase.ReleasingNetwork, run.Owner.Phase);
+        run.Observation.NetworkReleased = true;
+        Equal(CoopHostBattleAction.Wait, run.Tick().Action);
+        Equal(CoopHostBattlePhase.RecoveryHold, run.Owner.Phase);
+    }
+
+    private static void CancellationBeforeProtectionCannotPublish()
+    {
+        var run = new Harness(); run.Observation.Cancelled = true;
+        Equal(CoopHostBattleAction.Wait, run.Tick().Action);
+        Equal(CoopHostBattlePhase.RecoveryHold, run.Owner.Phase);
+    }
+
+    private static void CancellationWithProtectionAcknowledgementRestores()
+    {
+        var run = new Harness(); run.Tick();
+        run.Observation.ProgressProtected = true; run.Observation.Cancelled = true;
+        Equal(CoopHostBattleAction.RestoreCampaign, run.Tick().Action);
+    }
+
+    private static void LostResultNeverInventsOutcome()
+    {
+        var run = new Harness(); run.Battle(); run.Observation.DedicatedAlive = false;
+        Equal(CoopHostBattleAction.ReleaseNetwork, run.Tick().Action);
+        run.Observation.NetworkReleased = true;
+        Equal(CoopHostBattleAction.RestoreCampaign, run.Tick().Action);
+        run.Observation.CampaignRestored = true;
+        Equal(CoopHostBattleAction.Wait, run.Tick().Action);
+        Equal(CoopHostBattlePhase.RecoveryHold, run.Owner.Phase);
+        run.Observation.AuthoritativeResultId = "late-result";
+        Equal(CoopHostBattleAction.Wait, run.Tick().Action);
+    }
+
+    private static void ResultReplacementIsTerminalForApplication()
+    {
+        var run = new Harness(); run.Battle();
+        run.Observation.AuthoritativeResultId = "result-1"; run.Tick();
+        run.Observation.AuthoritativeResultId = "result-2"; run.Tick();
+        run.Observation.NetworkReleased = true; run.Tick();
+        run.Observation.CampaignRestored = true;
+        Equal(CoopHostBattleAction.Wait, run.Tick().Action);
+        Equal(CoopHostBattlePhase.RecoveryHold, run.Owner.Phase);
+    }
+
+    private static void AftermathContextLossCannotRetry()
+    {
+        var run = new Harness(); run.Battle();
+        run.Observation.AuthoritativeResultId = "result-1"; run.Tick();
+        run.Observation.NetworkReleased = true; run.Tick();
+        run.Observation.CampaignRestored = true;
+        Equal(CoopHostBattleAction.ApplyResult, run.Tick().Action);
+        run.Observation.NetworkReleased = false;
+        Equal(CoopHostBattleAction.Wait, run.Tick().Action);
+        Equal(CoopHostBattlePhase.RecoveryHold, run.Owner.Phase);
+    }
+
+    private static void CompletedStageCannotJoinAgain()
+    {
+        var run = new Harness(); run.Battle();
+        run.Observation.AuthoritativeResultId = "r"; run.Tick();
+        run.Observation.NetworkReleased = true; run.Tick();
+        run.Observation.CampaignRestored = true; run.Tick();
+        run.Observation.JournaledResultId = "r"; run.Tick();
+        for (int i = 0; i < 20; i++) Equal(CoopHostBattleAction.Wait, run.Tick().Action);
+    }
+
+    private static void IdentityAndClockValidation()
+    {
+        bool rejected = false;
+        try { new CoopHostBattleIdentity("session", "campaign", "b", "instance", "hash"); }
+        catch (ArgumentException) { rejected = true; }
+        Equal(true, rejected);
+        var run = new Harness(); run.Tick();
+        Equal(CoopHostBattleAction.Wait, run.Owner.Step(run.Observation, double.NaN).Action);
+        Equal(CoopHostBattlePhase.RecoveryHold, run.Owner.Phase);
+    }
+
+    private static void CheckpointCannotAccumulateOrReplaceUserSaves()
+    {
+        var prior = CheckpointRecord(Id(), true);
+        Equal(true, CoopHostCampaignCheckpointContract.CanReplace(CheckpointWorld, false, null, null));
+        Equal(false, CoopHostCampaignCheckpointContract.CanReplace(CheckpointWorld, true,
+            null, prior.SaveSha256)); // Existing user/unowned save.
+        prior.Completed = false;
+        Equal(false, CoopHostCampaignCheckpointContract.CanReplace(CheckpointWorld, true, prior, prior.SaveSha256));
+        prior.Completed = true;
+        Equal(false, CoopHostCampaignCheckpointContract.CanReplace(CheckpointWorld, true, prior, new string('B', 64)));
+        Equal(false, CoopHostCampaignCheckpointContract.CanReplace(CheckpointWorld, false, prior, null));
+        Equal(true, CoopHostCampaignCheckpointContract.CanReplace(CheckpointWorld, true, prior, prior.SaveSha256));
+    }
+
+    private static void CheckpointResumeRequiresFreshExactBytes()
+    {
+        var expected = Id();
+        var record = CheckpointRecord(expected, false);
+        Equal(true, Resume(expected, record));
+        Equal(false, CoopHostCampaignCheckpointContract.CanResume(expected, record, record.SaveSha256,
+            CheckpointWorld, expected.CampaignId, expected.BattleInstanceId, false));
+        Equal(false, CoopHostCampaignCheckpointContract.CanResume(expected, record, new string('D', 64),
+            CheckpointWorld, expected.CampaignId, expected.BattleInstanceId, true));
+        var older = new CoopHostBattleIdentity(expected.Session, expected.CampaignId, expected.BattleId,
+            Guid.NewGuid().ToString("N"), expected.RosterSha256);
+        Equal(false, Resume(expected, CheckpointRecord(older, false)));
+        Equal(false, CoopHostCampaignCheckpointContract.CanResume(expected, record, record.SaveSha256,
+            CheckpointWorld, Id().CampaignId, expected.BattleInstanceId, true));
+        Equal(false, CoopHostCampaignCheckpointContract.CanResume(expected, record, record.SaveSha256,
+            CheckpointWorld, expected.CampaignId, older.BattleInstanceId, true));
+        Equal(false, CoopHostCampaignCheckpointContract.CanResume(expected, record, record.SaveSha256,
+            "OtherWorld12", expected.CampaignId, expected.BattleInstanceId, true));
+        record.Completed = true;
+        Equal(false, Resume(expected, record)); // Completed work cannot be restored/replayed.
+    }
+
+    private const string CheckpointWorld = "AbCdEf012345";
+
+    private static CoopHostCampaignCheckpointRecord CheckpointRecord(CoopHostBattleIdentity identity, bool completed) =>
+        new CoopHostCampaignCheckpointRecord {
+            Schema = CoopHostCampaignCheckpointContract.Schema,
+            StorageKey = CoopHostCampaignCheckpointContract.StorageKey(CheckpointWorld), UniqueGameId = CheckpointWorld,
+            SaveName = CoopHostCampaignCheckpointContract.SaveName(CheckpointWorld), SaveSha256 = new string('C', 64),
+            Session = identity.Session, CampaignId = identity.CampaignId, BattleId = identity.BattleId,
+            BattleInstanceId = identity.BattleInstanceId, RosterSha256 = identity.RosterSha256, Completed = completed,
+            ManagerType = "native-manager", OriginalSaveSlot = "ordinary-save"
+        };
+
+    private static bool Resume(CoopHostBattleIdentity identity, CoopHostCampaignCheckpointRecord record) =>
+        CoopHostCampaignCheckpointContract.CanResume(identity, record, record.SaveSha256,
+            CheckpointWorld, identity.CampaignId, identity.BattleInstanceId, true);
+
+    private static void CheckpointStorageSurvivesOldSaveReloadWithoutSharingResults()
+    {
+        // Pin the persisted v2 key format; accidental algorithm/casing changes
+        // would otherwise silently start accumulating new slots after upgrades.
+        Equal("9D6E9B42CA2F6FA93EE7DF8AD154FD281343D137D639E08C27765728AEB31CFD",
+            CoopHostCampaignCheckpointContract.StorageKey(CheckpointWorld));
+        var beforeReload = Id();
+        var afterReload = Id(); // An old ordinary save has no serialized journal ID.
+        var prior = CheckpointRecord(beforeReload, true);
+        var next = CheckpointRecord(afterReload, false);
+        Equal(prior.StorageKey, next.StorageKey);
+        Equal(prior.SaveName, next.SaveName);
+        Equal(true, CoopHostCampaignCheckpointContract.CanReplace(CheckpointWorld, true, prior, prior.SaveSha256));
+        Equal(true, Resume(afterReload, next));
+        prior.Completed = false;
+        Equal(false, Resume(afterReload, prior)); // Same storage owner grants no result/resume authority.
+        var owner = new CoopHostBattleParticipationContract(afterReload, 10);
+        var stale = new CoopHostBattleObservation { Identity = beforeReload, Sequence = 1, DedicatedAlive = true,
+            AuthoritativeResultId = "old-result", JournaledResultId = "old-result", CampaignRestored = true };
+        Equal(CoopHostBattleAction.Wait, owner.Step(stale, 0).Action);
+        Equal(CoopHostBattlePhase.ProtectingCampaign, owner.Phase); // Foreign facts cannot advance the new run.
+        Equal(false, next.SaveName == CoopHostCampaignCheckpointContract.SaveName("OtherWorld12"));
+        Equal(false, next.SaveName == CoopHostCampaignCheckpointContract.SaveName(CheckpointWorld.ToUpperInvariant()));
+        Equal(false, next.SaveName.Contains(afterReload.CampaignId));
+    }
+
+    private static void CheckpointRejectsAmbiguousWorldsAndForeignRecords()
+    {
+        foreach (string world in new[] { null, "", "oldSave", "OLDSAVE", " " + CheckpointWorld,
+            "../campaign1", "AbCdEf01234\n", "AbCdEf01234é", new string('A', 256) })
+        {
+            bool rejected = false;
+            try { CoopHostCampaignCheckpointContract.SaveName(world); }
+            catch (ArgumentException) { rejected = true; }
+            Equal(true, rejected);
+            Equal(false, CoopHostCampaignCheckpointContract.CanReplace(world, false, null, null));
+        }
+        foreach (Action<CoopHostCampaignCheckpointRecord> corrupt in new Action<CoopHostCampaignCheckpointRecord>[] {
+            r => r.Schema = 0, r => r.Schema = 1, r => r.Schema = 3,
+            r => r.StorageKey = null, r => r.StorageKey = new string('0', 64),
+            r => r.UniqueGameId = "OtherWorld12", r => r.SaveName = "ordinary-save",
+            r => r.SaveName = "coop_host_" + r.CampaignId, r => r.SaveSha256 = null,
+            r => r.SaveSha256 = new string('Z', 64), r => r.Session = null,
+            r => r.CampaignId = null, r => r.BattleId = null,
+            r => r.BattleInstanceId = null, r => r.RosterSha256 = null })
+        {
+            var identity = Id();
+            var record = CheckpointRecord(identity, true);
+            corrupt(record);
+            Equal(false, CoopHostCampaignCheckpointContract.CanReplace(CheckpointWorld, true, record, record.SaveSha256));
+            record.Completed = false;
+            Equal(false, Resume(identity, record));
+        }
+    }
+
+    private static CoopHostBattleIdentity Id() => new CoopHostBattleIdentity(Guid.NewGuid().ToString("N"),
+        Guid.NewGuid().ToString("N"), "exact-field", Guid.NewGuid().ToString("N"), new string('A', 64));
+
+    private static void Equal<T>(T expected, T actual)
+    {
+        _assertions++;
+        if (!Equals(expected, actual)) throw new InvalidOperationException(
+            "Host participation invariant: expected " + expected + ", actual " + actual);
+    }
+}

@@ -4,6 +4,9 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Reflection.Emit;
+using System.Reflection.Metadata;
+using System.Reflection.Metadata.Ecma335;
+using System.Reflection.PortableExecutable;
 using System.Threading.Tasks;
 using CoopSpectator.Infrastructure;
 using CoopSpectator.Infrastructure.Automation;
@@ -32,8 +35,11 @@ internal static class Program
             ValidateTerminalStates();
             ValidateStrictAtomicStatusWrite();
             ValidateNetworkMainAssemblyResolution();
+            ValidateInstalledNativeTypeOwners();
+            ValidateInstalledNativeAdvertisementRoute();
             ValidateLobbyStateAssemblyResolution();
             ValidatePlatformLoginContextAndInvocation();
+            ValidatePlatformLogoutWaitsForNativeIdle();
             ValidateOneShotPlatformLoginControllerGuard();
             ValidateNetworkHandoffPatchOwnership();
             Console.WriteLine("Coop automation join contract tests passed.");
@@ -289,6 +295,8 @@ internal static class Program
 
     private static void ValidateLobbyStateAssemblyResolution()
     {
+        Assert(CoopLobbyAutomationDriver.LobbyStateAssemblyName == "TaleWorlds.MountAndBlade.Multiplayer",
+            "Installed 1.4.8 declares LobbyState in the Multiplayer assembly, despite its namespace.");
         AssemblyBuilder wrongAssembly = DefineTypeAssembly(
             "TaleWorlds.MountAndBlade.ContractTest",
             CoopLobbyAutomationDriver.LobbyStateTypeName);
@@ -300,16 +308,97 @@ internal static class Program
             wrongAssemblyFailure.Contains(CoopLobbyAutomationDriver.LobbyStateAssemblyName),
             "LobbyState resolution must reject a type from the wrong assembly.");
 
-        AssemblyBuilder multiplayerAssembly = DefineTypeAssembly(
+        AssemblyBuilder ownerAssembly = DefineTypeAssembly(
             CoopLobbyAutomationDriver.LobbyStateAssemblyName,
             CoopLobbyAutomationDriver.LobbyStateTypeName);
         Assert(
             CoopLobbyAutomationDriver.TryResolveLobbyStateType(
-                new Assembly[] { wrongAssembly, multiplayerAssembly },
+                new Assembly[] { wrongAssembly, ownerAssembly },
                 out Type resolvedType,
                 out string resolutionFailure) &&
             string.Equals(resolvedType?.FullName, CoopLobbyAutomationDriver.LobbyStateTypeName, StringComparison.Ordinal),
             "LobbyState must resolve from TaleWorlds.MountAndBlade.Multiplayer, but failed with: " + resolutionFailure);
+    }
+
+    private static void ValidateInstalledNativeTypeOwners()
+    {
+        // Explicit native validation reads PE metadata without loading the game
+        // or resolving/executing its dependencies. Pure contracts stay portable.
+        string root = Environment.GetEnvironmentVariable("BANNERLORD_GAME_ROOT");
+        if (string.IsNullOrWhiteSpace(root))
+            return;
+        string core = Path.Combine(root, "bin", "Win64_Shipping_Client", "TaleWorlds.MountAndBlade.dll");
+        string multiplayer = Path.Combine(root, "Modules", "Multiplayer", "bin", "Win64_Shipping_Client",
+            "TaleWorlds.MountAndBlade.Multiplayer.dll");
+        AssertNativeOwner(core, "NetworkMain", CoopLobbyAutomationDriver.NetworkMainAssemblyName, true);
+        AssertNativeOwner(core, "LobbyState", null, false);
+        AssertNativeOwner(multiplayer, "LobbyState", CoopLobbyAutomationDriver.LobbyStateAssemblyName, true);
+        AssertNativeOwner(multiplayer, "NetworkMain", null, false);
+        ValidateNativeLogoutSignature(Path.Combine(root, "bin", "Win64_Shipping_Client", "TaleWorlds.MountAndBlade.Diamond.dll"));
+        Console.WriteLine("Installed native NetworkMain/LobbyState type ownership verified from PE metadata.");
+    }
+
+    private static void ValidateInstalledNativeAdvertisementRoute()
+    {
+        string root = Environment.GetEnvironmentVariable("BANNERLORD_DEDICATED_SERVER_ROOT");
+        if (string.IsNullOrWhiteSpace(root))
+        {
+            Console.WriteLine("Installed native advertisement signature: Not Run (no explicit dedicated root).");
+            return;
+        }
+        string path = Path.Combine(root, "bin", "Win64_Shipping_Server", "TaleWorlds.MountAndBlade.ListedServer.dll");
+        using var file = File.OpenRead(path);
+        using var pe = new PEReader(file);
+        MetadataReader metadata = pe.GetMetadataReader();
+        Assert(metadata.GetString(metadata.GetAssemblyDefinition().Name) == "TaleWorlds.MountAndBlade.ListedServer",
+            "Advertisement owner must be the installed ListedServer assembly.");
+        TypeDefinition manager = metadata.TypeDefinitions.Select(metadata.GetTypeDefinition).Single(type =>
+            metadata.GetString(type.Namespace) == "TaleWorlds.MountAndBlade.ListedServer" &&
+            metadata.GetString(type.Name) == "ServerSideIntermissionManager");
+        MethodDefinition update = manager.GetMethods().Select(metadata.GetMethodDefinition).Single(method =>
+            metadata.GetString(method.Name) == "UpdateCustomGameDataOnLobby");
+        Assert((update.Attributes & (MethodAttributes.MemberAccessMask | MethodAttributes.Static)) == MethodAttributes.Private &&
+            metadata.GetBlobBytes(update.Signature).SequenceEqual(new byte[] { 0x20, 0x00, 0x01 }) && update.RelativeVirtualAddress != 0,
+            "The stock advertisement route must be an implemented private instance void method with no arguments.");
+        Console.WriteLine("Installed native listed-server advertisement signature verified from PE metadata.");
+    }
+
+    private static void ValidateNativeLogoutSignature(string path)
+    {
+        using var file = File.OpenRead(path);
+        using var pe = new PEReader(file);
+        MetadataReader metadata = pe.GetMetadataReader();
+        TypeDefinition client = metadata.TypeDefinitions.Select(metadata.GetTypeDefinition).Single(type =>
+            metadata.GetString(type.Namespace) == "TaleWorlds.MountAndBlade.Diamond" && metadata.GetString(type.Name) == "LobbyClient");
+        MethodDefinition logout = client.GetMethods().Select(metadata.GetMethodDefinition).Single(method =>
+            metadata.GetString(method.Name) == "Logout" && (method.Attributes & MethodAttributes.MemberAccessMask) == MethodAttributes.Public);
+        BlobReader signature = metadata.GetBlobReader(logout.Signature);
+        byte header = signature.ReadByte();
+        Assert((header & 0x20) != 0 && (header & 0x1f) == 0 && signature.ReadCompressedInteger() == 1 &&
+            signature.ReadByte() == 0x01 && signature.ReadByte() == 0x12,
+            "The actual native Logout must be an instance void method with one class argument.");
+        int argument = signature.ReadCompressedInteger();
+        Assert((argument & 3) == 1 && signature.RemainingBytes == 0, "Logout must reference exactly one external native class.");
+        TypeReference reason = metadata.GetTypeReference(MetadataTokens.TypeReferenceHandle(argument >> 2));
+        Assert(metadata.GetString(reason.Namespace) == "TaleWorlds.Localization" && metadata.GetString(reason.Name) == "TextObject",
+            "The actual native logout reason must be TextObject, not an assumed similarly named overload.");
+        Console.WriteLine("Installed native LobbyClient.Logout(TextObject) signature verified from PE metadata.");
+    }
+
+    private static void AssertNativeOwner(string path, string name, string expectedAssembly, bool expectedDefinition)
+    {
+        using var file = File.OpenRead(path);
+        using var pe = new PEReader(file);
+        MetadataReader metadata = pe.GetMetadataReader();
+        string assembly = metadata.GetString(metadata.GetAssemblyDefinition().Name);
+        bool defines = metadata.TypeDefinitions.Any(handle =>
+        {
+            TypeDefinition type = metadata.GetTypeDefinition(handle);
+            return metadata.GetString(type.Namespace) == "TaleWorlds.MountAndBlade" && metadata.GetString(type.Name) == name;
+        });
+        Assert(defines == expectedDefinition, path + " has unexpected ownership of " + name + ".");
+        if (expectedDefinition)
+            Assert(assembly == expectedAssembly, name + " native assembly is " + assembly + ", resolver expects " + expectedAssembly + ".");
     }
 
     private static void ValidatePlatformLoginContextAndInvocation()
@@ -417,6 +506,30 @@ internal static class Program
                 out _) &&
             identityFailureCode == "PlatformLoginLobbyClientMismatch",
             "The active LobbyState client must be reference-equal to NetworkMain.GameClient.");
+    }
+
+    private static void ValidatePlatformLogoutWaitsForNativeIdle()
+    {
+        var client = new FakeLobbyClient { CurrentState = "AtLobby" };
+        Assert(!CoopLobbyAutomationDriver.IsPlatformSessionReleased(client),
+            "An authenticated lobby still owns a session after physical network teardown.");
+        Assert(CoopLobbyAutomationDriver.TryStartPlatformLogout(client, out string failure) &&
+            client.LogoutCalls == 1 && client.LastLogoutReason == null, "Native logout must be issued without a popup reason: " + failure);
+        Assert(!CoopLobbyAutomationDriver.IsPlatformSessionReleased(client),
+            "Issuing Logout is not an acknowledgement of disconnection.");
+        foreach (string state in new[] { "Working", "Connected", "SessionRequested", "WaitingToJoinCustomGame", "InCustomGame", "AtLobby" })
+        {
+            client.CurrentState = state;
+            Assert(!CoopLobbyAutomationDriver.IsPlatformSessionReleased(client), "Unsettled native session: " + state);
+        }
+        client.CurrentState = "Idle";
+        Assert(CoopLobbyAutomationDriver.IsPlatformSessionReleased(client), "Native Idle acknowledges release.");
+        Assert(CoopLobbyAutomationDriver.TryStartPlatformLogout(client, out _) && client.LogoutCalls == 1,
+            "An already released client must not receive another Logout.");
+        Assert(CoopLobbyAutomationDriver.IsPlatformSessionReleased(null), "No issued native client has no session to release.");
+        Assert(!CoopLobbyAutomationDriver.TryStartPlatformLogout(null, out _), "A missing client cannot receive a command.");
+        Assert(!CoopLobbyAutomationDriver.TryStartPlatformLogout(new WrongLogoutShape(), out _),
+            "A similarly named method with the wrong native signature must fail closed.");
     }
 
     private static void ValidateOneShotPlatformLoginControllerGuard()
@@ -568,6 +681,15 @@ internal static class Program
     private sealed class FakeLobbyClient
     {
         public string CurrentState { get; set; }
+        public int LogoutCalls { get; private set; }
+        public TaleWorlds.Localization.TextObject LastLogoutReason { get; private set; }
+        public void Logout(TaleWorlds.Localization.TextObject reason) { LogoutCalls++; LastLogoutReason = reason; }
+    }
+
+    private sealed class WrongLogoutShape
+    {
+        public string CurrentState => "AtLobby";
+        public void Logout(string reason) { throw new InvalidOperationException("Wrong native signature invoked."); }
     }
 
     private sealed class FakeLobbyState
@@ -608,3 +730,5 @@ internal static class Program
         public FakeGameStateManager GameStateManager { get; set; }
     }
 }
+
+namespace TaleWorlds.Localization { public sealed class TextObject { } }

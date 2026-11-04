@@ -1,5 +1,306 @@
 # AI Knowledge Base
 
+2026-11-04 CURRENT. The approved r21 land scenario build is installed. Both builds
+and all 27 contract projects passed. The test queue lists nine land scenarios.
+Eight have available save files, including the verified village copy. Relief
+requires a matching save. Native r21 acceptance is pending. See
+[r21 queue and status](../../artifacts/runtime/host-all-land-r21-20261104/LIVE_STATE.md).
+
+2026-11-03 CURRENT. The r19 Zeonica attacker assault passed with 2000 concurrent
+agents and one result application after campaign return. Both roles closed.
+The approved r20 daytime hideout path is installed for the selected-roster test.
+Both builds and 27 contract projects passed. Live hideout verification is pending.
+See [r20 status](../../artifacts/runtime/host-hideout-day-r20-20261103/LIVE_STATE.md)
+and [r19 siege result](../../artifacts/runtime/host-siege-scene-r19-20261103/RESULT.md).
+
+2026-11-03 CURRENT: approved siege scene correction12 IMPLEMENTED; r19 PREPARED,
+native repeat pending. Fixed siege selection returns before map-patch lookup and
+the same context flag suppresses field direction. Only BattleDetector changed
+17added/16removed vs fresh preimage; guard/counter/field predicate retained. Builds
+77/49warnings0errors,focused388+66,canonical27/27,compiled counter guards pass.
+r18 CLOSED naturally/all65 saves unchanged/no checkpoint or2000 materialization.
+Client50F466/DS38A711 staged with45 fresh preimages/all65 unchanged/locks released;
+actual PS5.1/7 launch preflight/readiness pass. User asked to launch r19 manually.
+Read [verification12](../../artifacts/verification/host-siege-scene-20261103-12/RESULT.md)
+and [r19 current state](../../artifacts/runtime/host-siege-scene-r19-20261103/LIVE_STATE.md).
+Older r18 open-role/pending-approval/prepared notes below are historical.
+
+2026-11-03 CURRENT r18 native attempt REJECTED before checkpoint/unload. Exact
+host101104/DS92328 remain OPEN, session7cc0b6f255f8424a9d4536430103ad55. Zeonica
+attacker UI2045v577/budget2000. Fixed empire_town_d incorrectly retains field patch100,
+coords/direction; host guard stops mixed capture. All65 saves unchanged/no new
+current-session checkpoint/prior service completed. No2000-agent battle or hang
+reproduction yet. Read [r18 RESULT](../../artifacts/runtime/host-siege-cycle-r18-20261103/RESULT.md)
+and [proposed correction](../../artifacts/runtime/host-siege-cycle-r18-20261103/siege-01/capture-rejection/FIX_PLAN.md).
+Source correction pending explicit approval; do not replace live DLLs or start a
+second game. Earlier prepared/zero-role notes below are superseded.
+
+2026-11-03 CURRENT: approved host siege integration11 is implemented and r18 PREPARED,
+native pending. Typed standard on-walls openers/detached state and validated stock
+restored-engine writeback added; field/village/counter source retained. Both isolated
+builds77/49 warnings0errors;388+66 focused assertions and canonical11b27/27 pass.
+ClientCF998B/dedicated38A711 staged with45 preimages/all65 saves unchanged/locks
+released. User selected Осада міста and explicitly waived smaller siege prerequisite.
+First manual launch failed before game creation due artifact UTF-8/JSON-array5.1
+compatibility; corrected, actual5.1/7 preflight+readiness pass,zero roles at verification.
+Read [verification11](../../artifacts/verification/host-siege-20261103-11/RESULT.md)
+and [r18 current state](../../artifacts/runtime/host-siege-cycle-r18-20261103/LIVE_STATE.md).
+Actual2000, siege aftermath/multi-stage and prior two-client hang remain unverified.
+Older notes stating siege integration is absent or awaiting approval are superseded.
+
+2026-11-03 CURRENT: r17 CLOSED after2/2 targeted attempts.5v7 and9v7 victories on
+unchanged correction10 passed normal counts/Idle/exact restore/once-only aftermath,
+user-confirmed loot/map; strict delayed-hit proof INCONCLUSIVE both.0 single-member
+post-terminal projectile events; pooled timing pairs2/1 ambiguous. All64 ordinary
+saves unchanged,total65,current completed service06B772...AE3A,candidate retained,
+zero roles/no forced stop/no rollback. Read r17 RESULT/LIVE_STATE/closure.json.
+User proposes moving observation into other battles/large sieges (2000). Host siege
+pre-open integration is absent; existing siege aftermath needs a mission. Native
+event cap16384 and pooled attacker identity limit observation. New concrete plan
+awaits approval; no source/build/environment changes for siege work yet.
+
+2026-11-03 CURRENT: targeted r17 field-01 normal victory cycle PASS, delayed hit
+INCONCLUSIVE. Same new host111088/dedicated73228,session5908cefbe98a453e83713dc25198cb3c
+remain open. Actual5v7/battle_terrain_n,counts5/7/OtherRemoved0, native Idle/exact
+restore/one consumption,user-confirmed prisoners/loot/map,other64 saves unchanged.
+Completed current service9CBC1C...5CCD. Artifact admission corrected to accept3
+individual opposing archers and exclude2 pooled entries; initial nominal4/all7
+assumption was too strict. Strict delayed-hit checker/source/build unchanged.
+Opening binding observed during mission; roster/checkpoint copies explicitly postbattle.
+User asked to reload original in SAME game/server,stop before Attack for second/final
+attempt. Read r17 LIVE_STATE/field-01 RESULT; no qualifying native bug pass yet.
+
+2026-11-03 CURRENT: user-approved targeted delayed-hit r17 PREPARED, not launched.
+Unchanged correction10 clientCE60D7/server38A711, validated source/full27 evidence,
+45 fresh preimages/all65 saves unchanged, completed predecessorBBA4E3...F36E7 copied,
+zero real roles and released shared install locks. No source/build/diagnostic changes.
+Strict checker unchanged: actual r15 duplicate rejected; all3 r16 no-event results
+remain inconclusive. Target boundary admits original4v7/seven individual archers,
+rejects later7v7/village fixtures. At most2 native attempts; keep another opponent
+alive so the delayed hit arrives before battle end. Manual fresh startup pending.
+Read artifacts/runtime/host-delayed-hit-r17-20261103/PLAN,PREPARATION,LIVE_STATE and
+the [counter finding](HOST_BATTLE_RESULT_COUNTER_FINDING_2026-11-03.md) before action.
+Native qualifying delayed-hit acceptance is still PENDING, no performance claim.
+
+2026-11-03 CURRENT: r16 CLOSED, three native cycles on correction10 accepted for
+scene/lifecycle/ordinary accounting: field4v7 defeat/captivity, field7v7 victory,
+then village Raid28v41/empire_village_004 victory. Same host102808/dedicated95596;
+each reached native Idle before exact restore and consumed its result exactly once.
+All entry counts agree,OtherRemoved0. User confirmed each applicable aftermath.
+The qualifying single-NPC post-terminal projectile case remains INCONCLUSIVE;
+pooled village entry events cannot identify an individual delayed projectile owner.
+See [counter finding](HOST_BATTLE_RESULT_COUNTER_FINDING_2026-11-03.md), r16 RESULT,
+LIVE_STATE and per-cycle acceptance. Both roles closed; exact unchanged temporary
+village fixture removed, all64 ordinary saves unchanged,total65/one v2 service.
+Completed serviceBBA4E3...F36E7 and clientCE60D7/server38A711 retained, no rollback.
+No measured CPU/RAM/GPU comparison or full defect/feature acceptance.
+
+Historical preparation and earlier current notes below are superseded by this entry.
+
+2026-11-03 CURRENT: user-approved counter correction10 IMPLEMENTED and r16 PREPARED.
+Inactive result lookup now reads existing same-mission/exact-origin history without
+registration/counter/cache writes; live enrollment/index reuse behavior is retained.
+Both isolated10 builds PASS77/49 warnings,0 errors; full canonical10 PASS27/27;
+compiled read-only inactive-path checks PASS both candidates. Old4328 and the actual
+r15 delayed-hit result remain red. Native qualifying delayed-hit/field/village
+acceptance is PENDING. ClientCE60D7/server38A711 installed after zero-role checks,
+45 fresh preimages/all65 saves unchanged; locks released, no automatic game launch.
+Read r16 PLAN/LIVE_STATE and verification10 RESULT before action. Original small
+fight unchanged; user-overwritten Атака на поселення is preserved, not a fresh
+precombat village fixture. No Goal/commit/package/default enablement.
+
+Root cause resolved from r15 events: archer wounded112.73125, arrow hits112.94993;
+old querying re-enrolled the inactive owner after live cache cleanup. See the
+updated counter finding for exact evidence, source/compiled chain and limitations.
+r15 roles are now CLOSED (closure.json).63/64 field-baseline files unchanged at
+closure; the user saved the village-named ordinary slot. Completed service verified,
+no generic rollback. Historical open-role/unresolved notes below are superseded.
+
+2026-11-03 CURRENT: r15 base village raid AND current-candidate field scene/lifecycle
+regression accepted in the SAME host110636/dedicated77424; roles remain open.
+Village28v41 -> actual ordinary reload -> field4v7/battle_terrain_n/patch99 with
+direction. Both victories, native Idle/exact restore,1 result consumption per
+transition, completed stable-world service and user-confirmed aftermath passed.
+Field user confirmed prisoners/loot/map. Other64 FIELD-baseline files unchanged,
+total65; one ordinary file changed during user save/reload BEFORE that baseline
+and its current bytes are preserved. Service now completed SHA4F01F7...0C945.
+Field result-counter discrepancy remains OPEN: one NPC snapshot1/counter2,
+OtherRemoved1; only1 exact pre-spawn call logged, no extra physical fighter proven.
+Do not claim full exact ledger fidelity. Read
+[counter finding](HOST_BATTLE_RESULT_COUNTER_FINDING_2026-11-03.md), r15 RESULT,
+field-regression/acceptance.json and LIVE_STATE before acting. No new source fix.
+
+Historical r15 village acceptance:
+Same host110636/dedicated77424, empire_village_004/Raid28v41. Fresh native capture
+has index-1/coordinates0/0/no field direction; exact equipment17 accepted entries,
+69 materialized agents, interactive user combat and attacker victory. Native
+Logout/Idle -> exact checkpoint restore ->1 consumed audit/1 completed transition.
+User confirmed prisoners/loot/raid continuation; native raiding menu also observed.
+Existing v2 service intentionally overwritten/completed (SHA204CB5...718B); other64
+prior saves unchanged,total65. Field regression was subsequently checked above.
+Its predecessor service/all65 hashes are preserved under r15/field-regression;
+user asked to save needed progress, load original test smal fight in the SAME game
+and stop before Attack7v. See r15 RESULT/village-acceptance/LIVE_STATE and real roles.
+
+Approved village correction09 is implemented and installed for r15.
+Only runtime edit: BattleDetector.TryBuildCampaignSceneSelectionContextSafe reads
+the owned pre-open initializer scene before selecting the complete scene context.
+Both isolated09 builds PASS77/49 warnings, zero errors; full canonical09 PASS27/27.
+ClientDA19FB/server4328 staged with45 fresh controlled preimages; all65 saves
+unchanged during preparation, shared locks released, no automatic game launch.
+Native village raid acceptance passed; other village situations/maps/outcomes,
+remaining scenarios and full ledger fidelity are not inferred.
+See artifacts/verification/host-village-20261102-09/RESULT.md. No Goal/commit/release.
+
+r14 village test FAILED interactive readiness; both roles CLOSED.
+Exact empire_village_004/Raid28v41 joined and its full snapshot was acknowledged,
+but captured village data retained field patch95. The existing village/equipment
+contract correctly blocks readiness. Root cause: native pre-open initializer is
+used only after scene/patch selection. See r14 RESULT, FIX_PLAN and captured red
+fixture. r14 made no source fix; the subsequent approved09 correction is above.
+Native Idle/exact checkpoint restore without outcome passed before closure;
+checkpoint completed, failed instance durably abandoned,0 results consumed. Other64
+prior saves unchanged; existing owned v2 service intentionally overwritten,total65.
+Late own result retained privately and not applied. Accepted DEF52E/4328 retained.
+
+Historical r14 preparation: user requested base village acceptance. Fresh preparation
+verifies unchanged accepted clientDEF52E/dedicated4328,45 controlled preimages/all65
+save hashes and released shared installation locks, without replacing binaries or
+launching. User asked to manually launch r14 Start-Host-Canary.cmd, load original
+Атака на поселення and reach its village battle-start choice without opening it.
+Read r14 PLAN/LIVE_STATE, expected-checkpoint.json and real roles before action.
+Exactly one existing world-owned v2 service is expected to change; other64 files
+must remain unchanged. r13 is CLOSED via
+closure.json; accepted installation retained for r14, no preimage rollback.
+
+r13 schema2 checkpoint reload/reuse NATIVELY ACCEPTED.
+Same host67300/dedicated46764: two full field victories separated by an actual
+ordinary reload, fresh journal IDs, SAME v2 storage/name, exact restore and one
+consumption per result. User confirmed both loot/map returns. All64 prior saves
+unchanged; count64 ->65 ->65, exactly1 v2 service. Read r13 RESULT/LIVE_STATE and
+reload-acceptance.json/real identities before acting. Roles subsequently closed;
+all64 prior files unchanged at closure, accepted binaries retained for r14.
+ClientDEF52E/dedicated4328; both isolated08 builds pass
+77/49 warnings, zero errors; targeted388 assertions and all27 canonical08b projects
+pass. A stable native-world key owns storage while runtime result identity stays
+unchanged. Native ordinary-save reload acceptance passed. Staging protected64
+saves/43 preimages; no game was
+launched by staging. r12 is CLOSED: all63 prior saves unchanged,29 files restored
+or preserved, service saves/evidence retained. No Goal, commit or release.
+
+r12 TWO BASE FIELD CYCLES ACCEPTED. Same host111816/
+dedicated112020, clientDB3A/server4328.4v7 then13v16: own join -> user plays Yorig ->
+authoritative victory -> native Logout/Idle -> same-PID restore -> aftermath once
+-> global map. Player knockout also exercised in battle2. Same service overwritten;
+all63 prior saves unchanged, total64. User confirmed second loot/map return and
+explicitly resumed after Esc. Cleanup subsequently completed. Read r12 RESULT.md, LIVE_STATE.md,
+field-acceptance.json and actual role identities before any action.
+Both isolated07 builds/all27 c7 contracts pass. Accepted native field coverage is
+two victories, including player knockout; all-nine/Naval land, broader failure,
+complete XP/event fidelity, ambiguous legacy IDs and performance gates
+remain open. Host participation remains default-off. No Goal or release.
+
+Historical status snapshots below are superseded by the current note above.
+
+r11 CLOSED; both native logouts reached Idle before restoring
+the campaign, and the second transition authenticated freshly in the same PID.
+Server discovery now has an exact cause: own name/session/port/mode match, but
+advertised Map=empire_town_d instead of battle_terrain_n. No join issued.
+All62 prior saves unchanged;29 files restored/preserved, clientDB3A retained and
+dedicated b34 restored; no roles. See r11 RESULT and the current host guide.
+New source adds the stock native listing refresh before owned StartMission;
+both07 builds/all27 c7 contracts PASS, first native publication/join/full field
+cycle accepted; second result/all-nine/Naval/failure/performance gates remain open.
+r10 CLOSED. Automatic native login reached AtLobby, but exact
+server selection never matched; no battle join issued. Two failure recoveries in
+one host PID reused one service slot. All61 pre-existing saves unchanged;29 files
+restored/preserved. Client272344F6...44A0D4A retained; both dedicated copies b34.
+No game roles remain. See [current host guide](HOST_CAMPAIGN_BATTLE_PARTICIPATION.md)
+and artifacts/runtime/host-field-cycle-r10-20261102/RESULT.md.
+ClientDB3ADAF0...169E2D has bounded r11 native release acceptance: explicit native
+Logout -> Idle before teardown, all-issued-request tracking, bounded opt-in server
+metadata. No full host battle,
+all-nine/Naval/two-successful-cycle/performance acceptance. No Goal or release.
+
+Historical status snapshots below are superseded by the current note above.
+
+2026-11-02 CURRENT CORRECTION: r9 CLOSED, one manually started host81836 and owned
+DS113440. Steam running=True at ALL five native boundaries. Checkpoint, exact
+server readiness and same-PID failure recovery passed; login was NOT issued.
+8197 introduced the WRONG LobbyState assembly resolver. Actual installed metadata
+proves LobbyState belongs to TaleWorlds.MountAndBlade.Multiplayer, while NetworkMain
+belongs to TaleWorlds.MountAndBlade. Earlier "core LobbyState" claims are incorrect.
+Corrected source builds as client272344F6...44A0D4A (NOT installed); dedicated1F31.
+Native PE-metadata red/green regression and both builds PASS. Canonical c5 was
+interrupted without a result; c5b rerun must be checked. r9 cleanup verifies60
+pre-existing saves unchanged and29 restored/preserved files. Installed client8197,
+both DS restored to b34. Read r9 RESULT/LIVE_STATE and native ownership correction.
+No game roles remain. No full battle/all-nine/Naval/performance acceptance; no Goal.
+This current note supersedes all older current/type-owner assertions below.
+
+2026-11-02 LATEST: manual unchanged BAT control r7 PASSED native AtLobby with
+client8197 in89576; user closed it. Tools r8 repeated four observed Steam values
+but still failed login; all60 saves/all10 files unchanged, owned game closed.
+No final startup cause established; do not attempt security/job bypass or native
+Steam reinitialization. r9 is STAGED for manual host campaign startup, client8197
+and both dedicated1F31 with fresh preimages, all27 c4 PASS. User asked to open
+Start-Host-Canary.cmd, load test smal fight and reach Attack without pressing it.
+Check r9 owned-process.json, LIVE_STATE.md and REAL roles; no second game launch.
+Full battle/all-nine/Naval/performance acceptance remains OPEN. No Goal active.
+This current note supersedes older current facts below.
+
+2026-11-02 CURRENT: r4/r5/r6 and the successful stock Steam control are CLOSED.
+Client8197BB96...14B2B7 is installed; both dedicated copies remain b34. Both isolated
+builds and all27 canonical c4 projects PASS. Native acceptance of the latest early
+login ownership fix and the full host battle remains OPEN. Stock multiplayer via
+Steam reached AtLobby in PID117748, running the actual game inside Launcher.exe.
+Direct startup with process-only SteamAppId and the full unchanged installed BAT
+started from tools both reproduced Steam-not-running; neither fixed the failure.
+r6 cleanup verifies all60 saves and all10 controlled files unchanged, no game roles.
+The user is asked to launch the SAME installed BAT manually with Base selected and
+leave its one game open, to distinguish execution context from module behavior.
+Read host-platform-login-r5 and host-bat-login-r6 RESULT/cleanup before another run.
+Do not modify Steam registry, inject arbitrary launch context or infer a cause from
+the stale registry PID (also present during successful stock login). No Goal active.
+This entry supersedes stale current facts below.
+
+ACTUAL CURRENT: host field retry r4 ACTIVE, PID87416, one host only. Read
+artifacts/runtime/host-field-cycle-r4-20261102/LIVE_STATE.md and actual roles first.
+Client CD17CBC7...E7F7EE6 and both dedicated copies1F31B3EE...5982F1 staged with fresh
+preimages after both builds/all27 c3 projects passed. Source includes late-result
+quarantine and owned-login-feedback cleanup. Native acceptance still pending.
+r3 idle cycle passed again, reused the same service slot;57 ordinary saves and six
+configs unchanged. Steam API was unavailable BEFORE and throughout the mode cycle;
+the user restarted Steam. Do not attribute that existing failure to teardown.
+This current entry supersedes all closed/installed facts below. No Goal is active.
+
+2026-11-02 latest: host field canary r2 CLOSED and rejected for full acceptance.
+Exact4v7 pre-open capture/save/owned dedicated setup and same-PID checkpoint return
+worked, but native Steam login failed. A late empty server-finalizer result was
+wrongly admitted by the ordinary audit after recovery. Source now adds durable
+abandoned-instance rejection and exact login-feedback cleanup; native proof pending.
+All58 pre-existing saves verified unchanged;29 preimages restored/verified. Client
+rolled back to A7B70DCF...C33B69; both dedicated copies to b34. No game roles remain.
+Read artifacts/runtime/host-field-cycle-r2-20261102/RESULT.md and cleanup.json.
+Next bounded explicit platform trace must distinguish pre-existing login failure
+from mode-teardown effects. Full battle/all-nine/Naval acceptance remains OPEN.
+This entry supersedes older installed/live facts below. No Goal is active.
+
+2026-11-02 current host participation: service-checkpoint route APPROVED. Actual
+base native mode cycle PASS in PID103676, then graceful closure; six configs and
+57 ordinary saves unchanged. Installed client A7B70DCF...C33B69 is the default-off
+probe candidate (b34 preimage retained); dedicated remains b34. Later source adds
+opt-in field/village battle integration and bound server acknowledgements, still
+under implementation/acceptance. Full host battle cycle and Naval coverage NOT
+proven. Read HOST_CAMPAIGN_BATTLE_PARTICIPATION.md and r1 RESULT before runtime work.
+No Goal is active. Older status notes below are historical.
+2026-11-01 host participation: exact 1.4.8 lifecycle/catalog investigation and
+uncalled pure transition/checkpoint contracts are documented in
+[HOST_CAMPAIGN_BATTLE_PARTICIPATION.md](HOST_CAMPAIGN_BATTLE_PARTICIPATION.md).
+No native host transition or save/load adapter is active; installed b34 remains
+the runtime baseline. The same-process reusable-checkpoint alternative is under
+discussion. Normal approval mode applies; no Goal is active.
+
 2026-10-31 CHECKPOINT / b34 two-PC test baseline: user authorized committing and
 pushing the accumulated source and creating a fresh local test archive. The
 earlier archive hold is superseded for this creation; archive upload/publication

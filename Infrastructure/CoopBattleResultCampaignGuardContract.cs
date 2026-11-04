@@ -14,7 +14,8 @@ namespace CoopSpectator.Infrastructure
         RejectCampaignMismatch = 6,
         RejectInvalidResultId = 7,
         RejectMissingStrongLegacyBattleIdentity = 8,
-        RejectBattleInstanceMismatch = 9
+        RejectBattleInstanceMismatch = 9,
+        RejectAbandonedBattleInstance = 10
     }
 
     public sealed class CoopBattleResultCampaignEvaluation
@@ -142,7 +143,8 @@ namespace CoopSpectator.Infrastructure
             bool hasStrongActiveBattleIdentity,
             string activeBattleInstanceId,
             bool requireModernBattleInstanceMatch,
-            Func<string, bool> isAlreadyApplied)
+            Func<string, bool> isAlreadyApplied,
+            Func<string, bool> isAbandonedBattleInstance = null)
         {
             if (!hasActiveCampaign || !TryNormalizeGuidN(activeCampaignId, out string normalizedActiveCampaignId))
             {
@@ -173,6 +175,9 @@ namespace CoopSpectator.Infrastructure
                 if (!IsValidResultId(resultId))
                     return Reject(CoopBattleResultCampaignDecision.RejectInvalidResultId);
 
+                if (isAbandonedBattleInstance != null && isAbandonedBattleInstance(resultBattleInstanceId))
+                    return Reject(CoopBattleResultCampaignDecision.RejectAbandonedBattleInstance);
+
                 if (requireModernBattleInstanceMatch &&
                     !BattleInstancesMatch(resultBattleInstanceId, activeBattleInstanceId))
                 {
@@ -192,6 +197,8 @@ namespace CoopSpectator.Infrastructure
             }
 
             string legacyJournalKey;
+            if (isAbandonedBattleInstance != null && isAbandonedBattleInstance(resultBattleInstanceId))
+                return Reject(CoopBattleResultCampaignDecision.RejectAbandonedBattleInstance);
             if (!string.IsNullOrWhiteSpace(resultId))
             {
                 if (!IsValidResultId(resultId))

@@ -149,6 +149,9 @@
     <Compile Include="MissionOpeningTests.cs" />
     <Compile Include="..\..\Infrastructure\CoopCampaignMissionOpening.cs" Link="CoopCampaignMissionOpening.cs" />
     <Compile Include="MissionChannelTests.cs" />
+    <Compile Include="HostServerObservationTests.cs" />
+    <Compile Include="..\..\Infrastructure\CoopHostBattleServerObservation.cs" Link="CoopHostBattleServerObservation.cs" />
+    <Compile Include="..\..\Infrastructure\CoopHostBattleServerIdentity.cs" Link="CoopHostBattleServerIdentity.cs" />
     <Compile Include="..\..\Infrastructure\CoopCampaignMissionChannel.cs" Link="CoopCampaignMissionChannel.cs" />
     <Compile Include="..\..\Infrastructure\CoopCampaignMissionLifecycle.cs" Link="CoopCampaignMissionLifecycle.cs" />
     <Compile Include="..\..\Infrastructure\CoopCampaignMapConversationVisualLifetime.cs" Link="CoopCampaignMapConversationVisualLifetime.cs" />

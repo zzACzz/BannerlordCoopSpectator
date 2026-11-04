@@ -18,6 +18,7 @@ internal static class Program
             VisualTickReadinessTests.Run();
             NavalWaterPreparationTests.Run();
             MissionReloadTests.Run();
+            HostServerObservationTests.Run();
             CraftedVisualResourceTests.Run();
             SettlementMenuTests.Run();
             AutoBattlePresentationTests.Run();

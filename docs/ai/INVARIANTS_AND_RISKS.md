@@ -1,5 +1,80 @@
 # Invariants and Risks
 
+Correction12/source-verified2026-11-03: a fixed siege scene must be selected with
+its complete context before any field patch lookup; changing only its name leaves
+dangerous mixed data. A single context flag also suppresses field direction. Keep
+the exact host guard and existing guarded siege predicate; never apply this flag
+to normal field/relief fallback. r18 red evidence preserved, both builds/contracts
+pass, native field/village/siege regression of12 remains pending in r19.
+
+Host siege integration11/source-verified2026-11-03: require exact current standard
+on-walls scene/shell/side/walls/engine identities before publishing/unloading. After
+restore, validate both sides and stock active-slot cardinality before any engine
+mutation; never retry a partially thrown native setter. Existing restoration owner
+holds failures. Hall/ambush/sally/relief takeover and full siege outcomes remain
+unverified. Actual2000 concurrency requires native counts, not a roster/budget label.
+No new hot-path diagnostics. External private dump collection can pause the owned
+process and consume gigabytes; keep identity/free-space bounds and never auto-upload.
+See r18 LIVE_STATE and host guide for exact current runtime status.
+
+Counter correction10 invariant: reading an inactive projectile owner/captain/commander
+must not register a spawn, increment materialized/active counts, reset terminal
+guards or overwrite the live mapping of a reused index. Historical entry resolution
+requires the same mission and exact origin or an identical cached Agent reference.
+The real r15 arrow hit0.21868s after its owner's wound. Preserve damage/progression;
+reject re-enrollment rather than discarding late events or capping valid spawns.
+Both builds/all27 canonical projects/compiled purity checks pass; native r16 delayed
+hit and field/village gates remain pending. No new runtime diagnostics/native writes.
+
+2026-11-03: r15 village and field scene/lifecycle transitions pass in the same roles,
+but field result counters are not fully accepted. One NPC snapshot1/materialized2/
+OtherRemoved1 has only one exact native pre-spawn call in the retained log. Do not
+infer an extra physical fighter or harmlessness from either counter. Tracking and
+reconciliation are shared across scenarios; inspect exact identity/call ordering
+before a separately approved fix. See HOST_BATTLE_RESULT_COUNTER_FINDING_2026-11-03.md.
+
+r14 confirms that a fixed village scene and field patch metadata are incompatible.
+Pre-open capture must resolve its owned native initializer scene BEFORE selecting
+the entire scene context. Overriding only the name afterward can retain a nonnegative
+field index while direction is cleared; that is not a valid village contract.
+Do not unblock combat by dropping the existing materialization/readiness checks.
+Field captures must retain valid patch context; ordinary live-mission routing stays
+separate. Correction09 was approved/implemented, both builds/all27 checks pass;
+r15 village raid capture/combat/native aftermath/continuation pass. Current-candidate
+field regression remains pending; r14 is closed/recovered. This does not admit other
+village maps/outcomes, remaining seven host adapters or full XP/event fidelity.
+
+Host participation, source-verified 2026-11-02: new MultiplayerGame replaces the
+campaign; it does not suspend it. Never assume SP/MP numeric object-ID parity or
+return null from generic MissionState.OpenNew to unchecked native callers. Native
+checkpoint adapters require fresh exact ownership and may not overwrite an
+unresolved transition or ordinary save. Release must await every issued native
+request and actual LobbyClient Idle; AtLobby and an issued Logout are insufficient.
+Keep the native tick owner alive until acknowledgement. Do not cancel native tasks,
+adopt a stale session, reinitialize Steam or weaken server selectors by guess.
+Schema2 storage uses the exact supported serialized native world ID, separately
+from runtime result/journal identity. Never make the journal deterministic to reuse
+a filename. Reject unsupported IDs (including legacy oldSave), incomplete/foreign
+schema records and changed bytes before unloading. Historical schema1 files are
+preserved; no implicit migration or recency-based adoption. Native r13 accepts
+ordinary reload with fresh journal IDs, same v2 slot and no prior result replay.
+This does not authorize ambiguous world IDs or weaken full current resume checks. See
+[canonical evidence and risk boundaries](HOST_CAMPAIGN_BATTLE_PARTICIPATION.md).
+
+r12 accepts two base field victories and same-session checkpoint reuse, including
+player knockout and both native aftermath/map returns. This does not establish
+defeat/capture/death/disconnect safety or complete XP/combat-event fidelity.
+All63 prior saves remained unchanged through r12 closure;29 files restored or
+preserved. Those roles are closed. Fresh r13 staging protects64 saves/43 preimages;
+do not restore files beneath an active role. Read current r13 state before acting.
+
+Native physical scene and backend advertised Map are separate state. Never relax
+client scene matching to accommodate stale advertisement. Owned mission dispatch
+must refresh the normal native listing after current options are validated.
+UpdateCustomGameDataOnLobby is an inspected private version-sensitive entry point;
+bind its exact instance/no-argument/void signature or fail closed. Publication is
+asynchronous; calling it cannot replace exact client-side list acknowledgement.
+
 b34/r102 candidate water retirement is runtime-sensitive: only the exact scene
 whose canonical/shader-gated initializer started may run one public view-clear/
 DeleteWaterWakeRenderer pair, before entity/layer finalization. Consume the gate

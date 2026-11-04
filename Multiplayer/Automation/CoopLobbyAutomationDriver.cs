@@ -306,6 +306,44 @@ namespace CoopSpectator.Multiplayer.Automation
             }
         }
 
+        internal static bool IsPlatformSessionReleased(object lobbyClient)
+        {
+            return lobbyClient == null ||
+                string.Equals(GetPropertyValue(lobbyClient, "CurrentState")?.ToString(), "Idle", StringComparison.Ordinal);
+        }
+
+        internal static bool TryStartPlatformLogout(object lobbyClient, out string failureMessage)
+        {
+            failureMessage = string.Empty;
+            if (lobbyClient == null)
+            {
+                failureMessage = "The owned lobby client is missing.";
+                return false;
+            }
+            if (IsPlatformSessionReleased(lobbyClient)) return true;
+            try
+            {
+                MethodInfo logout = lobbyClient.GetType().GetMethods(BindingFlags.Instance | BindingFlags.Public)
+                    .SingleOrDefault(method => method.Name == "Logout" && method.ReturnType == typeof(void) &&
+                        method.GetParameters().Length == 1 &&
+                        method.GetParameters()[0].ParameterType.FullName == "TaleWorlds.Localization.TextObject");
+                if (logout == null)
+                {
+                    failureMessage = "The native LobbyClient.Logout(TextObject) method is unavailable.";
+                    return false;
+                }
+                // Native Logout calls BeginDisconnect. A null reason suppresses
+                // an unsolicited disconnect dialog; the owner must await Idle.
+                logout.Invoke(lobbyClient, new object[] { null });
+                return true;
+            }
+            catch (Exception ex)
+            {
+                failureMessage = "Owned platform logout failed: " + ex.GetBaseException().Message;
+                return false;
+            }
+        }
+
         public static bool IsReadyForServerList(object lobbyClient, string lobbyState)
         {
             if (lobbyClient == null || !string.Equals(lobbyState, "AtLobby", StringComparison.Ordinal))

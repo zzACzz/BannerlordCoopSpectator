@@ -1,5 +1,28 @@
 # Architecture
 
+Host siege integration11/source-verified2026-11-03 extends the same transition owner
+with detached standard on-walls siege values. No Mission/SiegeEvent/weapon reference
+survives reservation release before campaign unload. Dedicated authority/spawner,
+checkpoint world ownership and result journal are unchanged. After exact restoration,
+both engine sides are validated before the stock campaign state API is called.
+Live-mission clients retain their previous adapter. Native siege acceptance pending;
+see HOST_CAMPAIGN_BATTLE_PARTICIPATION.md and verification11 RESULT.
+
+Host participation, source-verified 2026-11-02: the approved opt-in host transition
+owns exact pre-open capture, a fresh reusable service checkpoint, native game-mode
+replacement and exact restoration. Dedicated remains the sole battle simulation
+owner; native aftermath remains campaign-owned. Before destroying the MP game,
+every issued request must settle and the owned LobbyClient must acknowledge Idle
+after public Logout. AtLobby is not a released session. r10 proves automatic login
+and two same-PID failure returns. r12 additionally proves two complete base field
+victories, fresh repeated joins, same-PID restoration and native aftermath/map
+return with one consumption per result. The same service slot was overwritten;
+approved schema2 now binds storage to the exact serialized native world while
+retaining runtime journal/result identity. Cross-reload source/contracts pass;
+native r13 reload/reuse passes across fresh journal IDs and two full field cycles
+in one host/dedicated pair. Schema1 canaries are preserved; ambiguous world IDs stop.
+See [canonical host ownership and limitations](HOST_CAMPAIGN_BATTLE_PARTICIPATION.md).
+
 b26 Naval resource initialization refreshes exact official primary material
 templates once after alias texture activation and before first UI root. Source
 templates predate activation and retain Native's binding; stock team-color copies

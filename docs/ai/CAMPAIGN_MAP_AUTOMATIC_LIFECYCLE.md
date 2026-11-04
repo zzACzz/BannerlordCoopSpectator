@@ -1,5 +1,12 @@
 # Automatic Campaign Map / Battle Mission Lifecycle
 
+Host participation research, 2026-11-01: the existing campaign/server session
+adapter is unchanged. A future same-process game-mode transition must explicitly
+maintain its exact session heartbeat while Campaign.Current is intentionally
+absent and distinguish an owned resume from unrelated save reload. Neither the
+new pure host contracts nor the checkpoint alternative is integrated here.
+See [scope and mandatory audit](HOST_CAMPAIGN_BATTLE_PARTICIPATION.md).
+
 ## Applied-result close candidate, 2026-10-13 (r15 native verification in progress)
 
 Current r15 supersedes older not-deployed statements below: b96 was installed

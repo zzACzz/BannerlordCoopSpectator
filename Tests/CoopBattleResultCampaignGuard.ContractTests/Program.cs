@@ -114,6 +114,8 @@ internal static class Program
         try
         {
             ValidateCampaignIdIsCreatedAndSurvivesSaveLoad();
+            ValidateAbandonedHostBattleCannotApplyLateResults();
+            ValidateDurableAbandonmentJournal();
             ValidateDifferentCampaignsReceiveDifferentIds();
             ValidateModernCampaignDecisions();
             ValidateLegacyRequiresStrongActiveBattleIdentity();
@@ -157,6 +159,74 @@ internal static class Program
         Assert(BattleResultWritebackJournalBehavior.TryGetActiveCampaignId(out string loadedId) &&
                string.Equals(originalId, loadedId, StringComparison.Ordinal),
             "Save/load must retain the exact campaign id.");
+    }
+
+    private static void ValidateAbandonedHostBattleCannotApplyLateResults()
+    {
+        foreach (string scenario in new[] { "field", "village", "siege", "sally-out", "siege-ambush", "relief", "lords-hall", "hideout-day", "hideout-night" })
+        {
+            var original = ActivateNewCampaignBehavior();
+            BattleResultWritebackJournalBehavior.TryGetActiveCampaignId(out string campaign);
+            string instance = Guid.NewGuid().ToString("N");
+            var identity = new CoopHostBattleIdentity(Guid.NewGuid().ToString("N"), campaign,
+                scenario, instance, new string('A', 64));
+            Assert(BattleResultWritebackJournalBehavior.TryAbandonHostBattle(identity), scenario + " abandonment recorded");
+            CoopBattleResultCampaignGuardContract.TryBuildStableResultId(instance, "Battle", out string resultId);
+            var decision = CoopBattleResultCampaignGuardContract.Evaluate(1, true, campaign, campaign,
+                resultId, instance, false, null, false, BattleResultWritebackJournalBehavior.IsConsumed,
+                BattleResultWritebackJournalBehavior.IsAbandonedHostBattle);
+            Assert(decision.Decision == CoopBattleResultCampaignDecision.RejectAbandonedBattleInstance &&
+                !decision.IsAllowed && !BattleResultWritebackJournalBehavior.IsConsumed(resultId),
+                scenario + " late close-result rejected without marking it applied");
+            var save = new FakeDataStore(isSaving: true); original.SyncData(save);
+            var loaded = new BattleResultWritebackJournalBehavior(); ActivateCampaignBehavior(loaded);
+            loaded.SyncData(save.CreateLoader());
+            Assert(BattleResultWritebackJournalBehavior.IsAbandonedHostBattle(instance), scenario + " rejection survives save/load");
+            string nextInstance = Guid.NewGuid().ToString("N");
+            CoopBattleResultCampaignGuardContract.TryBuildStableResultId(nextInstance, "Battle", out string nextResult);
+            var next = CoopBattleResultCampaignGuardContract.Evaluate(1, true, campaign, campaign,
+                nextResult, nextInstance, false, null, false,
+                BattleResultWritebackJournalBehavior.IsConsumed, BattleResultWritebackJournalBehavior.IsAbandonedHostBattle);
+            Assert(next.IsAllowed, scenario + " later battle remains eligible");
+            ActivateNewCampaignBehavior();
+            Assert(!BattleResultWritebackJournalBehavior.IsAbandonedHostBattle(instance) &&
+                !BattleResultWritebackJournalBehavior.TryAbandonHostBattle(identity), scenario + " another campaign is isolated");
+        }
+    }
+
+    private static void ValidateDurableAbandonmentJournal()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "CoopSpectator", "ContractTests", "abandon-" + Guid.NewGuid().ToString("N"));
+        string campaign = Guid.NewGuid().ToString("N");
+        string other = Guid.NewGuid().ToString("N");
+        var identity = new CoopHostBattleIdentity(Guid.NewGuid().ToString("N"), campaign,
+            "field", Guid.NewGuid().ToString("N"), new string('A', 64));
+        try
+        {
+            Assert(CoopHostBattleAbandonmentJournal.Read(root, campaign).Count == 0, "Missing journal is empty.");
+            CoopHostBattleAbandonmentJournal.Record(root, identity);
+            CoopHostBattleAbandonmentJournal.Record(root, identity);
+            Assert(CoopHostBattleAbandonmentJournal.Read(root, campaign).SequenceEqual(new[] { identity.BattleInstanceId }),
+                "Atomic journal persists an abandonment once without relying on a later campaign save.");
+            Assert(CoopHostBattleAbandonmentJournal.Read(root, other).Count == 0, "Durable campaigns are isolated.");
+            string file = Path.Combine(root, "HostCampaignCheckpoints", campaign, "abandoned.json");
+            File.WriteAllText(file, JsonConvert.SerializeObject(new { Schema = 1, Campaign = other, Instances = new[] { identity.BattleInstanceId } }));
+            bool rejected = false;
+            try { CoopHostBattleAbandonmentJournal.Read(root, campaign); } catch (InvalidDataException) { rejected = true; }
+            Assert(rejected, "Wrong-campaign durable bytes must fail closed.");
+            File.WriteAllText(file, new string(' ', 8193));
+            rejected = false;
+            try { CoopHostBattleAbandonmentJournal.Read(root, campaign); } catch (InvalidDataException) { rejected = true; }
+            Assert(rejected, "Oversized durable bytes must fail closed.");
+            File.WriteAllText(file, JsonConvert.SerializeObject(new { Schema = 1, Campaign = campaign, Instances = new[] { identity.BattleInstanceId, identity.BattleInstanceId } }));
+            rejected = false;
+            try { CoopHostBattleAbandonmentJournal.Read(root, campaign); } catch (InvalidDataException) { rejected = true; }
+            Assert(rejected, "Duplicate durable identities are rejected.");
+        }
+        finally
+        {
+            if (Directory.Exists(root)) Directory.Delete(root, true);
+        }
     }
 
     private static void ValidateDifferentCampaignsReceiveDifferentIds()

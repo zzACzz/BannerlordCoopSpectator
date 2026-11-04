@@ -10,6 +10,8 @@
   <ItemGroup>
     <Compile Include="Program.cs" />
     <Compile Include="..\..\Campaign\BattleResultWritebackJournalBehavior.cs" Link="BattleResultWritebackJournalBehavior.cs" />
+    <Compile Include="..\..\Infrastructure\CoopHostBattleParticipationContract.cs" Link="CoopHostBattleParticipationContract.cs" />
+    <Compile Include="..\..\Infrastructure\CoopHostBattleAbandonmentJournal.cs" Link="CoopHostBattleAbandonmentJournal.cs" />
     <Compile Include="..\..\Infrastructure\CoopBattleResultCampaignGuardContract.cs" Link="CoopBattleResultCampaignGuardContract.cs" />
     <Compile Include="..\..\Infrastructure\CoopBattleResultReadCacheContract.cs" Link="CoopBattleResultReadCacheContract.cs" />
     <Compile Include="..\..\Infrastructure\CoopBattleResultBridgeFile.cs" Link="CoopBattleResultBridgeFile.cs" />

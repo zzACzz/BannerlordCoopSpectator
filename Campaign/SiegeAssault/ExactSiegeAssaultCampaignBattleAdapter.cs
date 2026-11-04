@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using CoopSpectator.Campaign.SiegeAmbush;
 using CoopSpectator.Infrastructure;
+using CoopSpectator.Infrastructure.SiegeAmbush;
 using CoopSpectator.Network.Messages;
 using TaleWorlds.CampaignSystem.MapEvents;
 using TaleWorlds.CampaignSystem.Settlements;
@@ -13,6 +15,98 @@ namespace CoopSpectator.Campaign.SiegeAssault
     internal static class ExactSiegeAssaultCampaignBattleAdapter
     {
         private const string ResultStage = "SiegeAssault";
+
+        // The resumed host has no SP MissionSiegeEnginesLogic. Recreate only
+        // detached campaign weapon data, validate both sides, then use the same
+        // stock campaign state API as ordinary mission teardown.
+        internal static bool TryApplyRestoredCampaignSiegeEngineResult(MapEvent battle,
+            BattleSnapshotMessage snapshot, CoopBattleResultBridgeFile.BattleResultSnapshot result,
+            out string diagnostics)
+        {
+            diagnostics = "not-owned-restored-siege";
+            if (!CoopHostBattleParticipation.OwnsContext || !CoopHostBattleParticipation.AllowEncounterUpdate ||
+                Mission.Current != null || GameNetwork.IsSessionActive ||
+                !CoopHostSiegeOpening.IsSupportedSnapshot(snapshot) ||
+                !TryValidateCampaignResult(battle, snapshot, null, result, out diagnostics, restoredCampaign: true))
+                return false;
+            var siege = battle.MapEventSettlement.SiegeEvent;
+            if (!TryBuildRestoredSide(BattleSideEnum.Attacker, snapshot.ScenarioContext.SiegeContext.AttackerSiegeEngines,
+                    result.AttackerSiegeEngines, out List<IMissionSiegeWeapon> attackers, out diagnostics) ||
+                !TryBuildRestoredSide(BattleSideEnum.Defender, snapshot.ScenarioContext.SiegeContext.DefenderSiegeEngines,
+                    result.DefenderSiegeEngines, out List<IMissionSiegeWeapon> defenders, out diagnostics))
+                return false;
+            // Do not catch-and-retry a partially applied stock state transition.
+            // The outer host owner holds recovery on any native exception.
+            siege.SetSiegeEngineStatesAfterSiegeMission(attackers, defenders);
+            diagnostics = "applied-restored-campaign-siege-engines Attacker=" + attackers.Count + " Defender=" + defenders.Count;
+            ModLogger.Info("HostBattleParticipation: " + diagnostics + " Instance=" + result.BattleInstanceId);
+            return true;
+        }
+
+        internal static bool TryApplyRestoredCampaignSiegeAmbushEngineResult(MapEvent battle,
+            BattleSnapshotMessage snapshot, CoopBattleResultBridgeFile.BattleResultSnapshot result,
+            out string diagnostics)
+        {
+            diagnostics = "not-owned-restored-siege-ambush";
+            var settlement = battle?.MapEventSettlement;
+            if (!CoopHostBattleParticipation.OwnsContext || !CoopHostBattleParticipation.AllowEncounterUpdate ||
+                Mission.Current != null || GameNetwork.IsSessionActive ||
+                !SiegeAmbushCampaignBattleAdapter.IsCampaignStage(battle, settlement) ||
+                !CoopHostSiegeOpening.IsAmbushSnapshot(snapshot) ||
+                !SiegeAmbushScenarioContract.IsSiegeAmbushResult(result) ||
+                snapshot.ScenarioContext.SiegeContext.SettlementId != settlement.StringId)
+                return false;
+
+            if (!TryBuildRestoredSide(BattleSideEnum.Attacker,
+                    snapshot.ScenarioContext.SiegeContext.AttackerSiegeEngines,
+                    result.AttackerSiegeEngines, out List<IMissionSiegeWeapon> attackers, out diagnostics))
+                return false;
+            // The ambush mission resolves damage to the attackers' deployed
+            // engines. A null defender list leaves its campaign engines alone.
+            settlement.SiegeEvent.SetSiegeEngineStatesAfterSiegeMission(attackers, null);
+            diagnostics = "applied-restored-campaign-ambush-engines Attacker=" + attackers.Count;
+            ModLogger.Info("HostBattleParticipation: " + diagnostics + " Instance=" + result.BattleInstanceId);
+            return true;
+        }
+
+        private static bool TryBuildRestoredSide(BattleSideEnum side,
+            List<BattleSiegeEngineSnapshotMessage> captured, List<BattleSiegeEngineSnapshotMessage> result,
+            out List<IMissionSiegeWeapon> weapons, out string diagnostics)
+        {
+            weapons = null; diagnostics = "restored-siege-side-missing";
+            var siege = TaleWorlds.CampaignSystem.Encounters.PlayerEncounter.Battle?.MapEventSettlement?.SiegeEvent;
+            var eventSide = siege?.GetSiegeEventSide(side);
+            if (eventSide == null) return false;
+            List<MissionSiegeWeapon> current = siege.GetPreparedAndActiveSiegeEngines(eventSide).OrderBy(w => w.Index).ToList();
+            // The stock setter consumes one item per active deployed slot, in
+            // reverse order. Reject any discrepancy before either side mutates.
+            if (eventSide.SiegeEngines.DeployedSiegeEngines.Count(slot => slot.IsActive) != current.Count)
+            { diagnostics = "stock-active-siege-slot-count-differs"; return false; }
+            var live = current.Select(w => new CoopHostSiegeEngine(w.Type?.StringId, w.Index, w.Health, w.MaxHealth)).ToArray();
+            if (!CoopHostSiegeContract.TryPlanEngineSide(CoopHostSiegeOpening.ReadSnapshots(captured), live,
+                    CoopHostSiegeOpening.ReadSnapshots(result), out float[] health, out diagnostics))
+                return false;
+            weapons = current.Select((weapon, index) => (IMissionSiegeWeapon)MissionSiegeWeapon.CreateCampaignWeapon(
+                weapon.Type, weapon.Index, health[index], weapon.MaxHealth)).ToList();
+            return true;
+        }
+
+        internal static void AdvanceRestoredSiegeStage(BattleSnapshotMessage snapshot,
+            CoopBattleResultBridgeFile.BattleResultSnapshot result)
+        {
+            if (!CoopHostSiegeOpening.IsSupportedSnapshot(snapshot)) return;
+            var settlement = TaleWorlds.CampaignSystem.Encounters.PlayerEncounter.Battle?.MapEventSettlement;
+            if (settlement == null) throw new InvalidOperationException("Restored siege settlement disappeared.");
+            // CampaignSiegeStateHandler.OnEndMission advances only a player
+            // attacker's non-retreat/non-defender-victory stage. A decisive
+            // defender result is never advanced by this host adapter.
+            bool attackerWon = string.Equals(result.WinnerSide, "Attacker", StringComparison.OrdinalIgnoreCase);
+            if (CoopHostSiegeContract.ShouldAdvanceSiegeState(
+                    string.Equals(result.PlayerSide, "Attacker", StringComparison.OrdinalIgnoreCase),
+                    attackerWon, !attackerWon, snapshot.ScenarioContext.SiegeContext.CurrentSiegeState,
+                    settlement.CurrentSiegeState.ToString()))
+                settlement.SetNextSiegeState();
+        }
 
         public static bool IsCampaignResultCandidate(
             MapEvent battle,
@@ -111,7 +205,8 @@ namespace CoopSpectator.Campaign.SiegeAssault
             BattleSnapshotMessage snapshot,
             Mission mission,
             CoopBattleResultBridgeFile.BattleResultSnapshot result,
-            out string diagnostics)
+            out string diagnostics,
+            bool restoredCampaign = false)
         {
             diagnostics = "campaign-battle-invalid";
             if (battle?.IsSiegeAssault != true ||
@@ -139,7 +234,7 @@ namespace CoopSpectator.Campaign.SiegeAssault
                 return false;
             }
 
-            if (mission == null)
+            if (mission == null && !restoredCampaign)
             {
                 diagnostics = "mission-null";
                 return false;
@@ -184,7 +279,12 @@ namespace CoopSpectator.Campaign.SiegeAssault
                 return false;
             }
 
-            string runtimeScene = mission.SceneName ?? string.Empty;
+            if (restoredCampaign && (mission != null ||
+                scenarioContext.SiegeContext?.CurrentSiegeState != settlement.CurrentSiegeState.ToString() ||
+                !CoopHostSiegeContract.SameWalls(scenarioContext.SiegeContext?.WallHitPointRatios,
+                    settlement.SettlementWallSectionHitPointsRatioList.ToArray())))
+            { diagnostics = "restored-campaign-siege-state-changed"; return false; }
+            string runtimeScene = restoredCampaign ? snapshot.MapScene : mission.SceneName ?? string.Empty;
             if (string.IsNullOrWhiteSpace(runtimeScene) ||
                 !SceneMatches(runtimeScene, result?.MapScene) ||
                 !SceneMatchesSnapshot(runtimeScene, snapshot))

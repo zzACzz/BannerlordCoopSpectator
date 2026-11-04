@@ -1,5 +1,29 @@
 # Village-associated field scene: loading investigation
 
+2026-11-03 follow-up: corrected r15 village raid passed; the current-candidate
+field scene/lifecycle regression also passed after actual reload in the same roles.
+Field patch99/direction, native result/Idle/exact restore and user-confirmed loot/map
+are verified. A separate field result-counter finding stays open; read
+HOST_BATTLE_RESULT_COUNTER_FINDING_2026-11-03.md before claiming full ledger fidelity.
+
+2026-11-02 follow-up: r14 host pre-open test reproduces a DISTINCT capture defect
+with the already-correct recognized scene empire_village_004. Its wire snapshot
+retains field patch95/coordinates0.6,0.733333349 because the new pre-open initializer
+is consumed only after the normal scene/patch context builder. V2 acknowledgement
+and all69 agents exist, but the unchanged exact village contract rejects the field
+index and readiness remains Loading. See r14 RESULT/FIX_PLAN and the native-wire
+fixture check. Both roles closed after exact no-outcome checkpoint recovery;
+0 results consumed, durable abandonment, other64 saves unchanged. The subsequent
+user-approved correction09 supplies the owned initializer scene to the existing
+context builder early; it does not weaken the village contract. Both isolated
+builds/all27 canonical projects pass. r15 subsequently PASSED fresh native coherent
+capture/readiness,69 agents, user combat, attacker victory, native Idle/exact restore,
+one result consumption and user-confirmed prisoners/loot/continued raiding. Other64
+prior saves unchanged,total65. Roles stay open; current-candidate field regression
+pending. See r15 RESULT and artifacts/verification/host-village-20261102-09/RESULT.md.
+The older test-specific no-process-change restriction below is historical; current
+user authorization and the current run plan control current work.
+
 Status: log/source diagnosis; no runtime fix or deployment yet. The user is
 still testing and explicitly forbids touching game processes/installed files.
 

@@ -437,6 +437,7 @@ namespace CoopSpectator
                         automationFailureCode + ": " + automationFailureMessage);
                 }
                 SandBoxSceneScriptTypeRegistrar.RegisterOrThrow();
+                CoopSpectator.DedicatedServer.CoopCampaignMissionServer.InstallHostRegistrationIdentity();
                 CoopBattlePeerReconnectState.EnsureHooksInstalled();
                 LogDedicatedStartupInfo();
 

@@ -6,6 +6,11 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Program.cs" />
+    <Compile Include="HostBattleParticipationTests.cs" />
+    <Compile Include="HostSiegeContractTests.cs" />
+    <Compile Include="..\..\Infrastructure\CoopHostSiegeContract.cs" Link="CoopHostSiegeContract.cs" />
+    <Compile Include="..\..\Infrastructure\CoopHostBattleParticipationContract.cs" Link="CoopHostBattleParticipationContract.cs" />
+    <Compile Include="..\..\Infrastructure\CoopHostCampaignCheckpointContract.cs" Link="CoopHostCampaignCheckpointContract.cs" />
     <Compile Include="..\..\Infrastructure\CoopScoreboardBehaviorDependencyContract.cs" Link="CoopScoreboardBehaviorDependencyContract.cs" />
     <Compile Include="..\..\Infrastructure\CoopClientBootstrapResetContract.cs" Link="CoopClientBootstrapResetContract.cs" />
     <Compile Include="..\..\Infrastructure\CoopMaterializedAgentEntrySnapshotContract.cs" Link="CoopMaterializedAgentEntrySnapshotContract.cs" />

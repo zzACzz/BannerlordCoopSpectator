@@ -27,7 +27,7 @@ namespace CoopSpectator.DedicatedServer
         private static Mission _ownedMission;
         private static bool _ownedMap, _opening, _initialized;
         private static long _sequence, _origin, _nextTick;
-        private static MethodInfo _idle, _startMission, _endMission;
+        private static MethodInfo _idle, _startMission, _endMission, _updateLobby;
         private static FieldInfo _nativeBattleIndex;
         private static PropertyInfo _managerInstance, _listedServer, _registered, _playing;
         private static readonly Stopwatch Clock = Stopwatch.StartNew();
@@ -38,6 +38,28 @@ namespace CoopSpectator.DedicatedServer
         private static readonly CoopCampaignMissionReload Reload = new CoopCampaignMissionReload();
         private static CoopCampaignReloadFrame _reloadFrame;
         private static CoopMissionProcessIdentity _boundHost;
+        private static string _hostResultSha256;
+        private static string _registeredHostServerName;
+
+        internal static void InstallHostRegistrationIdentity()
+        {
+            if (Environment.GetEnvironmentVariable("COOPSPECTATOR_HOST_BATTLE_PARTICIPATION") != "1" ||
+                !Guid.TryParseExact(Environment.GetEnvironmentVariable(CoopCampaignMissionChannel.SessionEnvironment), "N", out _)) return;
+            Type server = AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault(a =>
+                a.GetName().Name == "TaleWorlds.MountAndBlade.Diamond")?.GetType("TaleWorlds.MountAndBlade.Diamond.CustomBattleServer", true);
+            MethodInfo register = server?.GetMethods(BindingFlags.Instance | BindingFlags.Public).SingleOrDefault(m =>
+                m.Name == "RegisterGame" && m.GetParameters().Length == 13 && m.GetParameters()[0].ParameterType == typeof(int));
+            if (register == null) throw new InvalidOperationException("The exact native custom-server registration route is unavailable.");
+            new Harmony("com.coopspectator.dedicated.host-registration").Patch(register,
+                prefix: new HarmonyMethod(typeof(CoopCampaignMissionServer), nameof(TagHostRegistration)));
+        }
+
+        private static void TagHostRegistration(ref string serverName)
+        {
+            serverName = CoopHostBattleServerIdentity.Tag(serverName,
+                Environment.GetEnvironmentVariable(CoopCampaignMissionChannel.SessionEnvironment));
+            _registeredHostServerName = serverName;
+        }
 
         private static bool IsOwnedBattle(Mission mission) => _lifecycle != null && !_ownedMap &&
             mission != null && ReferenceEquals(mission, _ownedMission);
@@ -124,6 +146,22 @@ namespace CoopSpectator.DedicatedServer
                     MissionInstance = owned ? _instance : mission == null ? null : "unowned",
                     OriginCommand = owned ? _origin : 0, BattleKey = owned && !_ownedMap ? _battle?.Intent.BattleKey : null,
                     CanStart = canStart, CanEnd = canEnd, CompletedBattleKey = _completedBattleKey };
+                if (envelope != null && _registeredHostServerName != null)
+                {
+                    var acknowledgement = CoopCampaignMissionChannel.Decode(CoopCampaignMissionChannel.Encode(envelope));
+                    acknowledgement.SentTimestamp = now;
+                    acknowledgement.Pulse = _sequence;
+                    new CoopHostBattleServerObservation {
+                        Binding = acknowledgement, Sequence = _sequence,
+                        BattleReady = readyObservation && owned && !_ownedMap && !_opening &&
+                            mission.CurrentState == Mission.State.Continuing &&
+                            _battle?.Intent.BattleKey == envelope.Intent.BattleKey &&
+                            _battle?.BattleInstanceId == envelope.BattleInstanceId,
+                        MissionInstance = owned ? _instance : null,
+                        CompletedBattleKey = _completedBattleKey, Failure = _failure,
+                        LobbyServerName = _registeredHostServerName, Port = ReadLobbyPort(manager),
+                        ResultSha256 = _hostResultSha256 }.Write();
+                }
                 var decision = _lifecycle.Step(envelope?.Intent, observed, Clock.Elapsed.TotalSeconds);
                 if (decision.Action == CoopCampaignMissionAction.Fault) { Fail(decision.Reason); return; }
                 if (decision.Action == CoopCampaignMissionAction.Wait) return;
@@ -152,6 +190,14 @@ namespace CoopSpectator.DedicatedServer
         {
             var value = _admission.Admit(CoopCampaignMissionChannel.Read(_session), now, Stopwatch.Frequency, host => host.IsAlive());
             return value;
+        }
+
+        private static int ReadLobbyPort(object manager)
+        {
+            object adapter = _listedServer?.GetValue(manager);
+            object server = adapter?.GetType().GetProperty("DedicatedCustomGameServer")?.GetValue(adapter);
+            return server?.GetType().FullName == "TaleWorlds.MountAndBlade.Diamond.CustomBattleServer" &&
+                server.GetType().GetProperty("Port")?.GetValue(server) is int port ? port : 0;
         }
 
         private static bool ProcessReload(long now, object manager, Mission mission, bool owned, bool canStart, bool canEnd)
@@ -191,7 +237,7 @@ namespace CoopSpectator.DedicatedServer
                 CoopPreMissionTopologyRuntimeState.Clear("campaign-save-reload");
                 CoopCampaignMissionChannel.WriteAtomic(BattleRosterFileHelper.GetRosterFilePath(), System.Text.Encoding.UTF8.GetBytes("{}"));
                 _battle = null; _ownedMission = null; _ownedMap = false; _opening = false;
-                _completedBattleKey = null; _instance = null; _origin = _sequence = 0; _dispatchOpening = null;
+                _completedBattleKey = null; _hostResultSha256 = null; _instance = null; _origin = _sequence = 0; _dispatchOpening = null;
                 _lifecycle = new CoopCampaignMissionLifecycle(_session, 120);
                 _admission = new CoopCampaignMissionAdmission(_session, _self,
                     decision.Request.Epoch, decision.Request.CampaignId, _boundHost);
@@ -275,6 +321,10 @@ namespace CoopSpectator.DedicatedServer
             _dispatchOpening = capture;
             try
             {
+                // StartMissionAux loads the physical scene without publishing its
+                // lobby metadata. Use the stock rotation's complete update route
+                // (current mode/map/count plus native unique-map identifier) first.
+                _updateLobby.Invoke(GetManager(), null);
                 _startMission.Invoke(GetManager(), null);
                 opened = capture.Complete(thread);
             }
@@ -291,7 +341,11 @@ namespace CoopSpectator.DedicatedServer
         {
             if (_failure == null && !Reload.IsPending && !_ownedMap && ReferenceEquals(mission, _ownedMission) && _battle != null &&
                 campaign == _battle.CampaignId && battle == _battle.BattleId && instance == _battle.BattleInstanceId)
+            {
+                _hostResultSha256 = CoopCampaignMissionChannel.Digest(CoopCampaignMissionChannel.ReadBounded(
+                    CoopBattleResultBridgeFile.GetResultFilePath(), CoopCampaignMissionChannel.MaxRosterBytes));
                 _completedBattleKey = _battle.Intent.BattleKey;
+            }
         }
 
         private static CoopCampaignMissionCloseRoute GetCloseRoute(bool ready, object active, Mission mission, bool owned)
@@ -331,13 +385,16 @@ namespace CoopSpectator.DedicatedServer
                 _idle = type.GetMethod("IsNewTaskAssignable", BindingFlags.Instance | BindingFlags.NonPublic);
                 _startMission = type.GetMethod("StartMission", Type.EmptyTypes);
                 _endMission = type.GetMethod("EndMission", Type.EmptyTypes);
+                _updateLobby = type.GetMethod("UpdateCustomGameDataOnLobby", BindingFlags.Instance | BindingFlags.NonPublic,
+                    null, Type.EmptyTypes, null);
                 _nativeBattleIndex = type.GetField("_currentAutomatedBattleIndex", BindingFlags.Instance | BindingFlags.NonPublic);
                 _listedServer = type.GetProperty("ListedServer");
                 _registered = _listedServer?.PropertyType.GetProperty("IsRegistered");
                 _playing = _listedServer?.PropertyType.GetProperty("IsPlaying");
                 if (_managerInstance == null || _idle == null || _registered == null || _playing == null ||
                     _nativeBattleIndex == null || _nativeBattleIndex.FieldType != typeof(int) ||
-                    _startMission == null || _endMission == null || _idle.ReturnType != typeof(bool) ||
+                    _startMission == null || _endMission == null || _updateLobby == null || _updateLobby.ReturnType != typeof(void) ||
+                    _idle.ReturnType != typeof(bool) ||
                     _idle.GetParameters().Length != 0 || _startMission.ReturnType != typeof(void) || _endMission.ReturnType != typeof(void))
                     throw new InvalidOperationException("Native lifecycle contract unavailable.");
             }
