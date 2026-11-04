@@ -6,6 +6,7 @@ using HarmonyLib;
 using CoopSpectator.Infrastructure;
 using CoopSpectator.DedicatedHelper;
 using CoopSpectator.Multiplayer.Automation;
+using CoopSpectator.MissionBehaviors;
 using TaleWorlds.Core;
 using TaleWorlds.MountAndBlade;
 
@@ -44,7 +45,9 @@ namespace CoopSpectator.Campaign
         internal bool Connected => _accepted && !_release && GameNetwork.IsClient &&
             GameNetwork.MyPeer?.IsSynchronized == true && Mission.Current?.SceneName == _binding.Scene &&
             Mission.Current.CurrentState == Mission.State.Continuing &&
-            BattleSnapshotRuntimeState.GetCurrent()?.BattleInstanceId == _binding.BattleInstanceId;
+            (_binding.GameType == CoopTournamentOpening.GameModeId
+                ? Mission.Current.GetMissionBehavior<CoopTournamentMenuNetwork>()?.ClientMenu?.OpeningId == _binding.BattleInstanceId
+                : BattleSnapshotRuntimeState.GetCurrent()?.BattleInstanceId == _binding.BattleInstanceId);
 
         internal CoopHostBattleJoin(CoopCampaignMissionEnvelope binding, string password)
         {

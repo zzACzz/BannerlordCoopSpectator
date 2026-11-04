@@ -119,6 +119,7 @@ namespace CoopSpectator // Ð’Ð¸ÐºÐ¾Ñ€Ð¸ÑÑ‚Ð¾Ð²ÑƒÑ”�
                 TryRegisterCoopHideoutNightForClient();
                 if (ExperimentalFeatures.EnableCampaignMapPrototype)
                     TryRegisterCoopCampaignMapPrototypeForClient();
+                TaleWorlds.MountAndBlade.Module.CurrentModule.AddMultiplayerGameMode(new CoopTournamentMode());
                 if (ExperimentalFeatures.EnableTdmCloneExperiment)
                     TryRegisterTdmCloneForClient(); // Ð ÐµÑ”ÑÑ‚Ñ€ÑƒÑ”Ð¼Ð¾ TdmClone Ð»Ð¸ÑˆÐµ ÐºÐ¾Ð»Ð¸ ÐµÐºÑÐ¿ÐµÑ€Ð¸Ð¼ÐµÐ½Ñ‚Ð°Ð»ÑŒÐ½Ð¸Ð¹ path ÑÐ²Ð½Ð¾ ÑƒÐ²Ñ–Ð¼ÐºÐ½ÐµÐ½Ð¾.
                 else
@@ -540,6 +541,7 @@ namespace CoopSpectator // Ð’Ð¸ÐºÐ¾Ñ€Ð¸ÑÑ‚Ð¾Ð²ÑƒÑ”�
                     starter.AddBehavior(new ClientBattleNotification()); // ÐšÐ»Ñ–Ñ”Ð½Ñ‚: ÑÐ»ÑƒÑ…Ð°Ñ” BATTLE_START Ñ– Ð¿Ð¾ÐºÐ°Ð·ÑƒÑ” countdown/notification
                     starter.AddBehavior(new MainThreadDispatcherPumpBehavior()); // Pump dispatcher from campaign tick for reliable UI feedback
                     starter.AddBehavior(new BattleResultWritebackJournalBehavior());
+                    CoopHostTournamentOpening.EnsureInstalled();
                     starter.AddBehavior(new PlayerHeroCreationCampaignBehavior());
                     if (ExperimentalFeatures.EnableCampaignMapPrototype)
                         starter.AddBehavior(new CoopCampaignMapPrototypePublisherBehavior());

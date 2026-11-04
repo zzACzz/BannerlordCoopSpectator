@@ -14,6 +14,7 @@ internal static class Program
         {
             HostBattleParticipationTests.Run();
             HostSiegeContractTests.Run();
+            TournamentOpeningTests.Run();
             ValidateVillageSceneSuffixRouting();
             ValidateServerScoreboardDependencyDecision();
             ValidateServerScoreboardDependencySourceWiring();

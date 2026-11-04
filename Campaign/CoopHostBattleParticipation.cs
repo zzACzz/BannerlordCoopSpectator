@@ -29,6 +29,13 @@ namespace CoopSpectator.Campaign
         internal static bool OwnsContext => _current != null;
         internal static bool AllowEncounterUpdate => _current == null || _current.Applying;
 
+        internal static void ReserveTournament(CoopTournamentOpening opening)
+        {
+            if (_current != null || !CoopCampaignMissionHost.QueueTournament(opening))
+                throw new InvalidOperationException("The owned dedicated server could not reserve the tournament.");
+            _current = new Transition { Tournament = opening };
+        }
+
         internal static void ReserveOpening(MissionInitializerRecord record, MapEvent battle,
             CoopHostSiegeOpening siege = null, CoopHostHideoutOpening hideout = null, CoopHostHallOpening hall = null)
         {
@@ -71,6 +78,7 @@ namespace CoopSpectator.Campaign
             internal CoopHostSiegeOpening SiegeOpening;
             internal CoopHostHideoutOpening HideoutOpening;
             internal CoopHostHallOpening HallOpening;
+            internal CoopTournamentOpening Tournament;
             internal CoopBattleResultBridgeFile.BattleResultSnapshot PreviousWallResult;
             internal bool Applying, Held;
             private CoopHostBattleIdentity _identity;
@@ -79,6 +87,9 @@ namespace CoopSpectator.Campaign
             private CoopHostCampaignCheckpoint _checkpoint;
             private BattleSnapshotMessage _snapshot;
             private CoopBattleResultBridgeFile.BattleResultSnapshot _result;
+            private CoopTournamentResult _tournamentResult;
+            private int? _hostEliminatedTournamentRound;
+            private string ResultId => _tournamentResult?.ResultId ?? _result?.ResultId;
             private string _resultDigest, _failure, _journaled;
             private long _sequence, _serverSequence;
             private CoopHostBattleServerObservation _server;
@@ -96,13 +107,16 @@ namespace CoopSpectator.Campaign
             {
                 if (_identity == null)
                 {
-                    if (Mission.Current != null || !ReferenceEquals(OpeningBattle, MapEvent.PlayerMapEvent))
-                        throw new InvalidOperationException("The reserved native encounter changed before capture.");
-                    BattleStartMessage payload = detector.CaptureHostOpening(
-                        Initializer, OpeningBattle, SiegeOpening, HideoutOpening, HallOpening, PreviousWallResult);
-                    _snapshot = JsonConvert.DeserializeObject<BattleSnapshotMessage>(JsonConvert.SerializeObject(payload.Snapshot));
-                    if (!CoopCampaignMissionHost.QueueBattle(publishImmediately: false))
-                        throw new InvalidOperationException("The owned server did not admit the held battle stage.");
+                    if (Tournament == null)
+                    {
+                        if (Mission.Current != null || !ReferenceEquals(OpeningBattle, MapEvent.PlayerMapEvent))
+                            throw new InvalidOperationException("The reserved native encounter changed before capture.");
+                        BattleStartMessage payload = detector.CaptureHostOpening(
+                            Initializer, OpeningBattle, SiegeOpening, HideoutOpening, HallOpening, PreviousWallResult);
+                        _snapshot = JsonConvert.DeserializeObject<BattleSnapshotMessage>(JsonConvert.SerializeObject(payload.Snapshot));
+                        if (!CoopCampaignMissionHost.QueueBattle(publishImmediately: false))
+                            throw new InvalidOperationException("The owned server did not admit the held battle stage.");
+                    }
                     _binding = CoopCampaignMissionHost.CaptureBattleBinding();
                     _identity = new CoopHostBattleIdentity(_binding.Intent.Session, _binding.CampaignId,
                         _binding.BattleId, _binding.BattleInstanceId, _binding.RosterSha256);
@@ -114,7 +128,7 @@ namespace CoopSpectator.Campaign
                 ReadServerAndResult();
                 PumpNativeLifetime(detector, now);
                 if (_join?.Connected == true) _wasConnected = true;
-                if (_wasConnected && _result == null && !_releaseRequested &&
+                if (_wasConnected && ResultId == null && !_releaseRequested &&
                     (!GameNetwork.IsClient || Mission.Current == null || GameNetwork.MyPeer == null))
                     _failure = "owned-battle-disconnected";
                 var observed = new CoopHostBattleObservation {
@@ -123,7 +137,7 @@ namespace CoopSpectator.Campaign
                     ConnectedToExpectedBattle = _join?.Connected == true, NetworkReleased = _released,
                     CampaignRestored = _restored, Failed = _failure != null || _join?.Failure != null,
                     FailureReason = _failure ?? _join?.Failure,
-                    AuthoritativeResultId = _result?.ResultId, JournaledResultId = _journaled };
+                    AuthoritativeResultId = ResultId, JournaledResultId = _journaled };
                 var decision = _contract.Step(observed, now);
                 if (_lastLoggedPhase != _contract.Phase)
                 {
@@ -175,9 +189,22 @@ namespace CoopSpectator.Campaign
                         Applying = true;
                         try
                         {
-                            if (!detector.ApplyRestoredHostResult(_snapshot, _result, PreviousWallResult))
-                                throw new InvalidOperationException("Native aftermath did not acknowledge the exact result journal.");
-                            _journaled = _result.ResultId;
+                            if (Tournament != null)
+                            {
+                                CoopHostTournamentOpening.ApplyResult(Tournament, _tournamentResult, _hostEliminatedTournamentRound,
+                                    () => _checkpoint.BeginTournamentResult(_tournamentResult.ResultId));
+                                _checkpoint.SaveTournamentResult((saved, reason) =>
+                                {
+                                    if (!saved) { Stop(reason ?? "tournament-result-save-failed"); return; }
+                                    _journaled = _tournamentResult.ResultId;
+                                });
+                            }
+                            else
+                            {
+                                if (!detector.ApplyRestoredHostResult(_snapshot, _result, PreviousWallResult))
+                                    throw new InvalidOperationException("Native aftermath did not acknowledge the exact result journal.");
+                                _journaled = _result.ResultId;
+                            }
                         }
                         finally { Applying = false; }
                         break;
@@ -185,7 +212,9 @@ namespace CoopSpectator.Campaign
                 if (_contract.Phase == CoopHostBattlePhase.Completed)
                 {
                     _checkpoint.Complete();
-                    bool waitingForHall = CoopHostSiegeOpening.IsSupportedSnapshot(_snapshot) &&
+                    if (Tournament != null)
+                        CoopCampaignMissionHost.ObserveTournamentApplied(_identity, _journaled);
+                    bool waitingForHall = Tournament == null && CoopHostSiegeOpening.IsSupportedSnapshot(_snapshot) &&
                         _result.DefenderPushedBack && !_result.IsFinalStage && _result.PlayerSide == "Attacker";
                     _pendingWallIdentity = waitingForHall ? _identity : null;
                     _pendingWallResult = waitingForHall ? _result : null;
@@ -196,7 +225,7 @@ namespace CoopSpectator.Campaign
                 }
                 else if (_contract.Phase == CoopHostBattlePhase.RecoveryHold)
                 {
-                    if (_restored && _result == null)
+                    if (_restored && ResultId == null)
                     {
                         // Native close can publish an empty/partial finalizer
                         // result later. Persist rejection before releasing the
@@ -206,9 +235,12 @@ namespace CoopSpectator.Campaign
                         if (!BattleResultWritebackJournalBehavior.TryAbandonHostBattle(_identity))
                             throw new InvalidOperationException("Could not quarantine the abandoned host battle.");
                         CoopCampaignMissionHost.AbandonHostCheckpoint(_identity);
-                        Applying = true;
-                        try { PlayerEncounter.Update(); }
-                        finally { Applying = false; }
+                        if (Tournament == null)
+                        {
+                            Applying = true;
+                            try { PlayerEncounter.Update(); }
+                            finally { Applying = false; }
+                        }
                         _checkpoint.Complete();
                         LoadingWindow.DisableGlobalLoadingWindow();
                         _current = null;
@@ -237,18 +269,30 @@ namespace CoopSpectator.Campaign
                 if (!string.IsNullOrEmpty(server.Failure)) _failure = server.Failure;
                 if (_failure != null) return;
                 if (server.CompletedBattleKey != _identity.RosterSha256 || string.IsNullOrEmpty(server.ResultSha256)) return;
-                byte[] bytes = CoopCampaignMissionChannel.ReadBounded(CoopBattleResultBridgeFile.GetResultFilePath(),
-                    CoopCampaignMissionChannel.MaxRosterBytes);
+                if (Tournament != null && _resultDigest == server.ResultSha256)
+                    return;
+                string path = Tournament == null ? CoopBattleResultBridgeFile.GetResultFilePath() :
+                    System.IO.Path.Combine(CoopCampaignMissionChannel.DirectoryFor(_identity.Session), CoopTournamentResult.ResultFile);
+                byte[] bytes = CoopCampaignMissionChannel.ReadBounded(path,
+                    Tournament == null ? CoopCampaignMissionChannel.MaxRosterBytes : CoopTournamentOpening.MaxBytes);
                 string digest = CoopCampaignMissionChannel.Digest(bytes);
                 if (digest != server.ResultSha256) return; // Incomplete/replaced publication is never applied.
+                if (_resultDigest != null && _resultDigest != digest)
+                    throw new InvalidOperationException("The authoritative result changed after admission.");
+                if (Tournament != null)
+                {
+                    var final = JsonConvert.DeserializeObject<CoopTournamentResult>(Encoding.UTF8.GetString(bytes));
+                    if (final == null || !final.TryValidate(Tournament, out _hostEliminatedTournamentRound))
+                        throw new InvalidOperationException("The authoritative final does not match the protected tournament.");
+                    _tournamentResult = final; _resultDigest = digest;
+                    return;
+                }
                 var result = JsonConvert.DeserializeObject<CoopBattleResultBridgeFile.BattleResultSnapshot>(Encoding.UTF8.GetString(bytes));
                 if (result == null || result.IsSynthetic || result.CampaignId != _identity.CampaignId ||
                     result.BattleId != _identity.BattleId || result.BattleInstanceId != _identity.BattleInstanceId ||
                     result.MapScene != _snapshot.MapScene || result.Entries == null || result.Entries.Count == 0 ||
                     !CoopBattleResultCampaignGuardContract.IsValidResultId(result.ResultId))
                     throw new InvalidOperationException("The authoritative result does not match the protected battle.");
-                if (_resultDigest != null && _resultDigest != digest)
-                    throw new InvalidOperationException("The authoritative result changed after admission.");
                 _result = result; _resultDigest = digest;
             }
 
@@ -306,7 +350,7 @@ namespace CoopSpectator.Campaign
                 // Native transition failure enters the existing recovery owner.
                 // An unknown/partially applied aftermath must never be retried.
                 Held = _contract == null || _contract.Phase == CoopHostBattlePhase.RecoveryHold ||
-                    _contract.Phase == CoopHostBattlePhase.ApplyingAftermath;
+                    _contract.Phase == CoopHostBattlePhase.ApplyingAftermath || _contract.Phase == CoopHostBattlePhase.Completed;
                 ModLogger.Info("HostBattleParticipation: " + (Held ? "held: " : "recovering: ") + reason);
                 UiFeedback.ShowMessageDeferred("Coop: transition stopped; its service checkpoint was retained for recovery.");
             }

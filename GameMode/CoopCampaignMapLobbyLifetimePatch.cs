@@ -1,5 +1,6 @@
 using System;
 using CoopSpectator.Infrastructure;
+using CoopSpectator.MissionBehaviors;
 using HarmonyLib;
 using TaleWorlds.MountAndBlade;
 
@@ -34,8 +35,8 @@ namespace CoopSpectator.GameMode
             // Do not suppress WaitingFirstPlayers or the native Ending/UDP path.
             return CoopCampaignMapLobbyLifetimePolicy.ShouldRunNativeTick(
                 GameNetwork.IsServer,
-                __instance?.Mission?.GetMissionBehavior<
-                    MissionMultiplayerCoopCampaignMapPrototype>() != null,
+                __instance?.Mission?.GetMissionBehavior<MissionMultiplayerCoopCampaignMapPrototype>() != null ||
+                    __instance?.Mission?.GetMissionBehavior<CoopTournamentArena>() != null,
                 __instance != null && __instance.CurrentMultiplayerState ==
                     MissionLobbyComponent.MultiplayerGameState.Playing);
         }

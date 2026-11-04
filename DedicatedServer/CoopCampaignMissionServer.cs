@@ -33,6 +33,7 @@ namespace CoopSpectator.DedicatedServer
         private static readonly Stopwatch Clock = Stopwatch.StartNew();
         private static double _lastFreshAt;
         private static CoopCampaignMissionOpening<Mission> _dispatchOpening;
+        private static CoopTournamentOpening _dispatchTournament;
         private static Mission _closingMission;
         private static bool _dispatchClosing;
         private static readonly CoopCampaignMissionReload Reload = new CoopCampaignMissionReload();
@@ -158,7 +159,9 @@ namespace CoopSpectator.DedicatedServer
                             _battle?.Intent.BattleKey == envelope.Intent.BattleKey &&
                             _battle?.BattleInstanceId == envelope.BattleInstanceId,
                         MissionInstance = owned ? _instance : null,
-                        CompletedBattleKey = _completedBattleKey, Failure = _failure,
+                        CompletedBattleKey = _completedBattleKey,
+                        Failure = owned && mission.GetMissionBehavior<CoopTournamentArena>()?.Failed == true
+                            ? "owned-tournament-arena-failed" : null,
                         LobbyServerName = _registeredHostServerName, Port = ReadLobbyPort(manager),
                         ResultSha256 = _hostResultSha256 }.Write();
                 }
@@ -261,9 +264,28 @@ namespace CoopSpectator.DedicatedServer
         private static void Start(CoopCampaignMissionDecision decision, CoopCampaignMissionEnvelope value)
         {
             bool map = decision.Action == CoopCampaignMissionAction.StartMap;
+            bool tournament = !map && value.GameType == CoopTournamentOpening.GameModeId;
+            CoopTournamentOpening tournamentOpening = null;
             string scene = CoopCampaignMapPrototypeContract.MissionBootstrapScene;
             string gameType = CoopCampaignMapPrototypeContract.GameModeId;
-            if (!map)
+            if (tournament)
+            {
+                byte[] bytes = CoopCampaignMissionChannel.ReadBounded(Path.Combine(
+                    CoopCampaignMissionChannel.DirectoryFor(_session), CoopTournamentResult.OpeningFile), CoopTournamentOpening.MaxBytes);
+                if (CoopCampaignMissionChannel.Digest(bytes) != value.RosterSha256 || decision.BattleKey != value.RosterSha256)
+                    throw new InvalidDataException("Tournament opening digest mismatch.");
+                tournamentOpening = JsonConvert.DeserializeObject<CoopTournamentOpening>(System.Text.Encoding.UTF8.GetString(bytes));
+                if (tournamentOpening?.CanOpenArena() != true || !tournamentOpening.CreationTicks.HasValue ||
+                    tournamentOpening.Session != _session || tournamentOpening.CampaignId != value.CampaignId ||
+                    tournamentOpening.BattleId != value.BattleId || tournamentOpening.OpeningId != value.BattleInstanceId ||
+                    tournamentOpening.ArenaScene != value.Scene)
+                    throw new InvalidDataException("Tournament opening identity mismatch.");
+                scene = value.Scene;
+                gameType = value.GameType;
+                BattleSnapshotRuntimeState.Clear("owned-tournament");
+                CoopPreMissionTopologyRuntimeState.Clear("owned-tournament");
+            }
+            else if (!map)
             {
                 byte[] bytes = CoopCampaignMissionChannel.ReadBounded(
                     Path.Combine(CoopCampaignMissionChannel.DirectoryFor(_session), "host_roster.json"), CoopCampaignMissionChannel.MaxRosterBytes);
@@ -325,21 +347,50 @@ namespace CoopSpectator.DedicatedServer
                 // lobby metadata. Use the stock rotation's complete update route
                 // (current mode/map/count plus native unique-map identifier) first.
                 _updateLobby.Invoke(GetManager(), null);
+                _dispatchTournament = tournamentOpening;
                 _startMission.Invoke(GetManager(), null);
                 opened = capture.Complete(thread);
             }
-            finally { _dispatchOpening = null; }
+            finally { _dispatchOpening = null; _dispatchTournament = null; }
             if (opened == null || ReferenceEquals(opened, _ownedMission) || opened.SceneName != scene ||
-                (map != (opened.GetMissionBehavior<CoopCampaignMapPrototypeNetworkController>() != null)))
+                (map != (opened.GetMissionBehavior<CoopCampaignMapPrototypeNetworkController>() != null)) ||
+                (tournament && opened.GetMissionBehavior<CoopTournamentArena>()?.OpeningId != value.BattleInstanceId))
                 throw new InvalidOperationException("Native opening origin not proven.");
             _ownedMission = opened; _ownedMap = map; _opening = true;
             _instance = Guid.NewGuid().ToString("N"); _origin = decision.Command;
             _battle = map ? null : value;
+            if (tournament)
+                _completedBattleKey = _hostResultSha256 = null;
+        }
+
+        internal static CoopTournamentOpening TakeTournamentOpening(string scene)
+        {
+            var opening = _dispatchTournament;
+            if (_dispatchOpening == null || opening?.ArenaScene != scene)
+                return null;
+            _dispatchTournament = null;
+            return opening;
+        }
+
+        internal static void PublishTournamentResult(Mission mission, CoopTournamentResult result)
+        {
+            if (_failure != null || Reload.IsPending || !IsOwnedBattle(mission) ||
+                _battle?.GameType != CoopTournamentOpening.GameModeId || _completedBattleKey != null ||
+                result.OpeningId != _battle.BattleInstanceId || result.ResultId != CoopTournamentOpening.ResultIdFor(_battle.BattleInstanceId) ||
+                result.CampaignId != _battle.CampaignId)
+                throw new InvalidOperationException("The final does not own this tournament mission.");
+
+            byte[] bytes = System.Text.Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(result));
+            CoopCampaignMissionChannel.WriteAtomic(Path.Combine(
+                CoopCampaignMissionChannel.DirectoryFor(_session), CoopTournamentResult.ResultFile), bytes);
+            _hostResultSha256 = CoopCampaignMissionChannel.Digest(bytes);
+            _completedBattleKey = _battle.Intent.BattleKey;
         }
 
         private static void OnResultPublished(object mission, string campaign, string battle, string instance)
         {
             if (_failure == null && !Reload.IsPending && !_ownedMap && ReferenceEquals(mission, _ownedMission) && _battle != null &&
+                _battle.GameType != CoopTournamentOpening.GameModeId &&
                 campaign == _battle.CampaignId && battle == _battle.BattleId && instance == _battle.BattleInstanceId)
             {
                 _hostResultSha256 = CoopCampaignMissionChannel.Digest(CoopCampaignMissionChannel.ReadBounded(

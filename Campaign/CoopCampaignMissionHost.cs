@@ -185,6 +185,48 @@ namespace CoopSpectator.Campaign
             catch (Exception) { Fail("battle-intent-publication-failed"); return false; }
         }
 
+        internal static bool QueueTournament(CoopTournamentOpening opening)
+        {
+            if (_state?.Dedicated?.IsAlive() != true || !CanAttemptBattleStart || !_finalApplied ||
+                opening?.CanOpenArena() != true || !opening.CreationTicks.HasValue ||
+                opening.Session != _state.Intent.Session || opening.CampaignId != _state.CampaignId ||
+                !CoopCampaignMissionChannel.IsToken(opening.ArenaScene))
+                return false;
+
+            byte[] bytes = System.Text.Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(opening));
+            if (bytes.Length > CoopTournamentOpening.MaxBytes)
+                return false;
+            CoopCampaignMissionChannel.WriteAtomic(Path.Combine(
+                CoopCampaignMissionChannel.DirectoryFor(opening.Session), CoopTournamentResult.OpeningFile), bytes);
+            _state.BattleId = opening.BattleId;
+            _state.BattleInstanceId = opening.OpeningId;
+            _state.Scene = opening.ArenaScene;
+            _state.GameType = CoopTournamentOpening.GameModeId;
+            _state.RosterSha256 = _state.Intent.BattleKey = CoopCampaignMissionChannel.Digest(bytes);
+            _holdHostBattle = true;
+            _finalApplied = false;
+            _nextPulse = 0;
+            return true;
+        }
+
+        internal static void ObserveTournamentApplied(CoopHostBattleIdentity identity, string resultId)
+        {
+            // The restored save is already verified. A vanished server has no
+            // mission left to acknowledge and cannot invalidate the local result.
+            if (_state?.Dedicated?.IsAlive() != true) return;
+            if (!CanAttemptBattleStart || _state.GameType != CoopTournamentOpening.GameModeId ||
+                identity.Session != _state.Intent.Session || identity.CampaignId != _state.CampaignId ||
+                identity.BattleId != _state.BattleId || identity.BattleInstanceId != _state.BattleInstanceId ||
+                identity.RosterSha256 != _state.Intent.BattleKey ||
+                resultId != CoopTournamentOpening.ResultIdFor(identity.BattleInstanceId) ||
+                !BattleResultWritebackJournalBehavior.IsConsumed(resultId))
+                throw new InvalidOperationException("The applied tournament no longer owns the dedicated stage.");
+
+            _appliedBattleKey = _state.Intent.BattleKey;
+            _finalApplied = true;
+            _nextPulse = 0;
+        }
+
         // Called only at the validated applied-result journal boundary, not on file read.
         public static void ObserveApplied(CoopBattleResultBridgeFile.BattleResultSnapshot result, bool followupPending)
         {

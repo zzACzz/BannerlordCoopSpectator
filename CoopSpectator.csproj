@@ -95,6 +95,14 @@
       <HintPath>$(BannerlordBinDir)\TaleWorlds.SaveSystem.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="TaleWorlds.PlatformService">
+      <HintPath>$(BannerlordBinDir)\TaleWorlds.PlatformService.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="TaleWorlds.PlayerServices">
+      <HintPath>$(BannerlordBinDir)\TaleWorlds.PlayerServices.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <Reference Include="TaleWorlds.ModuleManager">
       <HintPath>$(BannerlordBinDir)\TaleWorlds.ModuleManager.dll</HintPath>
       <Private>false</Private>

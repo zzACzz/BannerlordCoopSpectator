@@ -80,7 +80,8 @@ namespace CoopSpectator
                     return;
                 }
 
-                if (IsCoopCampaignMapPrototypeMission(currentMission))
+                if (IsCoopCampaignMapPrototypeMission(currentMission) ||
+                    currentMission.GetMissionBehavior<CoopTournamentArena>() != null)
                 {
                     ResetDedicatedObserverMissionActivationState("coop-campaign-map-prototype-mission");
                     DedicatedKnockoutOutcomeModelOverride.RestoreIfNeeded();
@@ -1159,6 +1160,7 @@ namespace CoopSpectator
                 ModLogger.Info("[GameModeReg] Battle override armed via Harmony. GetMultiplayerGameMode(Battle) will return CoopBattle runtime.");
                 ModLogger.Info("[GameModeReg] add CoopTdm id=" + MissionMultiplayerCoopTdmMode.GameModeId);
                 TaleWorlds.MountAndBlade.Module.CurrentModule.AddMultiplayerGameMode(new MissionMultiplayerCoopTdmMode(MissionMultiplayerCoopTdmMode.GameModeId));
+                TaleWorlds.MountAndBlade.Module.CurrentModule.AddMultiplayerGameMode(new CoopTournamentMode());
                 ModLogger.Info("[GameModeReg] add CoopHeroCreator id=" + MissionMultiplayerCoopHeroCreatorMode.GameModeId);
                 TaleWorlds.MountAndBlade.Module.CurrentModule.AddMultiplayerGameMode(
                     new MissionMultiplayerCoopHeroCreatorMode(CoopGameModeIds.CoopHeroCreator));

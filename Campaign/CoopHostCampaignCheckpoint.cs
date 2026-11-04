@@ -92,9 +92,37 @@ namespace CoopSpectator.Campaign
             catch { _lease.Dispose(); throw; }
         }
 
-        internal void Save(Action<bool, string> completed)
+        internal void Save(Action<bool, string> completed) => SaveCore(completed, afterResult: false);
+
+        internal void BeginTournamentResult(string resultId)
         {
-            if (_disposed || _saving || _protected) throw new InvalidOperationException("Checkpoint already started.");
+            if (_disposed || _saving || !_protected ||
+                !CoopHostCampaignCheckpointContract.CanBeginTournamentResult(_identity, _manifest, resultId))
+                throw new InvalidOperationException("The tournament result does not own this checkpoint.");
+            _manifest.ApplyingTournamentResultId = resultId;
+            WriteManifest();
+        }
+
+        internal void SaveTournamentResult(Action<bool, string> completed)
+        {
+            if (_manifest.ApplyingTournamentResultId == null ||
+                !BattleResultWritebackJournalBehavior.IsConsumed(_manifest.ApplyingTournamentResultId))
+                throw new InvalidOperationException("The tournament reward has not been recorded.");
+            _game = Game.Current;
+            _campaign = CampaignWorld.Current;
+            _states = _game?.GameStateManager;
+            _activeState = _states?.ActiveState;
+            if (_campaign == null || _campaign.UniqueGameId != _manifest.UniqueGameId ||
+                _campaign.SaveHandler.IsSaving || !ReferenceEquals(_game?.GameType, _campaign) ||
+                !ReferenceEquals(GameStateManager.Current, _states) || Mission.Current != null ||
+                !(_activeState is TaleWorlds.CampaignSystem.GameState.MapState))
+                throw new InvalidOperationException("The restored campaign is not ready to save tournament rewards.");
+            SaveCore(completed, afterResult: true);
+        }
+
+        private void SaveCore(Action<bool, string> completed, bool afterResult)
+        {
+            if (_disposed || _saving || _protected != afterResult) throw new InvalidOperationException("Checkpoint is not ready to save.");
             if (!ReferenceEquals(Game.Current, _game) || !ReferenceEquals(CampaignWorld.Current, _campaign))
                 throw new InvalidOperationException("Campaign changed before checkpoint.");
             _saving = true;
@@ -136,7 +164,7 @@ namespace CoopSpectator.Campaign
                     }
                     catch (Exception ex) { reason = ex.Message; }
                     finally { CampaignEventDispatcher.Instance.OnSaveOver(success, _manifest.SaveName); }
-                    if (!success) ReleaseInput(true);
+                    if (!success || afterResult) ReleaseInput(true);
                     completed(success, reason);
                 });
             }
@@ -235,6 +263,8 @@ namespace CoopSpectator.Campaign
             metadata["CoopHostBattleInstanceId"] = _identity.BattleInstanceId;
             metadata["CoopHostCheckpointSchema"] = CoopHostCampaignCheckpointContract.Schema.ToString(CultureInfo.InvariantCulture);
             metadata["CoopHostCheckpointStorageKey"] = _manifest.StorageKey;
+            if (_manifest.ApplyingTournamentResultId != null)
+                metadata["CoopHostTournamentResultId"] = _manifest.ApplyingTournamentResultId;
             return metadata;
         }
 
@@ -245,7 +275,9 @@ namespace CoopSpectator.Campaign
                 metadata["CoopHostBattleInstanceId"] != _identity.BattleInstanceId ||
                 metadata["CoopHostCheckpointSchema"] != CoopHostCampaignCheckpointContract.Schema.ToString(CultureInfo.InvariantCulture) ||
                 metadata["CoopHostCheckpointStorageKey"] != _manifest.StorageKey ||
-                metadata["UniqueGameId"] != _manifest.UniqueGameId)
+                metadata["UniqueGameId"] != _manifest.UniqueGameId ||
+                (_manifest.ApplyingTournamentResultId != null &&
+                    metadata["CoopHostTournamentResultId"] != _manifest.ApplyingTournamentResultId))
                 throw new InvalidDataException("Service checkpoint metadata is stale or foreign.");
         }
 

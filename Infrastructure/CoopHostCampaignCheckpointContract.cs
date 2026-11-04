@@ -12,6 +12,7 @@ namespace CoopSpectator.Infrastructure
         public string StorageKey, UniqueGameId;
         public string Session, CampaignId, BattleId, BattleInstanceId, RosterSha256;
         public string SaveName, SaveSha256, ManagerType, OriginalSaveSlot;
+        public string ApplyingTournamentResultId;
         public bool Completed;
     }
 
@@ -49,11 +50,18 @@ namespace CoopSpectator.Infrastructure
             string loadedBattleInstanceId, bool loadSuccessful)
         {
             return loadSuccessful && expected != null && recorded != null && !recorded.Completed &&
+                recorded.ApplyingTournamentResultId == null &&
                 MatchesStorage(recorded, loadedUniqueGameId) && MatchesBattle(recorded, expected) &&
                 IsSha256(recorded.SaveSha256) && recorded.SaveSha256 == actualSha256 &&
                 loadedCampaignId == expected.CampaignId &&
                 loadedBattleInstanceId == expected.BattleInstanceId;
         }
+
+        internal static bool CanBeginTournamentResult(CoopHostBattleIdentity expected,
+            CoopHostCampaignCheckpointRecord record, string resultId) =>
+            expected != null && record != null && !record.Completed && record.ApplyingTournamentResultId == null &&
+            MatchesBattle(record, expected) && expected.BattleId == CoopTournamentOpening.BattleIdFor(expected.BattleInstanceId) &&
+            resultId == CoopTournamentOpening.ResultIdFor(expected.BattleInstanceId);
 
         private static bool MatchesStorage(CoopHostCampaignCheckpointRecord record, string uniqueGameId) =>
             record.Schema == Schema && IsSupportedWorldIdentity(uniqueGameId) &&

@@ -21,6 +21,7 @@ internal static class HostBattleParticipationTests
         IdentityAndClockValidation();
         CheckpointCannotAccumulateOrReplaceUserSaves();
         CheckpointResumeRequiresFreshExactBytes();
+        CheckpointRejectsRepeatedTournamentAwards();
         CheckpointStorageSurvivesOldSaveReloadWithoutSharingResults();
         CheckpointRejectsAmbiguousWorldsAndForeignRecords();
         EveryIssuedNativeRequestMustSettle();
@@ -250,6 +251,24 @@ internal static class HostBattleParticipationTests
     }
 
     private const string CheckpointWorld = "AbCdEf012345";
+
+    private static void CheckpointRejectsRepeatedTournamentAwards()
+    {
+        var previous = Id();
+        var identity = new CoopHostBattleIdentity(previous.Session, previous.CampaignId,
+            CoopTournamentOpening.BattleIdFor(previous.BattleInstanceId), previous.BattleInstanceId, previous.RosterSha256);
+        string result = CoopTournamentOpening.ResultIdFor(identity.BattleInstanceId);
+        var record = CheckpointRecord(identity, false);
+        Equal(false, CoopHostCampaignCheckpointContract.CanBeginTournamentResult(previous, record, result));
+        Equal(false, CoopHostCampaignCheckpointContract.CanBeginTournamentResult(identity, record, previous.BattleInstanceId));
+        Equal(true, CoopHostCampaignCheckpointContract.CanBeginTournamentResult(identity, record, result));
+        record.ApplyingTournamentResultId = result;
+        Equal(false, CoopHostCampaignCheckpointContract.CanBeginTournamentResult(identity, record, result));
+        Equal(false, Resume(identity, record));
+        Equal(false, CoopHostCampaignCheckpointContract.CanReplace(CheckpointWorld, true, record, record.SaveSha256));
+        record.Completed = true;
+        Equal(true, CoopHostCampaignCheckpointContract.CanReplace(CheckpointWorld, true, record, record.SaveSha256));
+    }
 
     private static CoopHostCampaignCheckpointRecord CheckpointRecord(CoopHostBattleIdentity identity, bool completed) =>
         new CoopHostCampaignCheckpointRecord {

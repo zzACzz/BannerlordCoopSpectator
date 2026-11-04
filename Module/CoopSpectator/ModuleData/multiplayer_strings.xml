@@ -14,6 +14,8 @@
   <string id="str_multiplayer_game_type.CoopHideoutNight" text="{=*}Coop Hideout Ambush" />
   <string id="str_multiplayer_official_game_type_name.CoopCampaignMapPrototype" text="{=*}Coop Campaign Map Prototype" />
   <string id="str_multiplayer_game_type.CoopCampaignMapPrototype" text="{=*}Coop Campaign Map Prototype" />
+  <string id="str_multiplayer_official_game_type_name.CoopTournament" text="{=*}Co-op Tournament" />
+  <string id="str_multiplayer_game_type.CoopTournament" text="{=*}Co-op Tournament" />
   <string id="CoopDelegateControlToAi" text="{=*}Delegate control to AI" />
   <string id="CoopReturnControlHint" text="{=*}H — Return control" />
   <string id="CoopAttackSiegeEngines" text="{=*}Attack Siege Engines" />

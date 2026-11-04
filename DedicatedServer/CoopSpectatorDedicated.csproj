@@ -64,6 +64,13 @@
     <Compile Include="..\GameMode\MissionMultiplayerCoopHeroCreator.cs" Link="GameMode\MissionMultiplayerCoopHeroCreator.cs" />
     <Compile Include="..\GameMode\MissionMultiplayerCoopHeroCreatorClient.cs" Link="GameMode\MissionMultiplayerCoopHeroCreatorClient.cs" />
     <Compile Include="..\GameMode\MissionMultiplayerCoopCampaignMapPrototypeMode.cs" Link="GameMode\MissionMultiplayerCoopCampaignMapPrototypeMode.cs" />
+    <Compile Include="..\GameMode\CoopTournamentMode.cs" Link="GameMode\CoopTournamentMode.cs" />
+    <Compile Include="..\Infrastructure\CoopTournamentOpening.cs" Link="Infrastructure\CoopTournamentOpening.cs" />
+    <Compile Include="..\Infrastructure\CoopTournamentResult.cs" Link="Infrastructure\CoopTournamentResult.cs" />
+    <Compile Include="..\Infrastructure\CoopTournamentSession.cs" Link="Infrastructure\CoopTournamentSession.cs" />
+    <Compile Include="..\Mission\CoopTournamentArena.cs" Link="Mission\CoopTournamentArena.cs" />
+    <Compile Include="..\Mission\CoopTournamentMenuNetwork.cs" Link="Mission\CoopTournamentMenuNetwork.cs" />
+    <Compile Include="..\Network\Messages\CoopTournamentMessages.cs" Link="Network\Messages\CoopTournamentMessages.cs" />
     <Compile Include="..\GameMode\MissionMultiplayerCoopCampaignMapPrototype.cs" Link="GameMode\MissionMultiplayerCoopCampaignMapPrototype.cs" />
     <Compile Include="..\GameMode\CoopCampaignMapLobbyLifetimePatch.cs" Link="GameMode\CoopCampaignMapLobbyLifetimePatch.cs" />
     <Compile Include="..\Infrastructure\CoopCampaignMapLobbyLifetimePolicy.cs" Link="Infrastructure\CoopCampaignMapLobbyLifetimePolicy.cs" />
@@ -352,6 +359,10 @@
       <HintPath>$(_RefBinDir)\TaleWorlds.Core.dll</HintPath>
       <Private>false</Private>
     </Reference>
+      <Reference Include="TaleWorlds.PlayerServices">
+        <HintPath>$(_RefBinDir)\TaleWorlds.PlayerServices.dll</HintPath>
+        <Private>false</Private>
+      </Reference>
     <Reference Include="TaleWorlds.Library">
       <HintPath>$(_RefBinDir)\TaleWorlds.Library.dll</HintPath>
       <Private>false</Private>

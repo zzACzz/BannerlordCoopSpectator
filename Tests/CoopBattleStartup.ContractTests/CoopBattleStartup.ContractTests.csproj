@@ -8,6 +8,10 @@
     <Compile Include="Program.cs" />
     <Compile Include="HostBattleParticipationTests.cs" />
     <Compile Include="HostSiegeContractTests.cs" />
+    <Compile Include="TournamentOpeningTests.cs" />
+    <Compile Include="..\..\Infrastructure\CoopTournamentOpening.cs" Link="CoopTournamentOpening.cs" />
+    <Compile Include="..\..\Infrastructure\CoopTournamentResult.cs" Link="CoopTournamentResult.cs" />
+    <Compile Include="..\..\Infrastructure\CoopTournamentSession.cs" Link="CoopTournamentSession.cs" />
     <Compile Include="..\..\Infrastructure\CoopHostSiegeContract.cs" Link="CoopHostSiegeContract.cs" />
     <Compile Include="..\..\Infrastructure\CoopHostBattleParticipationContract.cs" Link="CoopHostBattleParticipationContract.cs" />
     <Compile Include="..\..\Infrastructure\CoopHostCampaignCheckpointContract.cs" Link="CoopHostCampaignCheckpointContract.cs" />
