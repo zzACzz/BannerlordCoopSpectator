@@ -329,6 +329,22 @@ namespace CoopSpectator.Infrastructure
                 " AtmosphereSource=" + (atmosphereSnapshot.Source ?? "unknown") + ".");
         }
 
+        internal static AtmosphereInfo CreateNavalAtmosphere(CampaignAtmosphereSnapshotMessage snapshot)
+        {
+            var atmosphere = new AtmosphereInfo();
+            atmosphere.NauticalInfo = new NauticalInformation
+            {
+                WaveStrength = snapshot.NauticalWaveStrength,
+                WindVector = new Vec2(snapshot.NauticalWindX, snapshot.NauticalWindY),
+                CanUseLowAltitudeAtmosphere = snapshot.NauticalCanUseLowAltitudeAtmosphere,
+                UseSceneWindDirection = snapshot.NauticalUseSceneWindDirection,
+                IsRiverBattle = snapshot.NauticalIsRiverBattle,
+                IsInsideStorm = snapshot.NauticalIsInsideStorm,
+                UsesNavalSimulatedWater = 1
+            };
+            return atmosphere;
+        }
+
         private static AtmosphereInfo CreateCampaignAtmosphereInfo(
             CampaignAtmosphereSnapshotMessage snapshot)
         {

@@ -436,7 +436,8 @@ namespace CoopSpectator.GameMode // Простір імен для кастом�
                 ModLogger.Info("CoopBattle client: skipped CoopMissionClientLogic for battle-map crash isolation.");
             }
 #if !COOPSPECTATOR_DEDICATED
-            list.Add(new CoopSpectator.UI.CoopBattlePowerScoreView());
+            if (!TryAddStandardCampaignBattlePowerHeader(list, mission?.SceneName))
+                list.Add(new CoopSpectator.UI.CoopBattlePowerScoreView());
             if (ExperimentalFeatures.EnableCustomCoopSelectionOverlay)
             {
                 list.Add(new CoopSpectator.UI.CoopMissionSelectionView());
@@ -450,6 +451,33 @@ namespace CoopSpectator.GameMode // Простір імен для кастом�
             AppendExactLandBattleCommanderDeploymentSupport(list, mission, "client");
             return list;
         }
+
+#if !COOPSPECTATOR_DEDICATED
+        internal static bool TryAddStandardCampaignBattlePowerHeader(
+            List<MissionBehavior> list,
+            string runtimeScene)
+        {
+            if (string.IsNullOrWhiteSpace(runtimeScene) ||
+                !CoopPreMissionTopologyRuntimeState.TryGetActive(runtimeScene, out var topology, out _) ||
+                !CoopBattlePowerNetworkController.SupportsStandardBattleMission(topology.ScenarioContext, runtimeScene))
+            {
+                return false;
+            }
+
+            if (!list.Exists(behavior => behavior is CoopBattlePowerNetworkController))
+                list.Add(new CoopBattlePowerNetworkController());
+            if (list.Find(behavior => behavior is CoopSpectator.UI.CoopBattlePowerScoreView) is
+                CoopSpectator.UI.CoopBattlePowerScoreView existingView)
+            {
+                existingView.EnableNativeBattleHeaderReplacement();
+            }
+            else
+            {
+                list.Add(new CoopSpectator.UI.CoopBattlePowerScoreView(replaceNativeBattleHeader: true));
+            }
+            return true;
+        }
+#endif
 
         private static void AppendSallyOutMoraleInteractionSupport(
             List<MissionBehavior> list,

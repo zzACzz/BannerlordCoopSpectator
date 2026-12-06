@@ -847,11 +847,21 @@ namespace CoopSpectator.Patches
                 if (!GameNetwork.IsServer ||
                     !GameNetwork.IsDedicatedServer ||
                     !IsDedicatedServerProcess() ||
+                    mission == null ||
                     !ReferenceEquals(Mission.Current, mission) ||
-                    !IsCoopBattleMapRuntime(mission) ||
                     !mission.MissionEnded ||
-                    mission.CurrentState != Mission.State.Continuing ||
-                    CoopBattlePhaseRuntimeState.GetPhase() < CoopBattlePhase.BattleEnded)
+                    mission.CurrentState != Mission.State.Continuing)
+                {
+                    return;
+                }
+
+                bool ownedNavalBattle = false;
+#if COOPSPECTATOR_DEDICATED
+                // The owned naval arena has its own combat phase and does not use the land shell.
+                ownedNavalBattle = DedicatedServer.CoopCampaignMissionServer.IsOwnedNavalBattle(mission);
+#endif
+                if (!ownedNavalBattle && (!IsCoopBattleMapRuntime(mission) ||
+                    CoopBattlePhaseRuntimeState.GetPhase() < CoopBattlePhase.BattleEnded))
                 {
                     return;
                 }
@@ -915,7 +925,12 @@ namespace CoopSpectator.Patches
         private static void MissionLobbyComponent_EarlyStart_Prefix(object __instance)
         {
             Mission mission = (__instance as MissionBehavior)?.Mission ?? Mission.Current;
-            TryEnsureSiegeNativeOpposingTeamsBeforeLobbyEarlyStart(mission);
+#if COOPSPECTATOR_DEDICATED
+            // Naval teams must carry campaign appearance before the lobby can
+            // create or publish culture-based multiplayer teams.
+            if (!DedicatedServer.CoopOpenSeaTeamBootstrap.TryPrepareCampaignTeamsBeforeLobby(mission))
+#endif
+                TryEnsureSiegeNativeOpposingTeamsBeforeLobbyEarlyStart(mission);
             LogSiegeLobbyEarlyStartDiagnostics(mission);
         }
 

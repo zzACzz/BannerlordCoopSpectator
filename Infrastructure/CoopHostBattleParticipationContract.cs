@@ -70,7 +70,7 @@ namespace CoopSpectator.Infrastructure
     internal enum CoopHostBattleAction
     {
         Wait, ProtectCampaign, PublishBattle, JoinOwnedBattle, ReleaseNetwork,
-        RestoreCampaign, ApplyResult
+        RestoreCampaign, ApplyResult, PrepareMultiplayer
     }
 
     // Detached facts admitted by adapters. These are evidence, not commands to
@@ -110,7 +110,7 @@ namespace CoopSpectator.Infrastructure
         private readonly double _transitionTimeout;
         private long _sequence;
         private double _now = -1, _phaseSince;
-        private bool _issued, _protected, _published, _needsNetworkRelease;
+        private bool _issued, _protected, _published, _preparationIssued, _needsNetworkRelease;
         private bool _mustRestore, _recovery, _resultInvalid;
         private string _resultId;
 
@@ -122,6 +122,13 @@ namespace CoopSpectator.Infrastructure
             _identity = identity ?? throw new ArgumentNullException(nameof(identity));
             if (!Finite(timeoutSeconds) || timeoutSeconds <= 0) throw new ArgumentException("Invalid timeout.");
             _transitionTimeout = timeoutSeconds;
+        }
+
+        internal void FailCampaignRestore(string reason)
+        {
+            if (Phase != CoopHostBattlePhase.RestoringCampaign) return;
+            FailureReason = reason ?? "protected-campaign-restore-failed";
+            Phase = CoopHostBattlePhase.RecoveryHold;
         }
 
         internal CoopHostBattleDecision Step(CoopHostBattleObservation observed, double now)
@@ -183,6 +190,15 @@ namespace CoopSpectator.Infrastructure
                     {
                         _published = true;
                         return Issue(CoopHostBattleAction.PublishBattle, now);
+                    }
+                    if (!_preparationIssued)
+                    {
+                        // Native login can run while the server prepares the battle.
+                        // The adapter still waits for exact server readiness before
+                        // discovery/join. Pending login also needs native teardown.
+                        _preparationIssued = true;
+                        _needsNetworkRelease = true;
+                        return new CoopHostBattleDecision(CoopHostBattleAction.PrepareMultiplayer);
                     }
                     if (!observed.DedicatedBattleReady) break;
                     Enter(CoopHostBattlePhase.Joining, now);

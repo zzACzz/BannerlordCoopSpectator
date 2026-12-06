@@ -1,7 +1,8 @@
 param(
     [Parameter(Mandatory=$true)][string]$BuildRunRoot,
     [Parameter(Mandatory=$true)][string]$ContractRunRoot,
-    [Parameter(Mandatory=$true)][string]$PackageName
+    [Parameter(Mandatory=$true)][string]$PackageName,
+    [string]$OutputRoot
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -24,7 +25,8 @@ $defaultEvidence=@()
 foreach($binary in @($build.ClientOutput,$build.DedicatedOutput)) {
     $defaultEvidence += & (Join-Path $PSScriptRoot 'Test-ReplicaDefaults.ps1') -CandidateDirectory (Split-Path -Parent $binary.Path)
 }
-$output = Join-Path $repo ('dist/previews/' + $PackageName)
+if ([string]::IsNullOrWhiteSpace($OutputRoot)) { $OutputRoot = Join-Path $repo 'dist/previews' }
+$output = Join-Path $OutputRoot $PackageName
 $zip = $output + '.zip'
 if ((Test-Path -LiteralPath $output) -or (Test-Path -LiteralPath $zip)) { throw 'Use a fresh package name' }
 New-Item -ItemType Directory -Path $output | Out-Null
@@ -63,8 +65,10 @@ $server = 'C:/Program Files (x86)/Steam/steamapps/common/Mount & Blade II Dedica
 Copy-One (Join-Path $game 'Modules/Multiplayer/bin/Win64_Shipping_Client/TaleWorlds.MountAndBlade.Multiplayer.dll') (Join-Path $client 'bin/Win64_Shipping_Client/TaleWorlds.MountAndBlade.Multiplayer.dll')
 Copy-One (Join-Path $server 'bin/Win64_Shipping_Server/TaleWorlds.MountAndBlade.Multiplayer.dll') (Join-Path $hostModule 'bin/Win64_Shipping_Client/TaleWorlds.MountAndBlade.Multiplayer.dll')
 Copy-One (Join-Path $repo 'run_mp_with_mod_from_game_root.bat') (Join-Path $output 'Client/run_mp_with_mod_from_game_root.bat')
+Copy-One (Join-Path $repo 'scripts/Launch-CoopCampaign.cmd') (Join-Path $output 'Client/Launch-CoopCampaign.cmd')
 Copy-One (Join-Path $repo 'artifacts/hotfix-v032-server-harmony/LICENSE-Harmony.txt') (Join-Path $output 'LICENSE-Harmony.txt')
 Copy-One (Join-Path $repo 'docs/TWO_PC_PREVIEW_TEST_EN.md') (Join-Path $output 'README_TEST_EN.md')
+Copy-One (Join-Path $repo 'docs/NAVAL_TWO_PC_TEST_EN.md') (Join-Path $output 'README_NAVAL_TEST_EN.md')
 Copy-One (Join-Path $BuildRunRoot 'artifacts/results/compile-only.json') (Join-Path $output 'Verification/compile-only.json')
 Copy-One (Join-Path $ContractRunRoot 'artifacts/results/contracts.json') (Join-Path $output 'Verification/contracts.json')
 $defaultEvidence | Set-Content -LiteralPath (Join-Path $output 'Verification/replica-defaults.txt') -Encoding UTF8

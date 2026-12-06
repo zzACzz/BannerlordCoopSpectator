@@ -78,6 +78,8 @@ namespace CoopSpectator.Infrastructure
     // commands, own a process or infer battle completion from Mission.Current.
     internal sealed class CoopCampaignMissionLifecycle
     {
+        internal const double NativeTransitionTimeoutSeconds = 120d;
+
         private readonly string _session;
         private readonly double _transitionTimeout;
         private long _lastObservation;

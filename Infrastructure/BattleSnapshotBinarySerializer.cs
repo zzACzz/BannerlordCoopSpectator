@@ -8,7 +8,8 @@ namespace CoopSpectator.Infrastructure
     internal static class BattleSnapshotBinarySerializer
     {
         private const int Magic = 0x43534231; // "CSB1"
-        private const int SchemaVersion = 20;
+        private const int SchemaVersion = 21;
+        private const int LandSchemaVersion = 20;
 
         public static bool TrySerialize(BattleSnapshotMessage snapshot, out byte[] payloadBytes)
         {
@@ -22,7 +23,8 @@ namespace CoopSpectator.Infrastructure
                 using (var writer = new BinaryWriter(stream))
                 {
                     writer.Write(Magic);
-                    writer.Write(SchemaVersion);
+                    writer.Write(string.IsNullOrEmpty(snapshot.ScenarioContext?.NavalSceneBinding)
+                        ? LandSchemaVersion : SchemaVersion);
                     WriteBattleSnapshot(writer, snapshot);
                     writer.Flush();
                     payloadBytes = stream.ToArray();
@@ -78,6 +80,7 @@ namespace CoopSpectator.Infrastructure
                         schemaVersion != 17 &&
                         schemaVersion != 18 &&
                         schemaVersion != 19 &&
+                        schemaVersion != LandSchemaVersion &&
                         schemaVersion != SchemaVersion)
                     {
                         ModLogger.Info(
@@ -381,6 +384,8 @@ namespace CoopSpectator.Infrastructure
             WriteString(writer, context.Source);
             WriteString(writer, context.ContentProfileId);
             WriteBattleSiegeContext(writer, context.SiegeContext);
+            if (!string.IsNullOrEmpty(context.NavalSceneBinding))
+                WriteString(writer, context.NavalSceneBinding);
         }
 
         private static BattleScenarioContextMessage ReadBattleScenarioContext(BinaryReader reader, int schemaVersion)
@@ -395,7 +400,8 @@ namespace CoopSpectator.Infrastructure
                 IsSiegeBattle = reader.ReadBoolean(),
                 Source = ReadString(reader),
                 ContentProfileId = schemaVersion >= 20 ? ReadString(reader) : string.Empty,
-                SiegeContext = ReadBattleSiegeContext(reader, schemaVersion)
+                SiegeContext = ReadBattleSiegeContext(reader, schemaVersion),
+                NavalSceneBinding = schemaVersion >= 21 ? ReadString(reader) : null
             };
         }
 

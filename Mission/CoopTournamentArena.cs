@@ -99,11 +99,13 @@ namespace CoopSpectator.MissionBehaviors
 
         internal void HandleCommand(NetworkCommunicator peer, CoopTournamentCommandMessage command)
         {
-            if (peer.IsServerPeer || peer.VirtualPlayer?.Id.IsValid != true || peer.GetComponent<MissionPeer>() == null ||
+            if (peer.IsServerPeer || !peer.IsConnectionActive || peer.VirtualPlayer?.Id.IsValid != true || peer.GetComponent<MissionPeer>() == null ||
                 command.Match != _tournament.MatchNumber || _closeRequested)
                 return;
 
             bool host = IsHost(peer);
+            if (!host && MatchesHostIdentity(peer))
+                return;
             if (command.Action == CoopTournamentAction.Close)
             {
                 if (_publishResult == null && host && (_tournament.WinnerId != 0 || _failure != null))
@@ -152,7 +154,7 @@ namespace CoopSpectator.MissionBehaviors
         {
             if (_tournament.Running)
             {
-                int seat = _tournament.SeatFor(peer.Index, IsHost(peer));
+                int seat = _participants.FirstOrDefault(binding => ReferenceEquals(binding.Value, peer)).Key;
                 if (seat != 0 && _participants.Remove(seat))
                 {
                     try { ReleaseAgent(peer); }
@@ -310,11 +312,16 @@ namespace CoopSpectator.MissionBehaviors
             GameNetwork.EndBroadcastModuleEvent(GameNetwork.EventBroadcastFlags.None);
         }
 
-        private bool IsHost(NetworkCommunicator peer)
+        private bool IsHost(NetworkCommunicator peer) => MatchesHostIdentity(peer) &&
+            !GameNetwork.NetworkPeers.Any(other => !ReferenceEquals(other, peer) && MatchesHostIdentity(other));
+
+        private bool MatchesHostIdentity(NetworkCommunicator peer)
         {
+            if (peer == null || peer.IsServerPeer || !peer.IsConnectionActive)
+                return false;
             PlayerId id = peer.VirtualPlayer?.Id ?? PlayerId.Empty;
-            return id.IsValid && id.ProvidedType == PlayerIdProvidedTypes.Steam &&
-                id.Id1 == _tournament.Opening.HostSteamId;
+            return id.Id2 != 0 && id.ProvidedType == PlayerIdProvidedTypes.Steam &&
+                id.Id2 == _tournament.Opening.HostSteamId;
         }
 
         internal CoopTournamentMenuState CreateMenu(NetworkCommunicator peer)

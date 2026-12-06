@@ -31,10 +31,20 @@ namespace CoopSpectator.Infrastructure
             }
         }
 
-        public static bool UsesNavalResources => ModulePathHelper.GetActiveModulePaths().Any(module =>
-            string.Equals(module.Key, IsCampaign ? "NavalDLC" :
-                IsDedicated ? CoopCampaignContentProfile.NavalAdapterId : CoopCampaignContentProfile.NavalClientCatalogId,
-                StringComparison.OrdinalIgnoreCase));
+        public static bool UsesNavalResources
+        {
+            get
+            {
+#if HAS_GAMEMODE && !COOPSPECTATOR_DEDICATED
+                if (CoopHostNavalContentAdmission.Owns(Game.Current))
+                    return true;
+#endif
+                string moduleId = IsCampaign ? "NavalDLC" :
+                    IsDedicated ? CoopCampaignContentProfile.NavalAdapterId : CoopCampaignContentProfile.NavalClientCatalogId;
+                return ModulePathHelper.GetActiveModulePaths().Any(module =>
+                    string.Equals(module.Key, moduleId, StringComparison.OrdinalIgnoreCase));
+            }
+        }
 
         internal static string ResolveActiveMapOwner() =>
             CoopCampaignMapResourceOwner.Resolve(ModulePathHelper.GetActiveModulePaths());
@@ -65,6 +75,10 @@ namespace CoopSpectator.Infrastructure
 
         private static string CaptureLocalId()
         {
+#if HAS_GAMEMODE && !COOPSPECTATOR_DEDICATED
+            if (CoopHostNavalContentAdmission.TryGetProfile(Game.Current, out string hostProfile))
+                return hostProfile;
+#endif
             var modules = ModulePathHelper.GetActiveModulePaths();
             bool campaign = IsCampaign;
             string adapter = IsDedicated ? CoopCampaignContentProfile.NavalAdapterId : CoopCampaignContentProfile.NavalClientCatalogId;
@@ -86,9 +100,7 @@ namespace CoopSpectator.Infrastructure
                     throw new IOException("Restart through the current Warhost Naval launcher; canonical native content admission is missing.");
             }
 #endif
-            string ownData = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(typeof(CoopCampaignContentRuntime).Assembly.Location),
-                "..", "..", "ModuleData"));
-            string profile = CoopCampaignContentProfile.Compute(GameRoot, naval, ownData);
+            string profile = ComputeInstalledProfile(naval);
             if (!campaign && naval)
             {
                 string marker = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "Modules",
@@ -97,6 +109,20 @@ namespace CoopSpectator.Infrastructure
                 if (lines.Length < 3 || lines[2] != profile) throw new IOException("Naval resources changed. Restart through the multiplayer launcher.");
             }
             return profile;
+        }
+
+        internal static string ComputeInstalledProfile(bool naval)
+        {
+            string ownData = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(typeof(CoopCampaignContentRuntime).Assembly.Location),
+                "..", "..", "ModuleData"));
+            string gameRoot = GameRoot;
+#if COOPSPECTATOR_DEDICATED
+            // Script registration already verified the source bytes in this process.
+            // Dedicated ModuleData is separate and still has to match that profile.
+            if (naval && DedicatedServer.CoopOpenSeaServerScripts.GetVerifiedResourceProfile(ownData) is string profile)
+                return profile;
+#endif
+            return CoopCampaignContentProfile.Compute(gameRoot, naval, ownData);
         }
 
         public static bool Matches(string expected, out string reason)

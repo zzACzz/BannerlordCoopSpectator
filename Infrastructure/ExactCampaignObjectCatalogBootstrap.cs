@@ -521,10 +521,17 @@ namespace CoopSpectator.Infrastructure
                     skipValidation: false,
                     ignoreGameTypeInclusionCheck: true,
                     gameType: "EditorGame");
+                // Both multiplayer roles already contain the authored banner mirrors.
+                // The four StoryMode originals in the host's merged XML would shift later native item IDs.
+                bool isMultiplayer = string.Equals(
+                    Game.Current?.GameType?.GetType().FullName,
+                    "TaleWorlds.MountAndBlade.MultiplayerGame",
+                    StringComparison.Ordinal);
                 ExactCampaignItemCatalogSelection selection =
                     ExactCampaignItemCatalogLoadPolicy.SelectMissingItems(
                         mergedItemsDocument,
-                        itemId => TryResolveItem(objectManager, itemId) != null);
+                        itemId => TryResolveItem(objectManager, itemId) != null,
+                        excludeCampaignStoryBannerItems: isMultiplayer);
 
                 if (selection.SelectedCount > 0)
                     objectManager.LoadXml(selection.Document);
@@ -540,6 +547,7 @@ namespace CoopSpectator.Infrastructure
                     ":SkippedExisting=" + selection.SkippedExistingCount +
                     ":SkippedDuplicate=" + selection.SkippedDuplicateCount +
                     ":SkippedInvalid=" + selection.SkippedInvalidCount +
+                    ":SkippedCampaignStoryBanners=" + selection.SkippedCampaignStoryBannerCount +
                     ":ExistingCraftedUsageCounts=" + craftedUsageInvariant);
             }
             catch (Exception ex)

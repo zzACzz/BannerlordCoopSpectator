@@ -7,6 +7,8 @@
   <ItemGroup>
     <Compile Include="Program.cs" />
     <Compile Include="NavalResourceTests.cs" />
+    <Compile Include="NavalAssetPackageTests.cs" />
+    <Compile Include="NavalNestedPrefabTests.cs" />
     <Compile Include="NavalClientModulePolicyTests.cs" />
     <Compile Include="../../Infrastructure/CoopNavalClientModulePolicy.cs" Link="CoopNavalClientModulePolicy.cs" />
     <Compile Include="MapVisualResourceTests.cs" />
@@ -24,6 +26,8 @@
     <Compile Include="../../Infrastructure/CoopNavalMaterialCatalog.cs" Link="CoopNavalMaterialCatalog.cs" />
     <Compile Include="../../Infrastructure/CoopCampaignContentProfile.cs" Link="CoopCampaignContentProfile.cs" />
     <Compile Include="../../DedicatedHelper/CoopNavalResourceAdapter.cs" Link="CoopNavalResourceAdapter.cs" />
+    <Compile Include="../../DedicatedHelper/CoopNavalAssetPackages.cs" Link="CoopNavalAssetPackages.cs" />
+    <Compile Include="../../DedicatedHelper/CoopNavalAuthoredGeometry.cs" Link="CoopNavalAuthoredGeometry.cs" />
     <Compile Include="../../DedicatedHelper/CoopMapVisualResourceAdapter.cs" Link="CoopMapVisualResourceAdapter.cs" />
     <Compile Include="../../DedicatedHelper/BannerlordInstallationPaths.cs" Link="BannerlordInstallationPaths.cs" />
     <Compile Include="../../DedicatedHelper/WindowsDirectoryJunction.cs" Link="WindowsDirectoryJunction.cs" />

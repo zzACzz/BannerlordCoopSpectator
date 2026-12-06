@@ -12,7 +12,7 @@ namespace CoopSpectator.Patches
     {
         private static bool _isApplied;
 
-        public static void Prefix(object __instance, object serverId, string password, bool isJoinAsAdmin)
+        public static void Prefix(object __instance, object serverId, string password, object joinType)
         {
             try
             {
@@ -46,7 +46,7 @@ namespace CoopSpectator.Patches
                     " map=" + map +
                     " uniqueMapId=" + uniqueMapId +
                     " isOfficial=" + isOfficial +
-                    " joinAsAdmin=" + isJoinAsAdmin +
+                    " joinType=" + joinType +
                     " passwordSet=" + (!string.IsNullOrWhiteSpace(password)) +
                     " vpnRedirectArmed=" + vpnRedirectArmed +
                     " advertisedHostAddress=" + (string.IsNullOrWhiteSpace(advertisedHostAddress) ? "(default)" : advertisedHostAddress) + ".");
@@ -81,7 +81,10 @@ namespace CoopSpectator.Patches
 
                 MethodInfo method = lobbyClientType
                     .GetMethods(BindingFlags.Instance | BindingFlags.Public)
-                    .FirstOrDefault(m => m.Name == "RequestJoinCustomGame" && m.GetParameters().Length >= 2);
+                    .SingleOrDefault(m => m.Name == "RequestJoinCustomGame" &&
+                        m.GetParameters().Select(p => p.ParameterType.FullName).SequenceEqual(new[] {
+                            "TaleWorlds.MountAndBlade.Diamond.CustomBattleId",
+                            "TaleWorlds.MountAndBlade.Diamond.CustomGameJoinType", "System.String" }));
                 if (method == null)
                 {
                     ModLogger.Info("LobbyRequestJoinDiagnosticsPatch: RequestJoinCustomGame not found.");

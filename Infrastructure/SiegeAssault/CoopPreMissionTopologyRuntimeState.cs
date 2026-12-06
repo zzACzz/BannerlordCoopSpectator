@@ -55,6 +55,8 @@ namespace CoopSpectator.Infrastructure
 
         private static CoopPreMissionTopologyContract _receivedContract;
         private static CoopPreMissionTopologyContract _activeContract;
+        private static string _receivedNavalOpeningId;
+        private static string _lastActivatedNavalOpeningId;
 
         public static CoopPreMissionTopologyContractMessage TryBuildServerMessage(
             int battleIndex,
@@ -88,8 +90,15 @@ namespace CoopSpectator.Infrastructure
                 snapshot.Sides?
                     .FirstOrDefault(side => side != null && side.IsPlayerSide)?
                     .SideId);
+            bool naval = CoopOpenSeaOpening.IsNavalScenario(scenarioContext.ScenarioKind);
+            if (naval && !CoopOpenSeaSceneBinding.TryDecodeForScenario(scenarioContext, out _))
+            {
+                diagnostics = "naval-scene-binding-missing";
+                return null;
+            }
             string contractHash = ComputeContractHash(
-                CoopPreMissionTopologyContractMessage.CurrentSchemaVersion,
+                naval ? CoopPreMissionTopologyContractMessage.NavalSchemaVersion :
+                    CoopPreMissionTopologyContractMessage.CurrentSchemaVersion,
                 battleIndex,
                 snapshot.BattleId,
                 runtimeScene,
@@ -141,7 +150,11 @@ namespace CoopSpectator.Infrastructure
                 return false;
             }
 
-            if (message.SchemaVersion != CoopPreMissionTopologyContractMessage.CurrentSchemaVersion)
+            bool naval = CoopOpenSeaOpening.IsNavalScenario(message.ScenarioContext?.ScenarioKind);
+            CoopOpenSeaSceneBinding navalBinding = null;
+            if (message.SchemaVersion != (naval ? CoopPreMissionTopologyContractMessage.NavalSchemaVersion :
+                    CoopPreMissionTopologyContractMessage.CurrentSchemaVersion) ||
+                (naval && !CoopOpenSeaSceneBinding.TryDecodeForScenario(message.ScenarioContext, out navalBinding)))
             {
                 diagnostics =
                     "schema-mismatch Received=" + message.SchemaVersion +
@@ -202,7 +215,15 @@ namespace CoopSpectator.Infrastructure
 
             lock (Sync)
             {
+                if (navalBinding != null && navalBinding.OpeningId == _lastActivatedNavalOpeningId)
+                {
+                    // The server can repeat the prepared topology after sending
+                    // the manifest. Preserve a pending topology for a newer load.
+                    diagnostics = "naval-opening-already-activated";
+                    return true;
+                }
                 _receivedContract = accepted;
+                _receivedNavalOpeningId = navalBinding?.OpeningId;
             }
 
             diagnostics =
@@ -232,6 +253,12 @@ namespace CoopSpectator.Infrastructure
                 if (contract == null)
                 {
                     diagnostics = "contract-not-received";
+                    return false;
+                }
+
+                if (_receivedNavalOpeningId != null)
+                {
+                    diagnostics = "naval-contract-requires-manifest-admission";
                     return false;
                 }
 
@@ -266,7 +293,49 @@ namespace CoopSpectator.Infrastructure
                 _activeContract = contract.Clone();
             }
 
-            diagnostics =
+            diagnostics = DescribeActivation(contract);
+            return true;
+        }
+
+        internal static bool TryPeekNavalMissionLoad(
+            string runtimeScene, int battleIndex, out CoopPreMissionTopologyContract contract)
+        {
+            lock (Sync)
+            {
+                contract = MatchesPendingNavalLoad(runtimeScene, battleIndex) ? _receivedContract.Clone() : null;
+                return contract != null;
+            }
+        }
+
+        internal static bool TryActivateNavalMissionLoad(
+            CoopPreMissionTopologyContract expected, out string diagnostics)
+        {
+            lock (Sync)
+            {
+                if (expected == null || !MatchesPendingNavalLoad(expected.RuntimeScene, expected.BattleIndex) ||
+                    !string.Equals(expected.ContractHash, _receivedContract.ContractHash, StringComparison.Ordinal))
+                {
+                    diagnostics = "pending-naval-topology-changed";
+                    return false;
+                }
+
+                _activeContract = _receivedContract.Clone();
+                _lastActivatedNavalOpeningId = _receivedNavalOpeningId;
+                diagnostics = DescribeActivation(_activeContract);
+                return true;
+            }
+        }
+
+        private static bool MatchesPendingNavalLoad(string runtimeScene, int battleIndex) =>
+            battleIndex >= 0 &&
+            _receivedContract?.BattleIndex == battleIndex &&
+            _receivedNavalOpeningId != null &&
+            _receivedNavalOpeningId != _lastActivatedNavalOpeningId &&
+            _receivedContract.ReceivedUtc != DateTime.MinValue &&
+            DateTime.UtcNow - _receivedContract.ReceivedUtc <= ContractTtl &&
+            string.Equals(Normalize(runtimeScene), _receivedContract.RuntimeScene, StringComparison.OrdinalIgnoreCase);
+
+        private static string DescribeActivation(CoopPreMissionTopologyContract contract) =>
                 "Activated=True Scene=" + contract.RuntimeScene +
                 " BattleIndex=" + contract.BattleIndex +
                 " ScenarioKind=" + Normalize(contract.ScenarioContext?.ScenarioKind) +
@@ -274,8 +343,6 @@ namespace CoopSpectator.Infrastructure
                 " Shell=" + Normalize(contract.ScenarioContext?.SiegeContext?.MissionShell) +
                 " SceneLevels=" + Normalize(contract.ScenarioContext?.SiegeContext?.MissionInitializerSceneLevels) +
                 " Hash=" + contract.ContractHash;
-            return true;
-        }
 
         public static BattleScenarioContextMessage GetActiveScenarioContext()
         {
@@ -408,6 +475,8 @@ namespace CoopSpectator.Infrastructure
                 previousActive = _activeContract;
                 _receivedContract = null;
                 _activeContract = null;
+                _receivedNavalOpeningId = null;
+                _lastActivatedNavalOpeningId = null;
             }
 
             if (previousReceived != null || previousActive != null)
@@ -453,6 +522,8 @@ namespace CoopSpectator.Infrastructure
             Append(builder, scenarioContext?.IsSiegeBattle == true);
             Append(builder, scenarioContext?.Source);
             Append(builder, scenarioContext?.ContentProfileId);
+            if (schemaVersion == CoopPreMissionTopologyContractMessage.NavalSchemaVersion)
+                Append(builder, scenarioContext?.NavalSceneBinding);
 
             BattleSiegeContextMessage siege = scenarioContext?.SiegeContext;
             Append(builder, siege != null);

@@ -1,0 +1,214 @@
+<Prefab>
+  <Window>
+    <Widget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" DoNotAcceptEvents="true">
+      <Children>
+        <Widget WidthSizePolicy="Fixed" SuggestedWidth="301" HeightSizePolicy="StretchToParent" HorizontalAlignment="Left" MarginLeft="16" MarginTop="78" MarginBottom="150" DoNotAcceptEvents="true">
+          <Children>
+            <ScrollablePanel WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" ClipRect="FleetClip" InnerPanel="FleetClip\Fleet" VerticalScrollbar="..\FleetBar" AutoHideScrollBars="true" DoNotAcceptEvents="true">
+              <Children>
+                <Widget Id="FleetClip" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" ClipContents="true" DoNotAcceptEvents="true">
+                  <Children>
+                    <ListPanel Id="Fleet" WidthSizePolicy="StretchToParent" HeightSizePolicy="CoverChildren" DataSource="{Ships}" StackLayout.LayoutMethod="VerticalTopToBottom" DoNotAcceptEvents="true">
+                      <ItemTemplate>
+                        <Widget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="@CardHeight" MarginTop="15" MarginBottom="12" DoNotAcceptEvents="true">
+                          <Children>
+                            <ButtonWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" MarginRight="10" Brush="OrderOfBattle.Formation.Canvas" IsSelected="@Selected" DoNotAcceptEvents="true" />
+                            <ButtonWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="32" MarginRight="10" Command.Click="ExecuteSelect" DoNotPassEventsToChildren="true">
+                              <Children>
+                                <BrushWidget WidthSizePolicy="Fixed" SuggestedWidth="52" HeightSizePolicy="Fixed" SuggestedHeight="36" MarginRight="12" PositionYOffset="-16" HorizontalAlignment="Right" Brush="OrderOfBattle.FormationTypeSelection.Dropdown" DoNotAcceptEvents="true">
+                                  <Children><TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Brush="Party.Text.Tuple" Brush.TextHorizontalAlignment="Center" IntText="@Number" DoNotAcceptEvents="true" /></Children>
+                                </BrushWidget>
+                                <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="31" MarginLeft="11" MarginRight="60" Brush="Party.Text.Tuple" Brush.TextHorizontalAlignment="Left" Text="@Label" DoNotAcceptEvents="true" />
+                              </Children>
+                            </ButtonWidget>
+                            <TextWidget WidthSizePolicy="Fixed" SuggestedWidth="231" HeightSizePolicy="Fixed" SuggestedHeight="21" MarginTop="33" MarginLeft="12" Brush="Party.Text.Tuple" Brush.FontSize="19" Brush.TextHorizontalAlignment="Left" Text="@CrewCountText" IsVisible="@IsActiveShip" DoNotAcceptEvents="true" />
+                            <Widget WidthSizePolicy="Fixed" SuggestedWidth="231" HeightSizePolicy="Fixed" SuggestedHeight="28" MarginTop="55" MarginLeft="12" IsVisible="@HasTransferPartner" DoNotAcceptEvents="true">
+                              <Children>
+                                <ButtonWidget WidthSizePolicy="Fixed" SuggestedWidth="24" HeightSizePolicy="Fixed" SuggestedHeight="24" Brush="ButtonLeftArrowBrush1" Command.Click="ExecutePreviousPartner" IsEnabled="@CanChangeTransferPartner" DoNotPassEventsToChildren="true" />
+                                <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" MarginLeft="25" MarginRight="25" Brush="Party.Text.Tuple" Brush.FontSize="16" Brush.TextHorizontalAlignment="Center" Text="@TransferPartnerText" DoNotAcceptEvents="true" />
+                                <ButtonWidget WidthSizePolicy="Fixed" SuggestedWidth="24" HeightSizePolicy="Fixed" SuggestedHeight="24" HorizontalAlignment="Right" Brush="ButtonRightArrowBrush1" Command.Click="ExecuteNextPartner" IsEnabled="@CanChangeTransferPartner" DoNotPassEventsToChildren="true" />
+                              </Children>
+                            </Widget>
+                            <Widget WidthSizePolicy="Fixed" SuggestedWidth="197" HeightSizePolicy="Fixed" SuggestedHeight="105" MarginTop="@SliderTop" MarginLeft="46" IsVisible="@HasSlider" DoNotAcceptEvents="true">
+                              <Children>
+                                <Widget DataSource="{Slider}" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" DoNotAcceptEvents="true">
+                                  <Children>
+                                    <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="21" Brush="Party.Text.Tuple" Brush.FontSize="17" Brush.TextHorizontalAlignment="Center" Text="@PreviewCountText" DoNotAcceptEvents="true" />
+                                    <SliderWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="25" MarginTop="18" MinValueInt="@Minimum" MaxValueInt="@Maximum" ValueInt="@Value" AlignmentAxis="Horizontal" IsDiscrete="true" DoNotUpdateHandleSize="true" Filler="Fill" Handle="Handle" UpdateChildrenStates="true" DoNotPassEventsToChildren="true">
+                                      <Children>
+                                        <Widget DoNotAcceptEvents="true" WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="25" VerticalAlignment="Center" Sprite="minimal_slider_bed_9" />
+                                        <Widget Id="Fill" DoNotAcceptEvents="true" WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="13" PositionXOffset="3" VerticalAlignment="Center" ClipContents="true">
+                                          <Children><BrushWidget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="193" Brush="OrderOfBattle.FormationClass.Slider.Fill" /></Children>
+                                        </Widget>
+                                        <ImageWidget Id="Handle" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="11" SuggestedHeight="27" HorizontalAlignment="Left" VerticalAlignment="Center" Brush="OrderOfBattle.Slider.SliderHandle" DoNotAcceptEvents="true" />
+                                      </Children>
+                                    </SliderWidget>
+                                    <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="22" MarginTop="43" Brush="Party.Text.Tuple" Brush.FontSize="16" Brush.TextHorizontalAlignment="Right" Text="@OtherCount" DoNotAcceptEvents="true" />
+                                    <ButtonWidget WidthSizePolicy="Fixed" SuggestedWidth="94" HeightSizePolicy="Fixed" SuggestedHeight="29" HorizontalAlignment="Right" MarginTop="66" Brush="Popup.Done.Button" Command.Click="ExecuteApply" IsVisible="@CanApply" DoNotPassEventsToChildren="true">
+                                      <Children><TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Brush="Popup.Button.Text" Text="@ApplyText" /></Children>
+                                    </ButtonWidget>
+                                  </Children>
+                                </Widget>
+                              </Children>
+                            </Widget>
+                            <ButtonWidget WidthSizePolicy="Fixed" SuggestedWidth="25" HeightSizePolicy="Fixed" SuggestedHeight="25" MarginLeft="247" MarginTop="49" IsVisible="@IsActiveShip" IsEnabled="@CanChangeLock" IsSelected="@Locked" Command.Click="ExecuteLock" DoNotPassEventsToChildren="true">
+                              <Children>
+                                <OrderOfBattleFormationClassLockBrushWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" LockedBrush="OrderOfBattle.Formation.Class.Locked" UnlockedBrush="OrderOfBattle.Formation.Class.Unlocked" IsLocked="@Locked" />
+                                <HintWidget DataSource="{LockHint}" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Command.HoverBegin="ExecuteBeginHint" Command.HoverEnd="ExecuteEndHint" />
+                              </Children>
+                            </ButtonWidget>
+                            <ButtonWidget WidthSizePolicy="Fixed" SuggestedWidth="78" HeightSizePolicy="Fixed" SuggestedHeight="57" VerticalAlignment="Bottom" MarginLeft="11" MarginBottom="9" Brush="OrderOfBattle.CaptainSlot.Frame" IsVisible="@IsActiveShip" IsEnabled="@CanChooseCaptain" Command.Click="ExecuteCaptain" DoNotPassEventsToChildren="true">
+                              <Children>
+                                <BrushWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" MarginLeft="4" MarginRight="4" MarginTop="4" MarginBottom="4" Brush="OrderOfBattle.CaptainSlot.Background" DoNotAcceptEvents="true" />
+                                <BrushWidget WidthSizePolicy="Fixed" SuggestedWidth="38" HeightSizePolicy="Fixed" SuggestedHeight="34" HorizontalAlignment="Center" VerticalAlignment="Center" Brush="OrderOfBattle.Add.Captain.Icon" IsHidden="@HasCaptainPortrait" DoNotAcceptEvents="true" />
+                                <ImageIdentifierWidget DataSource="{CaptainPortrait}" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" MarginLeft="4" MarginRight="4" MarginTop="4" MarginBottom="4" AdditionalArgs="@AdditionalArgs" ImageId="@Id" TextureProviderName="@TextureProviderName" DoNotAcceptEvents="true" />
+                                <HintWidget DataSource="{CaptainHint}" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Command.HoverBegin="ExecuteBeginHint" Command.HoverEnd="ExecuteEndHint" />
+                              </Children>
+                            </ButtonWidget>
+                            <TextWidget WidthSizePolicy="Fixed" SuggestedWidth="160" HeightSizePolicy="Fixed" SuggestedHeight="26" VerticalAlignment="Bottom" MarginBottom="9" MarginLeft="99" Brush="Party.Text.Tuple" Brush.TextHorizontalAlignment="Left" Text="@ReservedText" IsVisible="@HasReserved" DoNotAcceptEvents="true" />
+                          </Children>
+                        </Widget>
+                      </ItemTemplate>
+                    </ListPanel>
+                  </Children>
+                </Widget>
+              </Children>
+            </ScrollablePanel>
+            <ScrollbarWidget Id="FleetBar" WidthSizePolicy="Fixed" SuggestedWidth="8" HeightSizePolicy="StretchToParent" HorizontalAlignment="Right" Brush="MPClassLoadout.Scrollbar.Bed" AlignmentAxis="Vertical" Handle="FleetThumb" MaxValue="100" MinValue="0">
+              <Children><ImageWidget Id="FleetThumb" WidthSizePolicy="Fixed" SuggestedWidth="8" HeightSizePolicy="Fixed" SuggestedHeight="70" Brush="MPClassLoadout.Scrollbar.Handle" /></Children>
+            </ScrollbarWidget>
+          </Children>
+        </Widget>
+
+        <BrushWidget WidthSizePolicy="Fixed" SuggestedWidth="515" HeightSizePolicy="Fixed" SuggestedHeight="90" HorizontalAlignment="Right" MarginRight="12" MarginTop="39" Brush="OrderOfBattle.Captains.Background" IsVisible="@HasCaptains">
+          <Children>
+            <ScrollablePanel WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="59" MarginLeft="12" MarginRight="12" MarginTop="5" ClipRect="CaptainClip" InnerPanel="CaptainClip\Portraits" HorizontalScrollbar="..\CaptainBar" AutoHideScrollBars="true">
+              <Children>
+                <Widget Id="CaptainClip" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" ClipContents="true" DoNotAcceptEvents="true">
+                  <Children>
+                    <ListPanel Id="Portraits" DataSource="{Captains}" WidthSizePolicy="CoverChildren" HeightSizePolicy="StretchToParent" StackLayout.LayoutMethod="HorizontalLeftToRight" DoNotAcceptEvents="true">
+                      <ItemTemplate>
+                        <ButtonWidget WidthSizePolicy="Fixed" SuggestedWidth="72" HeightSizePolicy="Fixed" SuggestedHeight="54" MarginRight="3" Brush="OrderOfBattle.CaptainSlot.Frame" IsSelected="@Selected" Command.Click="ExecuteSelect" DoNotPassEventsToChildren="true">
+                          <Children>
+                            <BrushWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" MarginLeft="4" MarginTop="4" MarginRight="4" MarginBottom="4" Brush="OrderOfBattle.CaptainSlot.Background" DoNotAcceptEvents="true" />
+                            <ImageIdentifierWidget DataSource="{Portrait}" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" MarginLeft="4" MarginTop="4" MarginRight="4" MarginBottom="4" AdditionalArgs="@AdditionalArgs" ImageId="@Id" TextureProviderName="@TextureProviderName" DoNotAcceptEvents="true" />
+                            <HintWidget DataSource="{Hint}" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Command.HoverBegin="ExecuteBeginHint" Command.HoverEnd="ExecuteEndHint" />
+                          </Children>
+                        </ButtonWidget>
+                      </ItemTemplate>
+                    </ListPanel>
+                  </Children>
+                </Widget>
+              </Children>
+            </ScrollablePanel>
+            <ScrollbarWidget Id="CaptainBar" WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="6" MarginLeft="12" MarginRight="12" MarginTop="65" AlignmentAxis="Horizontal" Handle="CaptainThumb" MaxValue="100" MinValue="0">
+              <Children><ImageWidget Id="CaptainThumb" WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" Brush="FaceGen.Scrollbar.Handle" /></Children>
+            </ScrollbarWidget>
+            <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="18" VerticalAlignment="Bottom" Brush="Party.Text.Tuple" Brush.FontSize="16" Brush.TextHorizontalAlignment="Center" Text="@CaptainHint" DoNotAcceptEvents="true" />
+          </Children>
+        </BrushWidget>
+
+        <BrushWidget WidthSizePolicy="Fixed" SuggestedWidth="515" HeightSizePolicy="StretchToParent" HorizontalAlignment="Right" MarginRight="12" MarginTop="135" MarginBottom="90" Brush="Frame1.Broken.Right">
+          <Children>
+            <Widget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="70" Sprite="PartyScreen\header_right">
+              <Children>
+                <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="40" MarginLeft="22" MarginTop="13" MarginRight="12" Brush="Party.Text.Name" Text="@SelectedLabel" />
+              </Children>
+            </Widget>
+            <BrushWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="47" MarginTop="71" MarginLeft="10" MarginRight="10" Brush="Party.Toggle.Right" IsHidden="@IsReserveShip">
+              <Children>
+                <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Brush="Party.Text.Toggle" Brush.TextHorizontalAlignment="Center" Text="@RosterHeading" DoNotAcceptEvents="true" />
+              </Children>
+            </BrushWidget>
+            <Widget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="48" MarginTop="123" MarginLeft="20" MarginRight="20" Sprite="General\CharacterCreation\name_input_area" IsHidden="@IsReserveShip">
+              <Children><EditableTextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" MarginLeft="12" MarginRight="12" MarginTop="8" MarginBottom="8" Brush="Review.NameInput.Text" Text="@SearchText" DefaultSearchText="@SearchHint" KeyboardInfoText="Search fighters by name" MaxLength="64" /></Children>
+            </Widget>
+            <ScrollablePanel WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" MarginTop="174" MarginBottom="192" MarginLeft="12" MarginRight="24" ClipRect="RosterClip" InnerPanel="RosterClip\Roster" VerticalScrollbar="..\RosterBar" AutoHideScrollBars="true" IsHidden="@IsReserveShip">
+              <Children>
+                <Widget Id="RosterClip" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" ClipContents="true">
+                  <Children>
+                    <ListPanel Id="Roster" DataSource="{Fighters}" WidthSizePolicy="StretchToParent" HeightSizePolicy="CoverChildren" StackLayout.LayoutMethod="VerticalTopToBottom">
+                      <ItemTemplate>
+                        <ListPanel WidthSizePolicy="StretchToParent" HeightSizePolicy="CoverChildren" StackLayout.LayoutMethod="VerticalTopToBottom" MarginBottom="2" DoNotAcceptEvents="true">
+                          <Children>
+                            <ButtonWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="63" Brush="Party.TroopTupple.Right" IsSelected="@Expanded" Command.Click="ExecuteToggle">
+                              <Children>
+                                <ButtonWidget WidthSizePolicy="Fixed" SuggestedWidth="34" HeightSizePolicy="Fixed" SuggestedHeight="35" HorizontalAlignment="Left" VerticalAlignment="Center" Brush="ButtonRightArrowBrush1" Command.Click="ExecuteAssign" IsVisible="@CanAssign" />
+                                <BrushWidget WidthSizePolicy="Fixed" SuggestedWidth="114" HeightSizePolicy="StretchToParent" MarginLeft="34" Brush="Party.TroopBack" DoNotAcceptEvents="true">
+                                  <Children><ImageIdentifierWidget DataSource="{Portrait}" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" MarginLeft="2" MarginRight="2" MarginTop="2" MarginBottom="2" AdditionalArgs="@AdditionalArgs" ImageId="@Id" TextureProviderName="@TextureProviderName" IsBig="true" DoNotAcceptEvents="true" /></Children>
+                                </BrushWidget>
+                                <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="27" MarginTop="6" MarginLeft="152" MarginRight="51" Brush="Party.Text.Tuple" Brush.TextHorizontalAlignment="Left" Text="@Name" DoNotAcceptEvents="true" />
+                                <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="23" MarginLeft="152" MarginTop="33" MarginRight="51" Brush="Party.Text.Tuple" Brush.FontSize="17" Brush.TextHorizontalAlignment="Left" Text="@ShipText" DoNotAcceptEvents="true" />
+                                <TextWidget WidthSizePolicy="Fixed" SuggestedWidth="45" HeightSizePolicy="StretchToParent" HorizontalAlignment="Right" MarginRight="8" Brush="Party.Text.Tuple" Brush.TextHorizontalAlignment="Center" IntText="@Count" DoNotAcceptEvents="true" />
+                              </Children>
+                            </ButtonWidget>
+                            <Widget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="86" HorizontalAlignment="Center" Sprite="SPGeneral\InventoryPartyExtension\Extension\tuple_extension" IsVisible="@Expanded" DoNotAcceptEvents="true">
+                              <Children>
+                                <Widget DataSource="{Transfer}" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" MarginLeft="13" MarginRight="13" DoNotAcceptEvents="true">
+                                  <Children>
+                                    <SliderWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="21" MarginTop="12" MinValueInt="@Minimum" MaxValueInt="@Maximum" ValueInt="@Value" AlignmentAxis="Horizontal" IsDiscrete="true" DoNotUpdateHandleSize="true" Filler="Fill" Handle="Handle" DoNotPassEventsToChildren="true">
+                                      <Children>
+                                        <Widget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Sprite="slider_fill_white_9" Color="#1D1D1BFF" DoNotAcceptEvents="true" />
+                                        <Widget Id="Fill" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Sprite="slider_fill_white_9" Color="#7A5B1EFF" DoNotAcceptEvents="true" />
+                                        <Widget Id="Handle" WidthSizePolicy="Fixed" SuggestedWidth="7" HeightSizePolicy="StretchToParent" Sprite="SPGeneral\InventoryPartyExtension\Extension\SliderSeperator" Color="#F7E499FF" DoNotAcceptEvents="true" />
+                                        <Widget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Sprite="SPGeneral\InventoryPartyExtension\Extension\slider_frame_slick" ExtendLeft="4" ExtendTop="4" ExtendRight="4" ExtendBottom="4" DoNotAcceptEvents="true" />
+                                      </Children>
+                                    </SliderWidget>
+                                    <ButtonWidget WidthSizePolicy="Fixed" SuggestedWidth="31" HeightSizePolicy="Fixed" SuggestedHeight="31" MarginTop="41" Brush="Inventory.Tuple.Extension.MinusButton" Command.Click="ExecuteDecrease" />
+                                    <TextWidget WidthSizePolicy="Fixed" SuggestedWidth="91" HeightSizePolicy="Fixed" SuggestedHeight="32" MarginTop="41" MarginLeft="32" Brush="Party.Text.Tuple" Brush.TextHorizontalAlignment="Center" Text="@CountPair" DoNotAcceptEvents="true" />
+                                    <ButtonWidget WidthSizePolicy="Fixed" SuggestedWidth="31" HeightSizePolicy="Fixed" SuggestedHeight="31" MarginTop="41" MarginLeft="124" Brush="Inventory.Tuple.Extension.PlusButton" Command.Click="ExecuteIncrease" />
+                                    <ButtonWidget WidthSizePolicy="Fixed" SuggestedWidth="112" HeightSizePolicy="Fixed" SuggestedHeight="32" HorizontalAlignment="Right" MarginTop="41" Brush="Popup.Done.Button" Command.Click="ExecuteApply" IsEnabled="@CanApply" DoNotPassEventsToChildren="true">
+                                      <Children><TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Brush="Popup.Button.Text" Text="@ApplyText" /></Children>
+                                    </ButtonWidget>
+                                  </Children>
+                                </Widget>
+                              </Children>
+                            </Widget>
+                          </Children>
+                        </ListPanel>
+                      </ItemTemplate>
+                    </ListPanel>
+                  </Children>
+                </Widget>
+              </Children>
+            </ScrollablePanel>
+            <ScrollbarWidget Id="RosterBar" WidthSizePolicy="Fixed" SuggestedWidth="8" HeightSizePolicy="StretchToParent" HorizontalAlignment="Right" MarginTop="174" MarginBottom="192" MarginRight="12" Brush="MPClassLoadout.Scrollbar.Bed" AlignmentAxis="Vertical" Handle="RosterThumb" MaxValue="100" MinValue="0" IsHidden="@IsReserveShip">
+              <Children><ImageWidget Id="RosterThumb" WidthSizePolicy="Fixed" SuggestedWidth="8" HeightSizePolicy="Fixed" SuggestedHeight="70" Brush="MPClassLoadout.Scrollbar.Handle" /></Children>
+            </ScrollbarWidget>
+            <ListPanel WidthSizePolicy="StretchToParent" HeightSizePolicy="CoverChildren" VerticalAlignment="Bottom" MarginLeft="15" MarginRight="15" MarginBottom="12" StackLayout.LayoutMethod="VerticalTopToBottom">
+              <Children>
+                <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="26" Brush="Party.Text.Tuple" Text="@WaitingText" IsVisible="@Waiting" />
+                <ButtonWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="37" IsEnabled="@CanChangeShip" Command.Click="ExecuteChangeShip" Brush="Popup.Done.Button" DoNotPassEventsToChildren="true">
+                  <Children><TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Brush="Popup.Button.Text" Text="@ChangeShipText" /></Children>
+                </ButtonWidget>
+                <ListPanel WidthSizePolicy="CoverChildren" HeightSizePolicy="CoverChildren" HorizontalAlignment="Center" StackLayout.LayoutMethod="HorizontalLeftToRight" IsHidden="@IsReserveShip">
+                  <Children>
+                    <ButtonWidget WidthSizePolicy="Fixed" SuggestedWidth="198" HeightSizePolicy="Fixed" SuggestedHeight="37" IsEnabled="@CanReserve" Command.Click="ExecuteReserve" Brush="Popup.Done.Button" DoNotPassEventsToChildren="true">
+                      <Children><TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Brush="Popup.Button.Text" Text="@ReserveText" /></Children>
+                    </ButtonWidget>
+                    <ButtonWidget WidthSizePolicy="Fixed" SuggestedWidth="198" HeightSizePolicy="Fixed" SuggestedHeight="37" IsEnabled="@CanRelease" Command.Click="ExecuteRelease" Brush="Popup.Done.Button" DoNotPassEventsToChildren="true">
+                      <Children><TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Brush="Popup.Button.Text" Text="@ReleaseText" /></Children>
+                    </ButtonWidget>
+                  </Children>
+                </ListPanel>
+                <ListPanel WidthSizePolicy="CoverChildren" HeightSizePolicy="CoverChildren" HorizontalAlignment="Center" StackLayout.LayoutMethod="HorizontalLeftToRight">
+                  <Children>
+                    <ButtonWidget WidthSizePolicy="Fixed" SuggestedWidth="198" HeightSizePolicy="Fixed" SuggestedHeight="37" IsHidden="@IsReserveShip" IsEnabled="@CanEdit" Command.Click="ExecuteAuto" Brush="Popup.Done.Button" DoNotPassEventsToChildren="true">
+                      <Children><TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Brush="Popup.Button.Text" Text="@AutoText" /></Children>
+                    </ButtonWidget>
+                    <ButtonWidget WidthSizePolicy="Fixed" SuggestedWidth="198" HeightSizePolicy="Fixed" SuggestedHeight="37" IsEnabled="@CanEdit" Command.Click="ExecuteFinish" Brush="Popup.Done.Button" DoNotPassEventsToChildren="true">
+                      <Children><TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Brush="Popup.Button.Text" Text="@DoneText" /></Children>
+                    </ButtonWidget>
+                  </Children>
+                </ListPanel>
+                <ButtonWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="32" Command.Click="ExecuteCancel" Brush="Popup.Done.Button" DoNotPassEventsToChildren="true">
+                  <Children><TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Brush="Popup.Button.Text" Text="@CancelText" /></Children>
+                </ButtonWidget>
+              </Children>
+            </ListPanel>
+          </Children>
+        </BrushWidget>
+      </Children>
+    </Widget>
+  </Window>
+</Prefab>

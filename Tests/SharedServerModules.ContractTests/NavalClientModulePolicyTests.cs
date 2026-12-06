@@ -13,6 +13,7 @@ internal static class NavalClientModulePolicyTests
         foreach (string id in valid)
             Reject(() => CoopNavalClientModulePolicy.RequireLayout(valid.Where(s => s != id).ToArray()));
         Reject(() => CoopNavalClientModulePolicy.RequireLayout(valid.Concat(new[] { "CoopSpectatorNavalResources" }).ToArray()));
+        Reject(() => CoopNavalClientModulePolicy.RequireLayout(valid.Concat(new[] { CoopCampaignContentProfile.NavalAdapterId }).ToArray()));
         Reject(() => CoopNavalClientModulePolicy.RequireLayout(valid.Concat(new[] { "NavalDLC" }).ToArray()));
         Reject(() => CoopNavalClientModulePolicy.RequireLayout(valid.Take(6).Concat(new[] { "NavalDLC", "CoopSpectator" }).ToArray()));
         Reject(() => CoopNavalClientModulePolicy.RequireLayout(new[] { "StoryMode" }.Concat(valid).ToArray()));

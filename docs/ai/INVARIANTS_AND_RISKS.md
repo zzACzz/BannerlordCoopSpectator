@@ -1,5 +1,428 @@
 # Invariants and Risks
 
+Fleet deployment transfers reject booked fighters and either locked endpoint.
+Only manually assigned fighters can be booked. The native non-swap transfer
+receives sufficient desired deck/reserve capacity before each batch. The server
+checks that the two resulting deck ledgers differ only by the requested fighters.
+The hull lock also excludes that ship from redistribution on reserve/restore.
+Captain assignment never invokes the native swap path.
+
+2026-11-14 current: clientC277BC80/dedicated99508FA3 installed. The protected naval opening admits both native port blockade events and verifies the original port and event subtype before campaign writeback. Participating shipless allies can serve on allied hulls. Both builds, 140 dedicated checks, 27 client checks, 1593 playback checks and both campaign suites passed. Verified 1542 launch identities and 71 saves. Live blockade, deployment, equipped ballista and newly admitted scenes remain pending. Two-machine verification is deferred. Full cycles0/all22 retained.
+[Naval port blockade implementation and verification](../../artifacts/verification/naval-blockade-20261114/RESULT.md).
+
+2026-11-14 predecessor: client6F8E9C70/dedicated8649232F installed. The naval opener admits ordinary river and under-bridge encounters using exact campaign scene metadata, the native shared spawn path and the captured river flag. File checks cover 27 naval scene/terrain registrations. Both builds, 140 dedicated checks, 27 client checks, 1593 playback checks and both campaign suites passed. Verified 1542 launch identities and 71 saves. Live scene, deployment and equipped ballista checks remain pending. Two-machine verification is deferred. Full cycles0/all22 retained.
+[River and under-bridge scene admission](../../artifacts/verification/naval-river-admission-20261114/RESULT.md).
+
+2026-11-14 predecessor: client4328CEFC/dedicatedB16F3CDF installed. The naval opener accepts official coastal scenes with exact registry identity and authored spawn paths. File checks cover all 12 coastal and both open-sea scenes. Both builds, 138 dedicated checks, 27 client checks, 1593 playback checks and both campaign suites passed. Verified 1542 launch identities and 71 saves. Live checks on newly admitted scenes, deployment and equipped ballista remain pending. Two-machine verification is deferred. Full cycles0/all22 retained.
+[Official coastal scene admission and verification](../../artifacts/verification/naval-coastal-admission-20261114/RESULT.md).
+
+2026-11-14 predecessor: clientCE327C6D/dedicated8D2357F1 installed. Native helm aim resets on loss of an eligible gunner. Matching cancellation works after dismount, and fresh aim cannot revive an expired shot. Both builds, 138 dedicated checks, 27 client checks, 1593 playback checks and both campaign suites passed. Verified 1542 launch identities and 71 saves. Live deployment and equipped ballista checks remain pending. Two-machine verification is deferred. Full cycles0/all22 retained.
+[Naval ballista handoff and verification](../../artifacts/verification/coastal-ballista-handoff-20261114/RESULT.md).
+
+2026-11-14 predecessor: client689CD342/dedicated30FEF409 installed. A helm-fired ballista waits for native rotation to reach both clamped shot angles before firing once. The pending shot is bound to the current gunner and expires or clears on aim, helm or gunner loss. Both builds, 131 dedicated checks, 25 client checks, 1593 playback checks and startup/result suites passed. Verified 1542 launch identities and 71 saves. Live deployment and ballista checks remain pending. Two-machine verification is deferred. Full cycles0/all22 retained.
+[Naval ballista shot alignment and verification](../../artifacts/verification/coastal-ballista-shot-20261114/RESULT.md).
+
+2026-11-14 predecessor: client02CC20F6/dedicated38F6FC9D installed. Pre-H ship deployment orders return a private outcome for the exact request. Rejected crew transfers report deck and reserve capacity, stale selection or source exhaustion. Both builds, 121 dedicated checks, 25 client checks and 1593 playback checks passed, along with startup and campaign result suites. Verified 1542 launch identities and 71 saves. Solo deployment and equipped ballista checks remain pending. Two-machine verification is deferred. Full cycles0/all22 retained.
+[Naval deployment feedback and solo test](../../artifacts/verification/coastal-deployment-feedback-20261114/RESULT.md).
+
+2026-11-14 predecessor: client36E1F790/dedicated816D9A8F installed. The naval commander can transfer selected active crew between friendly ships before H. Exact source, authority, deck and reserve capacity are verified before native transfer; the stock position message follows the formation update. Both builds, 117 dedicated checks, 11 deployment and 9 ballista client checks, 1593 playback checks, startup and result suites passed. Verified 1542 launch identities and 71 saves. Solo deployment repeat prepared. Native deployment, ballista and two-machine stability remain pending. Full cycles0/all22 retained.
+[Naval crew transfer and solo test](../../artifacts/verification/coastal-crew-allocation-20261113/RESULT.md).
+
+2026-11-13 predecessor: client9DD3DB73/dedicated21262BA1 installed. The naval commander can reassign a hull to an empty formation or swap with a second hull through a vacant authorized regular formation before H. Native transfer preserves hulls and crew identities, then the fleet snapshot and order authority update. Both builds, 108 dedicated checks, 11 deployment and 9 ballista client checks, 1593 playback checks, startup and result suites passed. Verified 1542 launch identities and 71 saves. Solo transfer repeat prepared. Crew allocation and native deployment/ballista checks remain open. Two-machine verification deferred. Full cycles0/all22 retained.
+[Naval ship reassignment and solo test](../../artifacts/verification/coastal-ship-assignment-20261113/RESULT.md).
+
+2026-11-13 predecessor: clientE8F024C0/dedicatedB9A40B9F installed. The naval commander can assign or clear a live NPC hero captain before H. The original deployment controller owns crew placement and client fleet snapshots carry captain identities. Both builds, 97 dedicated checks, 10 deployment and 9 ballista client checks, 1593 playback checks, startup and result suites passed. Verified 1542 launch identities and 71 saves. Native captain acceptance needs a multi-ship side with an additional hero. Ship reassignment, crew allocation and native ballista verification remain open. Two-machine validation deferred by user. Full cycles0/all22 retained.
+[Naval captain assignment and verification](../../artifacts/verification/coastal-captain-assignment-20261113/RESULT.md).
+
+2026-11-13 predecessor: client98103CEF/dedicated858F206F installed. Multi-ship deployment has positional facing in the ship and troop menus. The server validates exact formation authority and candidate collisions before turning hulls and updating replica revisions. Both builds, 84 dedicated checks, 7 facing and 9 ballista client checks, 1593 playback checks, startup and result suites passed. Verified 1542 launch identities and 71 saves. Solo deployment repeat prepared. Native deployment and ballista checks pending. Two-machine validation deferred by user. Full cycles0/all22 retained.
+[Naval deployment facing and solo test](../../artifacts/verification/coastal-deployment-controls-20261113/RESULT.md).
+
+2026-11-13 predecessor: clientE0EACAF3/dedicatedC503BB76 installed. Equipped naval ships use the stock helm ballista interface and server-authoritative native aim/fire. Client and server builds, 75 dedicated checks, 9 client input checks, 1593 playback checks, startup and result suites passed. Verified 1542 launch identities and 71 saves. Native ballista and multi-ship placement tests pending. The retained 1v4 opening has no ballista. Two-machine validation deferred by user. Full cycles0/all22 retained.
+[Naval ballista implementation and verification](../../artifacts/verification/coastal-ballista-20261113/RESULT.md).
+
+2026-11-13 predecessor: clientE3AFCD73/dedicatedA3738C03 installed. Naval orders use per-connection campaign commander/delegated captain authority and exact hull selection. Pre-H placement moves selected hulls together after native collision and boundary checks. Native crew teleport retained, placement revision resets replica playback. Both builds, 59 dedicated checks, 1593 playback checks, startup and result suites pass. Verified 1542 launch identities and 71 current saves. Solo placement repeat prepared. Two-machine validation deferred by user. Ballista, full deployment controls and remaining outcomes open. Full cycles0/all22 retained.
+[Naval orders, ship placement and solo test](../../artifacts/verification/coastal-multi-ship-placement-20261113/RESULT.md).
+[Independent guest helm, installation and test](../../artifacts/verification/coastal-guest-helm-20261113/RESULT.md).
+[Live progression and save/reload](../../artifacts/verification/coastal-combat-xp-aftermath-20261113/native40540/RESULT.md).
+[Guest selection and scored weapon source candidate](../../artifacts/verification/coastal-guest-selection-20261113/RESULT.md).
+[Installed naval progression and live verification](../../artifacts/verification/coastal-combat-xp-aftermath-20261113/RESULT.md).
+[Confirmed helm R and defeat return](../../artifacts/verification/coastal-hook-camera-20261113/native29252/RESULT.md).
+[Combat experience source verification](../../artifacts/verification/coastal-combat-xp-integration-20261113/RESULT.md).
+[Helm camera correction and live test](../../artifacts/verification/coastal-hook-camera-20261113/RESULT.md).
+[Helm hook command, validation and current native limits](../../artifacts/verification/coastal-helm-hooks-20261113/RESULT.md).
+Earlier current/installed notes below are historical.
+
+2026-11-12 current: client211616A6/server80DD1CD9 installed. Native24532/29360 passed occupied helm takeover and return, failed own/enemy crew alignment/visibility (client occupied helm separation up to106m). Scene-wrapper equality prevented paired motion evidence; diagnostic-only correction passes12 whole-capture/2 predecessor and74+74 admission checks, one compiled predicate changes per role. All71 saves/1542 pins verified; completedDE7F963C/service808E6411; zero roles at install. Fresh game-only repeat prepared. User also requires fast single-loading-screen entry/return and faster server startup; baseline57.39s entry/30.39s return. XP parked; full cycles0/all22 retained.
+[Current scene identity evidence](../../artifacts/verification/coastal-motion-scene-20261112/RESULT.md).
+[Transition requirements and measured baseline](../../artifacts/verification/coastal-transition-latency-20261112/REQUIREMENTS.md).
+Previous current/installed/launch notes below are historical.
+
+2026-11-12 bound playback age as well as sample count: a stable30-31 sample queue can remain seconds behind forever. Startup/resume rebasing must keep hull/oars on one time, mark discontinuity and never multiply normal speed.46F86A7A removes the reproduced delay; complete native agent/ship alignment and bridge lifecycle are still unverified. Initial helm success did not survive the previous movement test.
+[Current evidence and limits](../../artifacts/verification/coastal-playback-start-20261112/RESULT.md).
+Previous current/installed/launch notes below are historical.
+
+2026-11-12 original Agent.IsAIControlled returns false for network clients even
+with AI Controller. Do not globally redefine it. Only exact owned helm standing
+points may expose fresh server-confirmed friendly-NPC requests; never assign their
+occupants locally. Preserve foreign/player/stale/revoked cases. Native menu grouping
+must retain original commands and gamepad behavior. Bridge motion and combat-XP
+remain unresolved despite Completed return. [Current evidence](../../artifacts/verification/coastal-order-helm-live-20261112/RESULT.md).
+Previous current/installed/launch notes below are historical.
+
+2026-11-12 installed client0B90E7D2 corrects naval fighter-menu ownership. Native
+4300/30728 passed fleet/join/initialization and accepted Defender, but original
+Deployment camera flag hid the shared class selector. Exact-owned naval client
+now retains it; all other modes keep the original guard. Framework71 candidate/
+39 predecessor checks pass; only one compiled method changes,22650 unchanged.
+User exited to recovery campaign and closed both roles; completedD8788DB0/service
+1470604B, all70 other saves exact/inventory71. Both client copies installed with
+1542 verified pins; fresh native-selection-deployment-repeat prepared. Manual
+native repeat pending; server0A3645E2/privateC80A0E5F unchanged. Full cycles0/all22.
+[Current evidence](../../artifacts/verification/coastal-selection-deployment-20261112/RESULT.md).
+Earlier current/pending entries below are historical.
+
+2026-11-12 native client AfterStart cannot assume PlayerTeam exists. Never enter
+Deployment before canonical local side synchronization; original camera reads Side
+without a null guard. Initial spectator Battle is presentation only and must not
+complete deployment or bypass authenticated server start. Test the original camera
+listener, not only an intercepted mode setter. Native scene acceptance is separate.
+[Evidence](../../artifacts/verification/coastal-deployment-entry-20261112/RESULT.md).
+
+2026-11-11 helm access must use current authenticated actor and original live root;
+capture permission does not authorize steering before transfer. Never substitute
+global MainAgent/PlayerTeam. Original permission setter can auto-release after
+disconnect: client mirrors only its managed field, while server owns revocation.
+Format4 requires matching role deployment and whole native inventory validation.
+Original steering fields are presentation only; native visuals/gameplay still need
+verification. [Current guarantees and limits](../../artifacts/verification/coastal-helm-authority-20261111/RESULT.md).
+Earlier current/pending entries below are historical.
+
+2026-11-11 oar packets must not assign station users. Validate exact ordered machine
+inventory and entire envelope before publication; require newer revision after each
+local pilot-object change, including reused agent indices. Exact weak ownership
+survives disconnect. Original generic standing-point movement remains intentional.
+Managed checks prove a seating/release conflict, not native crew bounce/cadence
+resolution. Helm capture/release authority still needs audit before installation.
+[Evidence and limits](../../artifacts/verification/coastal-oar-presentation-20261111/RESULT.md).
+Earlier current/pending entries below are historical.
+
+2026-11-11 original client agent dependency calls are explicitly cut only for exact
+registered components; no authoritative NavalAgentsLogic or AI is composed. Original
+foreign calls remain intact. Weak identity guards survive disconnect and supplement
+public block flags; no client physics-weight accumulation. Original machine ticks
+still mix presentation and actions and require the next audit. [Verified limits](../../artifacts/verification/coastal-agent-presentation-20261111/RESULT.md).
+Earlier current/pending entries below are historical.
+
+
+2026-11-11 registry invariants: reference identity survives authoritative ID changes;
+register after full initialization and roll back failed events. Original damage tick,
+local live deletion and ammo reset are suppressed only for exact client ownership.
+Original end remains available after disconnect. Agent presentation is still absent;
+its original authoritative actions need a separate audit. [Verified boundary](../../artifacts/verification/coastal-client-registry-20261111/RESULT.md).
+Earlier current/pending entries below are historical.
+
+
+2026-11-11 client assignment invariants: exact manifest root set, unique live slots,
+whole-snapshot prevalidation, monotonic revision and irreversible pending/completed
+removal. Snapshot never physically deletes an existing root. Original network
+deletion uses original cleanup, with deployment pooling disabled only for the exact
+client behavior. Component composition remains incomplete: current client lacks
+AgentNavalComponent/NavalAgentsLogic; their original ticks contain authoritative
+actions and cannot be enabled wholesale. [Evidence and next audit](../../artifacts/verification/coastal-fleet-assignments-20261111/RESULT.md).
+
+
+2026-11-11 naval live ownership: immutable captured Side/Slot is not current command
+authority. Require exact original registry root identity and canonical indexed
+formation; reject removed, unassigned and foreign roots. Do not cache standing-point
+permission across original deployment callbacks. Client registry registration also
+enables tick/end/deployment behavior and requires explicit lifecycle audit before
+activation. [Verified server scope and pending client risk](../../artifacts/verification/coastal-fleet-lifetime-20261111/RESULT.md).
+
+
+2026-11-11 naval phase: a higher authority revision cannot regress an opening's
+phase. Role grants exist only in ready Deployment/BattleActive; loading/finishing
+cannot admit commands. Client completion follows exact server confirmation once;
+postdeployment agent stats/equipment remain server-owned. Native presentation is
+still unverified. [Scope and next boundary](../../artifacts/verification/coastal-deployment-client-20261111/RESULT.md).
+
+
+2026-11-11 source-only outcomes: reserve routes are explicit original origin events,
+not inferred deaths. Only owned original ship-removal context translates a combat
+Deleted callback to routed; deployment/teardown remain service operations. Canonical
+campaign winner/player/enemy-retreat must agree across crew and fleet. No sunk,
+retreated or winning-side ship can be recorded as captured. Result publication is
+immutable and precedes host acknowledgement/physical close; later cleanup cannot
+reopen it. Native acceptance remains open; see [verified scope](../../artifacts/verification/coastal-native-outcomes-20261111/RESULT.md).
+
+
+2026-11-11 source-only original deployment: never run manual and original crew
+spawners together. Canonical combat teams must exist before native agents/spawner
+EarlyStart, which must precede the spectator. Original roots must match captured
+origin/formation/manifest identities before acknowledging crew setup. Possession
+is not battle start. Only authenticated ready owner/current living selected actor
+may finish original deployment once. Service replacement is not a casualty.
+Current factory rejects dynamic deployment root replacement, and combat-phase
+Deleted removal still requires an audited native retreat/end context. Do not install
+or treat source contracts as native acceptance. See [open integration boundaries](../../artifacts/verification/coastal-native-cutover-20261111/NEXT.md).
+
+
+2026-11-11 logical naval results: a physical replacement is not a second protected
+individual. Only the current physical victim may receive hits/removal; historical
+physical attackers remain resolvable. UnmaterializedRoutedCount is a subset of
+RoutedCount, never an extra survivor total or fake materialization. Active+removed
+equals materialized+unmaterialized-routed; their total cannot exceed protected
+healthy count. Legacy producers keep the zero subset. Native cutover remains
+pending; see [tests and exact limits](../../artifacts/verification/coastal-logical-results-20261111/RESULT.md).
+
+2026-11-11 source-only naval identity boundary: never register or serialize a logical
+CoopOpenSeaTroopCharacter ID, mutate its shared template, or change Game.PlayerTroop.
+Only exact current-arena references may map to the admitted template; foreign
+logical references refuse serialization. Agent queries also require the current
+mission. Original GetBattleTier and campaign GetPower use distinct inputs. Server
+hero branches now differ from the old surrogate; native spawn/client acceptance
+remains required. See [tests and explicit limits](../../artifacts/verification/coastal-troop-identity-20261111/RESULT.md).
+
+2026-11-11 local / 2026-11-10 22:43Z: naval command transport is implemented in
+source and isolated naval-order-build (client6D93A8DE/serverEC39CB75), NOT installed.
+216 actual compiled/native-type checks pass; builds77/49 warnings,0 errors. The
+original naval algorithms execute on the server with exact owner/formation/target
+validation; owned clients send commands without simulating ship orders. Native
+order UI, permanent commander roles, presentation feedback and original deployment
+remain open. Installed client6CB21CC8/server93D89812/private43B3FD49 unchanged;
+zero game/server/helper roles verified. The old prepared repeat is held during
+integration. No app input or launch; physical Escape resumption still pending.
+Latest native crew/oar/appearance failures remain; full cycles0/all22 cases.
+See [transport implementation and limits](../../artifacts/verification/coastal-order-transport-20261111/RESULT.md).
+
+2026-11-10 21:52Z: installed client6CB21CC8/server93D89812/private43B3FD49.
+Canonical naval assignment identity is now preserved on both roles: server peer
+selection retains campaign PlayerTeam; client local viewing side still changes,
+but exact-owned combat TeamSide keys remain manifest-relative. Actual previous
+compiled/native-type lookups reproduce swapped crew/ship identities. Server66 and
+client44 assertions pass; client77/server49 warnings,0 errors. Only the named
+selection/getter registration bodies change; other battle code remains identical.
+Completed351F881D/service1572C16B and all71 saves unchanged; zero roles at install.
+Fresh preparation is in naval-client-side-build/native-repeat (check preflight);
+no native launch. Earlier motion/banner/side manifests are superseded. Computer Use
+still awaits explicit resumption after physical Escape. Latest native remains
+smooth hull only; crew/oar/appearance failures, commander/start and full original
+integration remain open. Full accepted cycles0/all22 original scenarios retained.
+See [current client/role evidence](../../artifacts/verification/coastal-client-side-20261110/RESULT.md),
+[server ownership evidence](../../artifacts/verification/coastal-side-ownership-20261110/RESULT.md)
+and [original commander integration findings](../../artifacts/verification/coastal-side-ownership-20261110/COMMANDER_NEXT.md).
+Earlier current/installed/pending entries below are historical.
+
+2026-11-10 01:33Z: current installed clientDA933C7A/server924587F3/private43B3FD49.
+Adds the omitted AgentBuildData banner before naval equipment initialization;
+early campaign-team bootstrap and bounded managed phase observations retained.
+Old compiled server reproduces missing banner; candidate16 assertions and dedicated
+build pass (49 warnings,0 errors). Only SpawnFighter changes,16,469 server methods
+unchanged. All71 saves preserved, completed351F881D/service1572C16B, zero roles.
+Fresh1483-pin repeat prepared, not launched. Await explicit Computer Use resumption
+following physical Escape. Latest native E272/D30 remains smooth hull PASS;
+bouncing/sinking crew, fast oars and campaign shield/UI/clothing appearance FAIL.
+Current appearance candidate requires native verification; commander/start and
+all22/full cycles0 remain open. See [current evidence](../../artifacts/verification/coastal-shield-banner-20261110/RESULT.md).
+Earlier current/pending/installed entries below are historical.
+
+2026-11-10: installed bounded motion-observation candidate clientDA933C7A/serverBD040DDA0,
+private43B3FD49 unchanged; includes D97 early campaign-team appearance correction.
+Only existing default-off16-sample traces add managed rowing arrays/playback clocks;
+all gameplay/native calls unchanged by observation addition. Both builds pass,
+compiled audit client22,217/server16,467 unchanged methods. Fresh1483-pin repeat
+prepared01:22:42Z, not launched. Physical Escape stopped Computer Use; await explicit
+resumption for native interaction. Authoritative01:23:47Z: all5 installed files match,
+zero roles. Latest native E272/D30: smooth hull passes; bouncing/sinking crew,
+excessive oar tempo and shield/UI/clothing appearance fail. Closed351F881D/service1572C16B,
+all70 other saves exact. Commander/start remains open; full cycles0/all22 scenarios.
+See [current candidate evidence](../../artifacts/verification/coastal-motion-observation-20261110/RESULT.md),
+[team bootstrap correction](../../artifacts/verification/coastal-team-bootstrap-20261110/RESULT.md)
+and [latest native result](../../artifacts/naval-playback-build/native-repeat/RESULT.md).
+Earlier pending states below are historical.
+
+2026-11-10 00:05Z: installed naval integration candidate clientA9128797/serverAC926C12,
+private43B3FD49 unchanged. Naval teams/crew now receive campaign colors/banner and
+exact origins; original power controller/view composed. Exact owned naval arena
+is excluded from the land pre-spawn patch. Original allocation predicates are
+observed only under bounded explicit diagnostics, without extra native calls.
+39 compiled/native-type assertions and power contracts pass; builds77/49 warnings,
+0 errors. Native crew return/visual acceptance is NOT fixed or proven; strict
+coordinate rejection remains and now supplies values. All71 saves unchanged,
+completed576C3D45/serviceCE13AFF2, zero roles at install. Fresh1483-pin repeat
+prepared00:06Z, not launched. Physical Escape stopped CUA; user explicitly resumed
+in the next turn. Commander/start integration and all22/full cycles0 remain open.
+See [integration candidate evidence](../../artifacts/verification/coastal-crew-reassignment-20261110/RESULT.md).
+
+2026-11-09 23:47Z: latest native oar repeat FAILED on installed client8D5ECD99/
+server1F6DA99B/private43B3FD49. All5 visual inventories reject cached oar-gate
+coordinates before storing the whole visual state; oars and updated sails are
+not accepted. Server receives/acknowledges pre-boarding helm return orders and
+runs stock allocation, but stations remain empty after release (38 bounded
+samples). Exact assignment failure remains unresolved. User also reports missing
+commander/order control, campaign colors/banners and strength-ratio UI. These
+remain in the full Goal. Normal user closure is verified: completed checkpoint
+576C3D45/serviceCE13AFF2, all70 other saves exact, zero roles at23:47:10Z.
+No fresh returned Map ack was captured. All22 gates/full native cycles0 remain.
+Earlier native-pending and prepared-launch statements below are historical.
+See [failed repeat and verified closure](../../artifacts/oar-visual-build/native-repeat/RESULT.md).
+
+2026-11-09 23:32Z: installed oar-presentation candidate client8D5ECD99/server1F6DA99B,
+private43B3FD49 unchanged. Version2 naval visual envelope supplies both side phases
+and all oar extraction states to original geometry/animation consumers.101 actual
+managed/native-type assertions and20 bounded diagnostic checks pass; builds77/49
+warnings,0 errors. Client22,141/server16,379 methods unchanged, shared battle logic
+and prior startup/exit fixes retained. All71 saves unchanged, completed0884792F /
+service56C3B072, zero roles. Fresh1483-pin native repeat prepared, NOT launched;
+Computer Use awaits explicit resumption after prior physical Escape. Native visual
+acceptance pending. User confirms return order BEFORE boarding AT HELM; do not
+infer boarding lock. Commander/battle-start gap and all22/full cycles0 remain.
+See [oar presentation evidence](../../artifacts/verification/coastal-oar-visuals-20261110/RESULT.md).
+
+2026-11-09 23:10Z: native exit repair PASSED DFAB/838F/private43B3. Bounded bridge
+tail consumed before semantic rejection; five-link shutdown packets survive.
+Checkpoint0884792F completed/service56C3B072/all70 other saves exact; zero roles.
+User reports return-to-oars ignored and commander/start unavailable. Do not infer
+these are visual-only, or unlock shared deployment/commands without exact naval
+phase and peer/team ownership. Full cycles0/all22 gates remain.
+See [native exit evidence](../../artifacts/message-exit-build/native-repeat/RESULT.md).
+
+2026-11-09 22:56Z: interrupted checkpoint recovery PASSED in host142604.
+Native completionD6C5C8BE/service29E36652 and all70 other saves verified; zero
+roles at closure. No client force-stop or manual save. User started auxiliary
+server157364 and a singleplayer battle after recovery; that empty test server
+was stopped by exact process identity and user closed the client without saving.
+Fresh normal naval repeat verifies all1483 file/resource pins and launches
+host160264 at22:59:11.4089109Z. InstalledDFAB/838F/private43B3 unchanged;
+native exit acceptance is still pending. The new launch manifest is consumed.
+See [recovery evidence](../../artifacts/message-exit-build/recovery/closure-save-audit.json).
+
+2026-11-09 22:46Z: installed naval exit-reader repair clientDFAB3D18/server838F3042,
+private43B3FD49 unchanged. Stock sentinel failure reproduced with actual old1A41
+reader; fixed readers each pass57 assertions and retain semantic rejection after
+fully consuming bounded bridges. Only OnRead changes;22,152 client/16,395 server
+methods unchanged. Builds pass77/49 warnings,0 errors. Protected incomplete
+checkpoint698F7821/service29E36652 and70 other saves remain exact; zero roles at
+installation. Existing exact recovery helper prepared, user explicitly resumed
+computer control; native recovery/exit repeat remains pending. Oar visuals open;
+full cycles0/all22 original acceptance gates remain. Older states below historical.
+See [exit reader evidence](../../artifacts/verification/coastal-message-exit-20261110/RESULT.md).
+
+2026-11-09 22:31Z follow-up: user confirms rower release stays on deck, but
+Leave Game CRASHES the client. Dump proves MBNetworkBitException for
+CoopOpenSeaShipUpdate during GameNetworkMessage.Read after mission-over.
+Checkpoint698F7821 is still incomplete; service29E36652 is intact and all70
+other saves remain exact at22:33Z. Normal recovery FAILED; no full-cycle pass.
+Computer Use stopped by physical Escape. See the native result linked below.
+
+2026-11-09 22:29Z native repeat: server170276DC restores body-to-owner transport.
+All16 samples have exact visual/global positions; standing crew and helm exit
+pass current observation and user confirmation. Player boarding-bridge traversal
+works. Enemy automatic grappling is user-confirmed. Oar animation is visibly
+absent and remains open; full combat/result/recovery acceptance is pending.
+Host161584/DS82372/session4c82597d/openinga173e337 remain live. Full cycles0;
+all22 original acceptance gates remain required. Earlier pending statements
+below are historical for this specific transport repeat.
+See [native transport result](../../artifacts/startup-frame-build/native-repeat/NATIVE_RESULT.md).
+
+Naval startup frame candidate (2026-11-09): creating the fleet before any peer or
+crew exists allows a zero-dt native mission tick. Rgl clear_current_frame_tick_entities
+only clears the queue count; it does not clear each entity's external-change bit,
+which gates dynamic body-to-entity transport. Server170276DC finishes queued
+changes once through Scene.HandleCurrentFrameTickEntities after DeployFleet,
+before manifest publication. This is native state mutation at startup, not a
+new scene tick or pose-copy loop. Only naval AfterStart changes; shared land
+scheduling/spawn code stays exact. Its actual native effect is still unverified.
+See [evidence and scope](../../artifacts/verification/coastal-crew-transform-20261109/STARTUP_FRAME_QUEUE_PLAN.md).
+
+Naval result integration (2026-11-09): use actor-object identity plus a unique
+spawn ordinal, never a reusable agent index alone, for terminal-event and fatal
+hit association. Keep one naval counter/result owner and the existing campaign
+application/journal owner. An environmental casualty with complete hit capture
+must not trigger casualty-pool XP; legacy results retain the old default.
+The existing explicit default-off 16-sample native control trace now also reads
+public physics/frame/kinematic flags; those are runtime-sensitive reads at the
+existing main-thread sample boundary, not raw process-memory probes. No frame
+setter or extra scene tick was introduced. Full native acceptance is pending.
+BodyFlags.Disabled (entity+180 bit1) is a native transfer gate and differs from
+EntityFlags (+30C). GetHasFrameChanged=true can also mean active physics; it does
+not prove the external-change bit is set. Native Game.dll already calls Scene.Tick
+and PostTick. Do not duplicate scheduling or add raw native calls. C62F39AA adds
+only BodyFlag, PhysicsDescBodyFlag and GetPhysicsState to the same bounded trace.
+C62F native samples excluded Disabled and confirmed active physics, yet global
+frame stayed initial. Do not fix this by clearing Disabled or duplicating ticks.
+Public GetBodyVisualWorldTransform exposes the smoothed pose consumed by native
+body-to-entity transport; compare it with current raw body/global poses before
+choosing a transfer or smoothing fix. Crew/player overboard remains a failure.
+D37D4FB3 adds this simultaneous raw/visual-body comparison and public visibility,
+dynamic-body and parent-state reads within the same bounded trace. It introduces
+no setter or scene scheduling change. Its actual eight-sample native repeat
+confirms moving raw AND smoothed bodies, static global frame, visible root,
+active dynamic physics and no parent. Stale smoothing is excluded; this does not
+prove the exact failing transfer gate. Crew/player still fall. Recovery and save
+preservation passed; all22 original gates/full-cycle acceptance remain open.
+See [implementation evidence](../../artifacts/verification/coastal-crew-transform-20261109/IMPLEMENTATION.md).
+
+<!-- naval-cloth-v4-current-start -->
+2026-11-09 installed6955A746/98F39BB6/private43B3FD49; profiles/resources unchanged.
+Spectator ownership crash corrected by exact current-owned SideNone spectator zero
+power; retain foreign/noncanonical/null/noncurrent/wrong-side guards.104 actual
+stock/query/tactic assertions pass; predecessor5819 reproduces actual query failure.
+Compiled change ONLY GetTotalTeamPower;16365 server/22128 client methods unchanged.
+Dedicated build49 warnings0 errors/install pass, no new live diagnostic/probe.
+ACTUAL98F3 manual repeat: host110316/DS134384/session5f9901086f1e4085a58993f1ff7f9ce4,
+opening977c15f569264bbcb0ad8c42e3a2f90c, original1v4/61v62/coastal07. Native login,
+side/hero possession and fleet passed; user confirms movement/turning AND sail
+visual toggle. Existing bounded trace proves native AI/oar/sail force, translating
+and rotating physical body. ROWER RETURN FAILS; soldier drifts with jerks/off ship.
+Server body moves while GetGlobalFrame remains initial; exact causal bridge still
+under investigation (native deck/navmesh/standing-point and agent linkage). Do not
+claim global getter explains every symptom or add arbitrary synchronization.
+Normal exit restored campaign: fresh returned Map00:27:03Z matches both exact live
+roles; completed checkpointC728F7E2/serviceCC0866FF at00:27:20Z,70 other saves exact.
+Both roles then closed normally; authoritative CIM00:30:17Z proves zero roles. All older manifests,
+including currentD875/A2 launcher, consumed. New native research in
+coastal-crew-transform-20261109, no further production change/build yet. No auth
+automation or sky.launch_app. Physical Esc stopped CUA; user explicitly restored work/control on this continuation. Full naval cycles0;
+all22 original cases/gates retained, crew/boarding/combat/result/rewards/persistence
+and repeat acceptance remain open.
+Read [actual current native outcome](../../artifacts/verification/coastal-native-ai-visuals-20261109/team-power-contract/spectator-contract/NATIVE_RESULT.md).
+Earlier pending/live notes below are historical.
+
+<!-- naval-cloth-v4-current-end -->
+
+
+Naval crew capacity/conservation, source/build/managed-test verified2026-11-07:
+available campaign roster size is not a ship's total crew capacity. The ordinary
+fleet allocator assigns each healthy fighter only to its original party/side,
+within captured TotalCrewCapacity, retaining excess as explicit unassigned counts
+and unchanged snapshot/result entries. Player and heroes have assignment priority.
+Only assigned crew beyond authored main-deck seats are below-deck reserves; they
+still require native authored crew-spawn positions. Do not invent reinforcement
+frames, borrow foreign-party capacity, clip the protected roster or fabricate losses.
+Before manifest/result acceptance, per-entry conservation requires healthy equals
+materialized plus queued plus unassigned, and materialized equals active plus
+removed. Checks run at allocation and before result publication, not in a tick path.
+Actual original1v4 server fleet/allocation/BattleReady and fresh Map recovery pass;
+client login failed before replica acknowledgement/crew spawn. No combat or result
+acceptance follows. Steam process presence does not prove SteamAPI.IsSteamRunning;
+the same native login failure occurred in field controls. Preserve ordinary login
+and recovery; do not reinitialize SDK/native platform state or change security/job
+state by guess. See [native evidence](../../artifacts/runtime/host-coastal-crew-capacity-20261107/NATIVE_RESULT.md)
+and [managed verification](../../artifacts/verification/coastal-crew-capacity-20261107/RESULT.md).
+
+Native naval XML path invariant, source/probe-verified2026-11-06: budget the
+unnormalized working-directory-relative spelling used by shipping TiXmlHelper,
+including bin/Win64_Shipping_Server/../../Modules/<adapter>/NestedPrefabs. Capacity
+is260 including the terminator; raw length260 or above must fail before native
+startup. Normalized File.Exists, profile hashes and modern PowerShell opens do
+not prove a legacy native process can open that spelling. CoopNavalResources
+shortens the actual longest path263 to254 while retaining every authored folder
+and entity. This loader runs before battle selection across naval scenarios.
+Never remove story-named resources merely to make ordinary naval startup pass.
+No OS long-path switch or native memory patch is part of this correction.
+See [exact dump and probe evidence](../../artifacts/runtime/host-coastal-path-20261106/RESULT.md).
+
+
 Correction12/source-verified2026-11-03: a fixed siege scene must be selected with
 its complete context before any field patch lookup; changing only its name leaves
 dangerous mixed data. A single context flag also suppresses field direction. Keep
@@ -52,6 +475,12 @@ unresolved transition or ordinary save. Release must await every issued native
 request and actual LobbyClient Idle; AtLobby and an issued Logout are insufficient.
 Keep the native tick owner alive until acknowledgement. Do not cancel native tasks,
 adopt a stale session, reinitialize Steam or weaken server selectors by guess.
+Original matchmaking preference awaits can resume after Logout clears PlayerData.
+Retire presentation only for the explicitly released exact host LobbyState; keep
+original continuations running and active/unowned/later lobbies unaffected. Install
+these optional multiplayer VM hooks after native lobby ownership and before login,
+not through eager Type.GetType during global PatchAll: native32496 demonstrated
+that failed resolution there aborts subsequent unrelated manual patch registration.
 Schema2 storage uses the exact supported serialized native world ID, separately
 from runtime result/journal identity. Never make the journal deterministic to reuse
 a filename. Reject unsupported IDs (including legacy oldSave), incomplete/foreign

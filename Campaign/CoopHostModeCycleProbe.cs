@@ -98,7 +98,7 @@ namespace CoopSpectator.Campaign
                     case Stage.RestoringCampaign:
                         if (TaleWorlds.CampaignSystem.Campaign.Current == null || MBGameManager.Current?.IsLoaded != true ||
                             !(GameStateManager.Current?.ActiveState is TaleWorlds.CampaignSystem.GameState.MapState)) return;
-                        _checkpoint.VerifyResumedCampaign();
+                        if (!_checkpoint.TryVerifyResumedCampaign()) return;
                         CoopHostPlatformTrace.Observe("probe-campaign-restored");
                         _checkpoint.Complete();
                         _checkpoint = null;
@@ -124,6 +124,7 @@ namespace CoopSpectator.Campaign
         private static void Fail(string reason)
         {
             _stage = Stage.Failed;
+            _checkpoint?.DisarmResumeProgressCapture();
             _checkpoint?.TryAbortBeforeUnload();
             ModLogger.Info("HostModeCycleProbe: stopped: " + reason);
             // Do not destroy/replace an unexpected native game. The unresolved

@@ -9,6 +9,12 @@
     <Compile Include="HostBattleParticipationTests.cs" />
     <Compile Include="HostSiegeContractTests.cs" />
     <Compile Include="TournamentOpeningTests.cs" />
+    <Compile Include="OpenSeaOpeningTests.cs" />
+    <Compile Include="..\..\Infrastructure\CoopOpenSeaOpening.cs" Link="CoopOpenSeaOpening.cs" />
+    <Compile Include="..\..\Infrastructure\CoopOpenSeaSceneBinding.cs" Link="CoopOpenSeaSceneBinding.cs" />
+    <Compile Include="..\..\Infrastructure\CoopOpenSeaFleetState.cs" Link="CoopOpenSeaFleetState.cs" />
+    <Compile Include="..\..\Infrastructure\CoopCampaignContentProfile.cs" Link="CoopCampaignContentProfile.cs" />
+    <Compile Include="..\..\Network\Messages\BattleStartMessage.cs" Link="BattleStartMessage.cs" />
     <Compile Include="..\..\Infrastructure\CoopTournamentOpening.cs" Link="CoopTournamentOpening.cs" />
     <Compile Include="..\..\Infrastructure\CoopTournamentResult.cs" Link="CoopTournamentResult.cs" />
     <Compile Include="..\..\Infrastructure\CoopTournamentSession.cs" Link="CoopTournamentSession.cs" />

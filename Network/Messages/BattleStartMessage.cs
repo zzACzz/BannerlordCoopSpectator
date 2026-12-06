@@ -155,6 +155,7 @@ namespace CoopSpectator.Network.Messages
         public bool IsSiegeBattle { get; set; }
         public string Source { get; set; }
         public BattleSiegeContextMessage SiegeContext { get; set; }
+        public string NavalSceneBinding { get; set; }
 
         public BattleScenarioContextMessage Clone()
         {
@@ -165,7 +166,8 @@ namespace CoopSpectator.Network.Messages
                 ScenarioKind = ScenarioKind,
                 IsSiegeBattle = IsSiegeBattle,
                 Source = Source,
-                SiegeContext = SiegeContext?.Clone()
+                SiegeContext = SiegeContext?.Clone(),
+                NavalSceneBinding = NavalSceneBinding
             };
         }
     }

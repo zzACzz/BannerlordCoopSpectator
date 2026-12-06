@@ -1830,7 +1830,8 @@ namespace CoopSpectator.Patches
             return GameNetwork.IsServer &&
                    mission != null &&
                    mission.Scene != null &&
-                   ExactSiegeAmbushDeploymentControllerPatch.IsExactSiegeAmbushMission(mission);
+                   (ExactSiegeAmbushDeploymentControllerPatch.IsExactSiegeAmbushMission(mission) ||
+                    ExactCampaignSiegeAssaultWithDeploymentRuntime.ShouldUseDedicatedWallDeployment(mission));
         }
 
         private static void EnsureMissionNoLock(Mission mission)

@@ -113,6 +113,7 @@ internal static class Program
     {
         try
         {
+            CombatEventLedgerTests.Run();
             ValidateCampaignIdIsCreatedAndSurvivesSaveLoad();
             ValidateAbandonedHostBattleCannotApplyLateResults();
             ValidateDurableAbandonmentJournal();

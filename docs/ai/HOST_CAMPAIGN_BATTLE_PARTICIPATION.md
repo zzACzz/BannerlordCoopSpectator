@@ -1,5 +1,283 @@
 # Host Participation from the Campaign
 
+2026-11-16: the current village test reached `empire_village_003` on the
+dedicated server, transferred both side rosters and built 97 actors. The
+commander request acquired the tracked main hero's order lease but remained
+on the selection screen. The client was still in the allowed `UnitSelection`
+stage and never received the village boundary packet. The exact 1.5.7 team
+deployment plan stores its native `MatrixFrame` in `_deploymentZoneFrame`.
+The shared server capture/client apply binding now resolves that field first
+and accepts `_deploymentFrame` on legacy engine binaries. The same binding is
+used by the field, sally-out, and siege deployment branches. Hideout and fleet
+deployment have separate owners.
+
+The Steam conversion in the current game writes the account ID to `Id2`.
+Tournament opening and host authority both use that field. Authority requires
+a unique live matching connection, and leaving releases the actual peer's
+tournament seat. The nine land scenario adapters use the existing protected
+campaign checkpoint and host join. Use a base profile for town tournaments.
+Eight named land scenarios match their preserved save hashes. The village
+retest, siege relief, tournament, and the other current-build campaign cycles
+remain in the [battle test queue](ORDINARY_BATTLE_TEST_QUEUE.md).
+
+2026-11-15: ordinary campaign launches now enable host participation and the
+matching dedicated registration identity by default. Explicit process-local
+`COOPSPECTATOR_HOST_BATTLE_PARTICIPATION=0` disables that route. Keep matching
+client/server content profiles. Supported land adapters admit the valid War
+Sails profile and the naval capture/duel flags now default on for eligible owned
+openings. See the [ordinary launcher evidence](../../artifacts/verification/ordinary-host-entry-20261115/RESULT.md).
+
+2026-11-14 current: clientC277BC80/dedicated99508FA3 installed. The protected naval opening admits both native port blockade events and verifies the original port and event subtype before campaign writeback. Participating shipless allies can serve on allied hulls. Both builds, 140 dedicated checks, 27 client checks, 1593 playback checks and both campaign suites passed. Verified 1542 launch identities and 71 saves. Live blockade, deployment, equipped ballista and newly admitted scenes remain pending. Two-machine verification is deferred. Full cycles0/all22 retained.
+[Naval port blockade implementation and verification](../../artifacts/verification/naval-blockade-20261114/RESULT.md).
+
+<!-- naval-cloth-v4-current-start -->
+2026-11-08 historical: unchanged clientB2BF3415/server7480060F native repeat FAILED.
+Sessionce7d9f32/opening699936ce passed five-ship creation, side/main-hero selection
+and native helm use: hero62/object629. User confirms F switches to overhead view,
+but ship movement and ship UI fail. Server142728 crashed in Decal.SetMaterial via
+MissionOar.OarFoamDecal.Fill/rowing; client114596 then crashed during cleanup in
+DetachmentManager.OnAgentRemoved (KeyNotFoundException). Retained dumps read in
+place with exact DACs; no live attach/new dump/mod rebuild/cache/resource audit.
+Both roles exited. Latest checkpointF1D3EFC4/serviceE0CC6366 is INCOMPLETE and
+requires exact current-owner recovery; prior completedE498EFE/service9E3F is
+superseded. Other70 saves exact at21:06:14UTC. Existing launch pins are stale.
+User requested a new naval-only chat and pause of the original Goal after transfer.
+Full naval cycles0; all22 cases/original gates retained. Read
+[actual result](../../artifacts/runtime/host-coastal-object-phase-20261108/NATIVE_RESULT.md)
+and [naval handoff](../../artifacts/runtime/host-coastal-object-phase-20261108/HANDOFF.md).
+Older installed/current/live notes below are historical.
+<!-- naval-cloth-v4-current-end -->
+
+
+2026-11-07 latest naval: capacity correctionB468810D/18FEE2E1 PASSED actual
+five-ship fleet/allocation and BattleReady in the original1v4/61v62 coastal07
+openingf58e1e1d/sessionf55be5d6. Client native login FAILED with Steam-not-running,
+despite live Steam in the same Windows session. User manual Login retry also failed.
+No native crew/boarding/combat/result acceptance; full naval passes0. This platform
+failure also appeared in earlier field controls; ordinary manual startup passed
+the historical paired control, but the exact execution-context cause is unknown.
+Both roles recovered fresh matching Map and then CLOSED. Completed service981359D5
+matches checkpoint; all70 other saves exact,total71. Correction retains all123
+available fighters,20 compiled allocator checks/461 startup checks/result guard
+and both Release builds pass. Client/private301CAEAD/resources/profiles unchanged.
+See [actual native outcome](../../artifacts/runtime/host-coastal-crew-capacity-20261107/NATIVE_RESULT.md).
+Next: paired normal Explorer/manual launch with unchanged admitted candidate.
+Earlier live/pending notes below are historical.
+
+
+2026-11-07 latest: authored geometry candidate passed fresh Map startup/recovery
+but first native ship creation returned null before scripts. Actual opening
+3594c866/coastal07 captured1ship61crew vs4ships62crew. Native packed directory
+selection bypasses loose prefabs because DsAssetPackages exists, but the required
+nested_prefabs_packed.xml was absent. Both roles closed, all70 other saves exact,
+owned checkpoint completed/serviceA7A9196A. Full naval passes0. Exact packed-file
+correctionB468810D/221CDB26 is installed:4174-path audit/71 saves exact,1481 helper
+checks pass,private301CAEAD/70TPACs unchanged. Native repeat pending. See
+[current correction](../../artifacts/runtime/host-coastal-packed-prefabs-20261107/PLAN.md).
+
+2026-11-07 source/compiled support audit: only the two exact open-sea scenes and
+coastal07 have the protected network opener. River/under-bridge/raid capture is
+not network implementation; blockade variants are explicitly rejected.35 unique
+current-mode navigation resource names exist; actual native import unverified.
+See [support evidence](../../artifacts/runtime/host-coastal-packed-prefabs-20261107/SCENARIO_SUPPORT.md).
+
+2026-11-07 latest: dedicated package startup is fixed and passed fresh matching
+Map binding onNov6; all71 saves/checkpoint unchanged, no battle opened. On resume
+both roles are closed and4165 installed/preserved paths pass. The next private v3
+reads exact authored sail/boarding bounds without render components; stock frame,
+lateen and center equations remain unchanged (192 cases/1152 identical scalars).
+Client1505D162/server9A5E5664/private301CAEAD are installed;4169-path audit and
+all71 save hashes pass,1480 non-launching checks pass. GUI host123804 launched
+Nov6 22:45UTC; base identity unchanged. Full naval combat/result/restore pending.
+Continue [current geometry retry](../../artifacts/runtime/host-coastal-authored-geometry-20261107/PLAN.md).
+
+2026-11-06 latest naval: installed client-package alias FAILED dedicated startup
+twice before mission/CLR initialization (Rgl17788d material shader resolution).
+Host112556 exited normally without saving; no battle result or new checkpoint.
+Proper private server-package projection is under validation, with69 exact stock
+file reproductions as evidence. Stock server packages omit render meshes: the
+sail/boarding gameplay geometry requires separate authored CPU data. Prior missing
+mesh diagnostics alone are not a resource-loading defect. No full naval pass;
+continue [current package investigation](../../artifacts/runtime/host-coastal-ds-assets-20261106/RESULT.md).
+
+2026-11-06 current naval: partial-ship cleanup now passes actual host/dedicated
+fresh Map recovery. Owned serviceE83B35D9...,all70 others exact. One-shot diagnostic
+proves missing exact hull/sail resources; native loader expects DsAssetPackages,
+which the adapter lacked. The exact alias is corrected; normal C188E78B/80B994A1
+installed with2758 paths/all71 saves verified, no probe methods/calls. Naval profile
+1ce748bd/private v2 script bytes/base profile preserved as documented. GUI host
+112556 launched; no current fleet/boarding/combat/full-cycle pass yet. Continue
+[the package-path retry](../../artifacts/runtime/host-coastal-ds-assets-20261106/RESULT.md).
+
+2026-11-06 current naval: actual exception trace identifies RopePileBaked.OnInit.
+Host and fresh dedicated Map recovery passed on v1 attempt03; owned service
+FB315BDC..., all70 other saves exact. Roles then closed for v2 installation.
+Private rope rendering-only correction preserves stock endpoint/projectile frames
+bit-for-bit across48 varied inputs with no server mesh; ordinary land routes stay
+unchanged. Client D7F89B1C/server FF739923/private9B613920 installed after zero-role
+checks,2684 audited paths/all71 saves unchanged. GUI host121960 is loading the
+original coastal1v4 save. No fleet/boarding/combat/full-cycle pass yet. Continue
+[the rope retry](../../artifacts/runtime/host-coastal-rope-20261106/RESULT.md).
+
+2026-11-06 latest native outcome: private script compatibility removes the old
+missing-member failure; first ship now fails initialization with an unresolved
+NullReferenceException. Host checkpoint and fresh dedicated Map recovery pass;
+no fleet/crew/boarding/combat/result pass. Both roles later closed normally; all
+70 non-owned saves remain unchanged after exit. A bounded external exception
+capture is prepared to identify the original throw, without guessing another
+simulation suppression. See [current retry](../../artifacts/runtime/host-coastal-script-compat-20261106/RESULT.md).
+
+2026-11-06 CURRENT naval: the previous real factory failed in SailVisual because
+14 Engine APIs are absent from the dedicated runtime. Host checkpoint recovery
+completed, but dedicated partial-machine cleanup looped; neither fleet nor fresh
+server map recovery passed. Both roles closed. The user prioritized naval
+compatibility and a repeat. The private script projection and scoped abort cleanup
+pass offline validation; native fleets/real mesh bounds/boarding/full-cycle remain
+pending. See [current retry](../../artifacts/runtime/host-coastal-script-compat-20261106/RESULT.md).
+Earlier live-role and native-pending notes describe historical candidates.
+
+2026-11-06 latest naval: native callback mapping proves PrefabExists checks only
+ordinary prefabs, while actual creation resolves nested prefabs first. The
+incompatible naval predicate is corrected; whole-fleet catalog admission and
+actual entity/script guards remain. Both builds,461 startup assertions and108
+compiled guard checks pass. DLL-only candidate F5CB246D/3DB9647B is installed;
+resources/profiles unchanged; all71 saves preserved at staging. GUI host87016 is
+loading; native fleet/full-cycle acceptance remains pending. Earlier claims that
+PrefabExists=false proved absence from the nested registry are superseded.
+See [current retry](../../artifacts/runtime/host-coastal-prefab-api-20261106/RESULT.md).
+
+
+2026-11-06 native retry update: current host138540/dedicated123008 passed native
+startup and fresh session binding. Coastal opening2ecf00c3 failed before ship
+creation: lightlongship_ship_nested was unavailable to GameEntity.PrefabExists.
+The current checkpoint completed bounded recovery; all62 ordinary saves unchanged.
+No combat/result/full-cycle acceptance. Static registry/lookup investigation is
+active; see [current evidence](../../artifacts/runtime/host-coastal-path-20261106/RESULT.md).
+
+
+2026-11-06 current naval: the loose projection exposed a native startup path
+limit. The preserved dump contains the exact failed requested/converted filename
+and working directory: raw relative spelling263, normalized231. A legacy-manifest
+probe reproduces open failure while modern PowerShell does not. The native XML
+loader continues with size-1 and writes to address-1 before any managed module.
+The installed correction uses CoopNavalResources and rejects raw native XML paths
+of260 or more before preparation commit/reuse. All1275 definitions/45 folders and
+authored subtrees remain; base identity unchanged. Both builds/focused contracts,
+compiled checks and full source projection pass; native retry/full aftermath is
+pending in [the current run](../../artifacts/runtime/host-coastal-path-20261106/RESULT.md).
+Previous long-ID resources and DLLs are preserved exactly outside the active path.
+
+
+## Ordinary naval opening capture
+
+2026-11-05 current: the prefab-guard attempt stopped before any ship creation at
+check-prefab:Attacker:0. ShipVisual registration reported added=False; the native
+engine had no lightlongship_ship_nested. The host restored the exact completed
+checkpoint and both roles closed. Native read-only analysis of the dedicated
+Rgl.dll established that its loose nested prefab loader consumes
+NestedPrefabs/<folder>/<folder>.xml with a prefab_definition/entity wrapper.
+The official AssetPackages/nested_prefabs_packed.xml contains two sibling XML
+roots with 1275 definitions in 45 folders. Merely linking AssetPackages did not
+make these ship prefabs available in the observed server registry.
+
+The approved resource adapter now writes a private loose projection with exact
+authored entity subtrees, preserving hierarchy, GUID links, scripts, variables,
+transforms and physics. The packed bytes and projection version participate only
+in naval content identity. Base identity remains unchanged. Full official
+projection, resource contracts, builds, startup and 102 existing compiled checks
+pass. Installed server resources and client catalog share the new naval identity;
+their prior trees are preserved with restoration journals. No game was launched
+automatically. Native prefab availability and the complete network battle remain
+pending. Read [current retry](../../artifacts/runtime/host-coastal-nested-20261105/RESULT.md).
+The following prefab-candidate preparation note is historical.
+
+2026-11-05: boundary correction reached native selectorReady True with four
+coastal paths, then the stock CreateMissionShip prefab callback failed at the
+first attacker ship. Host recovered its exact checkpoint, server acknowledged
+the loaded world and both roles closed. The staged approved candidate adds the
+core ShipVisual registration requirement, checks every captured engine prefab
+before creation, and guards only the exact owned ship initialization callback.
+It preserves stock initialization and original exceptions. Actual prior null
+entity versus missing visual is still unresolved. Both builds, startup contracts
+and 102 compiled/library checks pass; result guard passes outside the sandbox
+after fixture failures inside it. Original save unchanged, zero roles. Native
+prefab readiness, ship creation and the full naval cycle remain pending. See
+[ship factory retry](../../artifacts/runtime/host-coastal-prefabs-20261105/RESULT.md).
+
+Set `COOPSPECTATOR_HOST_OPEN_SEA_CAPTURE=1` with
+`COOPSPECTATOR_HOST_BATTLE_PARTICIPATION=1` and a campaign-owned dedicated
+session. The ordinary naval battle and raid openers write the bounded
+`open-sea-opening.json` in the current mission
+session directory. Match its opening ID to the campaign log for the current
+attempt. Regular battles distinguish open sea, coast, river and under-bridge
+scenes. The raid records its settlement, naval side and selected troops. The
+opening also records each participating party's available crew, the exact scene,
+native wind and waves, and each ship's party, hull, saved random value,
+durability, crew capacity, figurehead, sail pattern and equipped pieces. The
+native mission remains playable and is excluded from land-battle publication.
+
+Under the same flag the dedicated process loads the installed `StoryMode.dll`
+before `NavalDLC.dll` when the naval resource adapter is active. It registers
+the official naval scene scripts in the engine registry without initializing
+the campaign submodules. The dedicated process checks the capture against its
+admitted host and content profile. It imports the official ship catalogs into
+the current game's object registry and verifies the original sea scene, both
+fleet identities, equipped pieces and physics references. The import applies the
+installed XML schemas before native deserialization and uses invariant decimal
+parsing only during the import. The server binds admitted catalog entries to
+the stock ship-origin interface with captured campaign physics and independent
+hull and sail health. A successful
+`open-sea-catalog-admission.json` includes revision one of the fleet state,
+bound to the opening digest. The receipt reports script registration separately
+from catalog admission.
+
+The protected host transition prepares the naval profile before saving. When
+the new multiplayer game starts in the same process, it admits the official
+naval item and crafting entries to the native XML merge for that game only.
+It restores the original inclusion metadata after each merge, checks that the
+new registry contains the naval items and crafting pieces, and imports the same
+ship catalogs as the dedicated server before accepting the profile. Standalone
+multiplayer continues to use the resource-only client catalog.
+
+The default-off `COOPSPECTATOR_HOST_OPEN_SEA_DUEL=1` mode admits up to eight
+ships per side on the two open-sea maps and official coastal, river and
+under-bridge scenes. Coastal and river admission require matching registry
+metadata and authored spawn paths. River scenes use the native shared path
+and retain the captured river-water flag.
+The server uses the native scene deployment path and formation plans. It publishes
+each ship's runtime ID in fleet order, bound to the exact protected opening.
+The client rebuilds each ship and its formation using the same native upgrade
+rules. The server sends transforms, durability and boarding links per ship.
+
+Before publishing the fleet manifest, the server assigns fighters only to their
+original party's ships, capped by each captured total crew capacity. Available
+fighters beyond that capacity retain their snapshot/result entries as unassigned,
+following stock naval semantics. They are not ship reserves or fabricated losses.
+After the host acknowledges the replicas, initial crews use authored deck positions;
+genuine below-deck reserves require authored crew-spawn positions/native intervals.
+The host's hero starts on the ship chosen for their party.
+The first candidate uses stock campaign equipment and rejects crafted weapons.
+
+The helm accepts the host's movement axes, sail toggle and boarding request
+only while that host's live hero is at the original ship's steering station.
+The server clears stale helm input after 400 ms and chooses a valid stock hook
+attachment point on the other ship. The client reproduces the boarding bridge
+from the server's ship IDs and authored deck offsets, with joint forces disabled
+on the replica. This candidate holds the ships other than the host's at anchor.
+
+The server records crew casualties once per agent and publishes one result with
+the final fleet state for an unambiguous winner. The restored encounter checks
+the fleet against the protected opening and uses the existing journal and
+encounter continuation to consume losses. Live client attachment to a moving
+deck, helm and boarding behavior, ship damage, and a campaign return with real
+casualties remain acceptance gates. The build and managed native API binding
+checks do not establish these runtime behaviors. The ordinary campaign run at
+02:11 spawned one galley and three bandit ships on `battle_terrain_coastal_07`.
+Use the saved encounter menu from that run for the first network fleet test.
+
+See the [ordinary battle test queue](ORDINARY_BATTLE_TEST_QUEUE.md) for the
+land fixtures and the naval acceptance cases.
+
 CURRENT2026-11-03 correction12: r18 rejected siege capture with field patch100 and
 field direction before any checkpoint/unload. It is CLOSED naturally,all65 saves
 unchanged. Approved fix returns a complete fixed siege context before global-map

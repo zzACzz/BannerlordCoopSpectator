@@ -33,7 +33,7 @@
     <_RefMultiplayerDir Condition="'$(_UseDedicatedRefs)'=='true' and Exists('$(DedicatedServerRootDir)\Modules\Multiplayer\bin\Win64_Shipping_Server\TaleWorlds.MountAndBlade.Multiplayer.dll')">$(DedicatedServerRootDir)\Modules\Multiplayer\bin\Win64_Shipping_Server</_RefMultiplayerDir>
     <_RefMultiplayerDir Condition="'$(_UseDedicatedRefs)'=='true' and '$(_RefMultiplayerDir)'=='' and Exists('$(DedicatedServerBinDir)\TaleWorlds.MountAndBlade.Multiplayer.dll')">$(DedicatedServerBinDir)</_RefMultiplayerDir>
     <_RefMultiplayerDir Condition="'$(_RefMultiplayerDir)'==''">$(MultiplayerModuleBinDir)</_RefMultiplayerDir>
-    <DedicatedHarmonyRuntimeAsset>$(NuGetPackageRoot)lib.harmony\2.4.2\lib\net6.0\0Harmony.dll</DedicatedHarmonyRuntimeAsset>
+    <DedicatedHarmonyRuntimeAsset>$([MSBuild]::EnsureTrailingSlash('$(NuGetPackageRoot)'))lib.harmony\2.4.2\lib\net6.0\0Harmony.dll</DedicatedHarmonyRuntimeAsset>
   </PropertyGroup>
 
   <ItemGroup>
@@ -49,6 +49,52 @@
     <Compile Include="SceneContractProbe.cs" />
     <Compile Include="SandBoxSceneScriptRegistrationContract.cs" />
     <Compile Include="SandBoxSceneScriptTypeRegistrar.cs" />
+    <Compile Include="CoopOpenSeaServerCatalog.cs" />
+    <Compile Include="CoopOpenSeaDuelArena.cs" />
+    <Compile Include="CoopOpenSeaDuelArena.Deployment.cs" />
+    <Compile Include="CoopOpenSeaDuelArena.DeploymentShips.cs" />
+    <Compile Include="CoopOpenSeaDuelArena.DeploymentCrew.cs" />
+    <Compile Include="CoopOpenSeaDuelArena.Outcomes.cs" />
+    <Compile Include="CoopOpenSeaDuelArena.FleetLifetime.cs" />
+    <Compile Include="CoopOpenSeaDuelArena.Helm.cs" />
+    <Compile Include="CoopOpenSeaDuelArena.Selection.cs" />
+    <Compile Include="CoopOpenSeaDuelArena.Results.cs" />
+    <Compile Include="CoopOpenSeaDuelArena.Orders.cs" />
+    <Compile Include="CoopOpenSeaDuelArena.Boarding.cs" />
+    <Compile Include="CoopOpenSeaDuelArena.Ballista.cs" />
+    <Compile Include="CoopOpenSeaDuelArena.TeamOrders.cs" />
+    <Compile Include="CoopOpenSeaDuelArena.TroopIdentity.cs" />
+    <Compile Include="CoopOpenSeaDuelArena.OarGeometry.cs" />
+    <Compile Include="..\Infrastructure\CoopOpenSeaOrderRole.cs" Link="Infrastructure\CoopOpenSeaOrderRole.cs" />
+    <Compile Include="CoopOpenSeaDuelCrew.cs" />
+    <Compile Include="CoopOpenSeaTroopCharacter.cs" />
+    <Compile Include="CoopOpenSeaTroopSupplier.cs" />
+    <Compile Include="..\Infrastructure\CoopOpenSeaNativeControls.cs" Link="Infrastructure\CoopOpenSeaNativeControls.cs" />
+    <Compile Include="..\Infrastructure\CoopOpenSeaNativeControls.Oars.cs" Link="Infrastructure\CoopOpenSeaNativeControls.Oars.cs" />
+    <Compile Include="..\Infrastructure\CoopOpenSeaNativeControls.Helm.cs" Link="Infrastructure\CoopOpenSeaNativeControls.Helm.cs" />
+    <Compile Include="..\Infrastructure\CoopOpenSeaNativeControls.Boarding.cs" Link="Infrastructure\CoopOpenSeaNativeControls.Boarding.cs" />
+    <Compile Include="..\Infrastructure\CoopOpenSeaNativeControls.Ballista.cs" Link="Infrastructure\CoopOpenSeaNativeControls.Ballista.cs" />
+    <Compile Include="..\Infrastructure\CoopOpenSeaNativeControls.Fire.cs" Link="Infrastructure\CoopOpenSeaNativeControls.Fire.cs" />
+    <Compile Include="..\Infrastructure\CoopOpenSeaShipVisualState.cs" Link="Infrastructure\CoopOpenSeaShipVisualState.cs" />
+    <Compile Include="..\Infrastructure\CoopOpenSeaTraceWindow.cs" Link="Infrastructure\CoopOpenSeaTraceWindow.cs" />
+    <Compile Include="..\Infrastructure\CoopOpenSeaMotionTrace.cs" Link="Infrastructure\CoopOpenSeaMotionTrace.cs" />
+    <Compile Include="..\Infrastructure\CoopOpenSeaPhysicsModels.cs" Link="Infrastructure\CoopOpenSeaPhysicsModels.cs" />
+    <Compile Include="CoopOpenSeaServerScripts.cs" />
+    <Compile Include="CoopNavalServerGeometry.cs" />
+    <Compile Include="..\DedicatedHelper\CoopNavalScriptProjection.cs" Link="DedicatedHelper\CoopNavalScriptProjection.cs" />
+    <Compile Include="..\DedicatedHelper\CoopNavalScriptProjection.Il.cs" Link="DedicatedHelper\CoopNavalScriptProjection.Il.cs" />
+    <Compile Include="..\DedicatedHelper\CoopNavalAuthoredGeometry.cs" Link="DedicatedHelper\CoopNavalAuthoredGeometry.cs" />
+    <Compile Include="..\DedicatedHelper\CoopNavalOarGeometry.cs" Link="DedicatedHelper\CoopNavalOarGeometry.cs" />
+    <Compile Include="..\DedicatedHelper\CoopNavalOarGeometry.Records.cs" Link="DedicatedHelper\CoopNavalOarGeometry.Records.cs" />
+    <Compile Include="..\DedicatedHelper\CoopNavalAssetPackages.cs" Link="DedicatedHelper\CoopNavalAssetPackages.cs" />
+    <Compile Include="..\DedicatedHelper\WindowsDirectoryJunction.cs" Link="DedicatedHelper\WindowsDirectoryJunction.cs" />
+    <Compile Include="..\Infrastructure\CoopOpenSeaOpening.cs" Link="Infrastructure\CoopOpenSeaOpening.cs" />
+    <Compile Include="..\Infrastructure\CoopOpenSeaDuelManifest.cs" Link="Infrastructure\CoopOpenSeaDuelManifest.cs" />
+    <Compile Include="..\Infrastructure\CoopOpenSeaWirePayload.cs" Link="Infrastructure\CoopOpenSeaWirePayload.cs" />
+    <Compile Include="..\Infrastructure\CoopOpenSeaSceneBinding.cs" Link="Infrastructure\CoopOpenSeaSceneBinding.cs" />
+    <Compile Include="..\Infrastructure\CoopOpenSeaFleetState.cs" Link="Infrastructure\CoopOpenSeaFleetState.cs" />
+    <Compile Include="..\Infrastructure\CoopNavalShipOrigin.cs" Link="Infrastructure\CoopNavalShipOrigin.cs" />
+    <Compile Include="..\Infrastructure\CoopNavalShipCatalog.cs" Link="Infrastructure\CoopNavalShipCatalog.cs" />
     <Compile Include="..\Infrastructure\CampaignlessConversationMissionSafetyContract.cs" Link="Infrastructure\CampaignlessConversationMissionSafetyContract.cs" />
     <Compile Include="..\GameMode\MissionMultiplayerCoopBattleMode.cs" Link="GameMode\MissionMultiplayerCoopBattleMode.cs" />
     <Compile Include="..\GameMode\MissionMultiplayerCoopSiegeAssaultWithDeploymentMode.cs" Link="GameMode\MissionMultiplayerCoopSiegeAssaultWithDeploymentMode.cs" />
@@ -65,6 +111,7 @@
     <Compile Include="..\GameMode\MissionMultiplayerCoopHeroCreatorClient.cs" Link="GameMode\MissionMultiplayerCoopHeroCreatorClient.cs" />
     <Compile Include="..\GameMode\MissionMultiplayerCoopCampaignMapPrototypeMode.cs" Link="GameMode\MissionMultiplayerCoopCampaignMapPrototypeMode.cs" />
     <Compile Include="..\GameMode\CoopTournamentMode.cs" Link="GameMode\CoopTournamentMode.cs" />
+    <Compile Include="..\GameMode\CoopOpenSeaDuelMode.cs" Link="GameMode\CoopOpenSeaDuelMode.cs" />
     <Compile Include="..\Infrastructure\CoopTournamentOpening.cs" Link="Infrastructure\CoopTournamentOpening.cs" />
     <Compile Include="..\Infrastructure\CoopTournamentResult.cs" Link="Infrastructure\CoopTournamentResult.cs" />
     <Compile Include="..\Infrastructure\CoopTournamentSession.cs" Link="Infrastructure\CoopTournamentSession.cs" />
@@ -86,6 +133,7 @@
     <Compile Include="..\GameMode\MissionBehaviorHelpers.cs" Link="GameMode\MissionBehaviorHelpers.cs" />
     <Compile Include="..\GameMode\MissionBehaviorDiagnostic.cs" Link="GameMode\MissionBehaviorDiagnostic.cs" />
     <Compile Include="..\Mission\CoopMissionBehaviors.cs" Link="Mission\CoopMissionBehaviors.cs" />
+    <Compile Include="..\Mission\CoopMissionSpawnLogic.CombatEvents.cs" Link="Mission\CoopMissionSpawnLogic.CombatEvents.cs" />
     <Compile Include="..\Mission\CoopExactCampaignLordsHallMissionController.cs" Link="Mission\CoopExactCampaignLordsHallMissionController.cs" />
     <Compile Include="..\Mission\CoopExactCampaignHideoutMissionController.cs" Link="Mission\CoopExactCampaignHideoutMissionController.cs" />
     <Compile Include="..\Mission\CoopExactCampaignHideoutAmbushMissionController.cs" Link="Mission\CoopExactCampaignHideoutAmbushMissionController.cs" />
@@ -117,6 +165,14 @@
     <Compile Include="..\Campaign\BattleRosterFile.cs" Link="Campaign\BattleRosterFile.cs" />
     <Compile Include="..\Network\Messages\BattleStartMessage.cs" Link="Network\Messages\BattleStartMessage.cs" />
     <Compile Include="..\Network\Messages\CoopPreMissionTopologyNetworkMessages.cs" Link="Network\Messages\CoopPreMissionTopologyNetworkMessages.cs" />
+    <Compile Include="..\Network\Messages\CoopOpenSeaDuelNetworkMessages.cs" Link="Network\Messages\CoopOpenSeaDuelNetworkMessages.cs" />
+    <Compile Include="..\Network\Messages\CoopOpenSeaOrderMessage.cs" Link="Network\Messages\CoopOpenSeaOrderMessage.cs" />
+    <Compile Include="..\Network\Messages\CoopOpenSeaDeploymentResult.cs" Link="Network\Messages\CoopOpenSeaDeploymentResult.cs" />
+    <Compile Include="..\Network\Messages\CoopOpenSeaBoardingOrder.cs" Link="Network\Messages\CoopOpenSeaBoardingOrder.cs" />
+    <Compile Include="..\Network\Messages\CoopOpenSeaBallistaInput.cs" Link="Network\Messages\CoopOpenSeaBallistaInput.cs" />
+    <Compile Include="..\Network\Messages\CoopOpenSeaStartBattle.cs" Link="Network\Messages\CoopOpenSeaStartBattle.cs" />
+    <Compile Include="..\Network\Messages\CoopOpenSeaOrderAuthority.cs" Link="Network\Messages\CoopOpenSeaOrderAuthority.cs" />
+    <Compile Include="..\Network\Messages\CoopOpenSeaFleetAssignments.cs" Link="Network\Messages\CoopOpenSeaFleetAssignments.cs" />
     <Compile Include="..\Network\Messages\CoopBattleSelectionNetworkMessages.cs" Link="Network\Messages\CoopBattleSelectionNetworkMessages.cs" />
     <Compile Include="..\Network\Messages\CoopHeroCreationNetworkMessages.cs" Link="Network\Messages\CoopHeroCreationNetworkMessages.cs" />
     <Compile Include="..\Network\Messages\CoopHideoutBossPhaseNetworkMessages.cs" Link="Network\Messages\CoopHideoutBossPhaseNetworkMessages.cs" />
@@ -309,6 +365,7 @@
     <Compile Include="..\Infrastructure\CoopBattleResultReadCacheContract.cs" Link="Infrastructure\CoopBattleResultReadCacheContract.cs" />
     <Compile Include="..\Infrastructure\CoopBattleResultCampaignGuardContract.cs" Link="Infrastructure\CoopBattleResultCampaignGuardContract.cs" />
     <Compile Include="..\Infrastructure\CoopBattleResultBridgeFile.cs" Link="Infrastructure\CoopBattleResultBridgeFile.cs" />
+    <Compile Include="..\Infrastructure\CoopBattleResultEventLedger.cs" Link="Infrastructure\CoopBattleResultEventLedger.cs" />
     <Compile Include="..\Infrastructure\CoopBattleSelectionBridgeFile.cs" Link="Infrastructure\CoopBattleSelectionBridgeFile.cs" />
     <Compile Include="..\Infrastructure\CustomGameJoinContextState.cs" Link="Infrastructure\CustomGameJoinContextState.cs" />
     <Compile Include="..\Infrastructure\HostSelfJoinRedirectState.cs" Link="Infrastructure\HostSelfJoinRedirectState.cs" />
@@ -351,6 +408,7 @@
     <Compile Include="..\Patches\HideoutAmbushArrowBarrelPatch.cs" Link="Patches\HideoutAmbushArrowBarrelPatch.cs" />
     <Compile Include="..\Patches\CampaignlessConversationMissionSafetyPatch.cs" Link="Patches\CampaignlessConversationMissionSafetyPatch.cs" />
     <Compile Include="..\Network\CoopPreMissionTopologyNetworkComponent.cs" Link="Network\CoopPreMissionTopologyNetworkComponent.cs" />
+    <Compile Include="..\Network\CoopPreMissionTopologyNetworkComponent.Naval.cs" Link="Network\CoopPreMissionTopologyNetworkComponent.Naval.cs" />
   </ItemGroup>
 
   <!-- Референси з гри — без CampaignSystem (його нема на Dedicated Server). При UseDedicatedServerRefs=true використовується _RefBinDir (Dedicated Server), інакше BannerlordBinDir (клієнт). -->

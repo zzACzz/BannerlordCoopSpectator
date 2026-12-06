@@ -8,9 +8,9 @@ using TaleWorlds.MountAndBlade;
 namespace CoopSpectator.Patches
 {
     /// <summary>
-    /// Keeps the native lobby death bookkeeping available in isolated daytime and
-    /// nighttime hideouts while supplying the spawn-period value that their minimal
-    /// mission stacks deliberately cannot obtain from a native SpawnComponent.
+    /// Keeps native lobby death bookkeeping available when an owned co-op spawning
+    /// controller deliberately replaces the stock SpawnComponent. The period is
+    /// bookkeeping only; this guard never creates or respawns an agent.
     /// </summary>
     public static class CoopMissionLobbySpawnPeriodGuardPatch
     {
@@ -37,7 +37,7 @@ namespace CoopSpectator.Patches
                 if (target == null || prefix == null)
                 {
                     throw new MissingMethodException(
-                        "Unable to resolve the isolated hideout spawn-period guard target.");
+                        "Unable to resolve the owned co-op spawn-period guard target.");
                 }
 
                 harmony.Patch(target, prefix: new HarmonyMethod(prefix));
@@ -52,7 +52,15 @@ namespace CoopSpectator.Patches
             bool hasIsolatedHideoutController =
                 mission?.GetMissionBehavior<CoopExactCampaignHideoutMissionController>() != null;
             bool hasSpawnComponent = mission?.GetMissionBehavior<SpawnComponent>() != null;
-            if (!CoopHideoutAmbushContract.ShouldUseMissingSpawnComponentFallback(
+            bool hasOwnedSpawnController =
+                mission?.GetMissionBehavior<CoopMissionSpawnLogic>() != null ||
+                mission?.GetMissionBehavior<CoopTournamentArena>() != null;
+#if COOPSPECTATOR_DEDICATED
+            hasOwnedSpawnController |=
+                mission?.GetMissionBehavior<DedicatedServer.CoopOpenSeaDuelArena>() != null;
+#endif
+            bool useOwnedSpawnPeriod = GameNetwork.IsServer && hasOwnedSpawnController && !hasSpawnComponent;
+            if (!useOwnedSpawnPeriod && !CoopHideoutAmbushContract.ShouldUseMissingSpawnComponentFallback(
                     GameNetwork.IsServer,
                     hasIsolatedHideoutController,
                     hasSpawnComponent))

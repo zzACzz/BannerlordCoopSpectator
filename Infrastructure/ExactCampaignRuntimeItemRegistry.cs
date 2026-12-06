@@ -199,6 +199,60 @@ namespace CoopSpectator.Infrastructure
             }
         }
 
+        internal static bool TryGetNetworkIdentityDigest(BattleSnapshotMessage snapshot, out string digest, out string reason)
+        {
+            digest = string.Empty;
+            reason = "crafted-weapon-definitions-unavailable";
+            if (snapshot?.CraftedWeapons == null || snapshot.CraftedWeapons.Count == 0)
+                return false;
+
+            reason = "item-registry-unavailable";
+            MBObjectManager objectManager = Game.Current?.ObjectManager;
+            if (objectManager == null)
+                return false;
+
+            lock (Sync)
+            {
+                foreach (CraftedWeaponSnapshotMessage weapon in snapshot.CraftedWeapons)
+                {
+                    if (!TryResolveCraftedMirrorItem(weapon?.Key, out string mirrorId, out reason))
+                        return false;
+
+                    ItemObject mirror = TryResolveItem(objectManager, mirrorId);
+                    string expectedId = string.IsNullOrWhiteSpace(weapon.MirrorItemId)
+                        ? BuildCraftedMirrorItemId(weapon.Key.Trim())
+                        : weapon.MirrorItemId.Trim();
+                    if (mirror == null || mirror.Id.InternalValue == 0 ||
+                        !string.Equals(mirror.StringId, expectedId, StringComparison.Ordinal))
+                    {
+                        reason = "invalid-registered-crafted-mirror:" + expectedId;
+                        return false;
+                    }
+                }
+
+                try
+                {
+                    var items = objectManager.GetObjectTypeList<ItemObject>();
+                    if (!ExactCampaignItemCatalogLoadPolicy.TryComputeNetworkIdentityDigest(
+                            items?.Select(item => new KeyValuePair<uint, string>(
+                                item?.Id.InternalValue ?? 0u, item?.StringId)),
+                            out digest))
+                    {
+                        reason = "invalid-registered-item-identities";
+                        return false;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    reason = "item-registry-read-failed:" + ex.GetType().Name;
+                    return false;
+                }
+
+                reason = string.Empty;
+                return true;
+            }
+        }
+
         public static bool TryEnsureMirrorItem(
             string originalItemId,
             string source,

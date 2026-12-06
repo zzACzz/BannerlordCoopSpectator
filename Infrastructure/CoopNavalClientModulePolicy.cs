@@ -19,6 +19,7 @@ namespace CoopSpectator.Infrastructure
                 if (!names.Contains(required, StringComparer.Ordinal))
                     throw new IOException("Naval client module is missing: " + required);
             if (names.Contains(CoopCampaignContentProfile.NavalAdapterId, StringComparer.OrdinalIgnoreCase) ||
+                names.Contains(CoopCampaignContentProfile.LegacyNavalAdapterId, StringComparer.OrdinalIgnoreCase) ||
                 names.Contains("StoryMode", StringComparer.OrdinalIgnoreCase) ||
                 Array.IndexOf(names, "CoopSpectator") >= Array.IndexOf(names, "NavalDLC") || names[names.Length - 1] != "NavalDLC")
                 throw new IOException("Restart through the current Warhost Naval launcher; resource alias or unsafe load order detected.");

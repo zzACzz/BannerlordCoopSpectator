@@ -14,7 +14,7 @@ namespace CoopSpectator.Patches
     public static class ExactSiegeAmbushDeploymentControllerPatch
     {
         [ThreadStatic]
-        private static int _authoritativeFinishScopeDepth;
+        private static Mission _authoritativeFinishMission;
         private static bool _automaticFinishBlockedLogged;
 
         private static readonly MethodInfo AgentControllerSetter =
@@ -53,13 +53,21 @@ namespace CoopSpectator.Patches
                 AccessTools.Method(
                     typeof(ExactSiegeAmbushDeploymentControllerPatch),
                     nameof(DeploymentMissionController_FinishDeployment_Postfix));
+            MethodInfo hideAgentsTarget =
+                AccessTools.Method(typeof(DeploymentMissionController), "HideAgentsOfSide");
+            MethodInfo hideAgentsPrefix =
+                AccessTools.Method(
+                    typeof(ExactSiegeAmbushDeploymentControllerPatch),
+                    nameof(DeploymentMissionController_HideAgentsOfSide_Prefix));
 
             if (setupTeamsTarget == null ||
                 setupTeamsTranspiler == null ||
                 finishDeploymentTarget == null ||
                 finishDeploymentTranspiler == null ||
                 finishDeploymentPrefix == null ||
-                finishDeploymentPostfix == null)
+                finishDeploymentPostfix == null ||
+                hideAgentsTarget == null ||
+                hideAgentsPrefix == null)
             {
                 throw new MissingMethodException(
                     "ExactSiegeAmbushDeploymentControllerPatch: required deployment methods were not found.");
@@ -73,19 +81,21 @@ namespace CoopSpectator.Patches
                 prefix: new HarmonyMethod(finishDeploymentPrefix),
                 postfix: new HarmonyMethod(finishDeploymentPostfix),
                 transpiler: new HarmonyMethod(finishDeploymentTranspiler));
+            harmony.Patch(hideAgentsTarget, prefix: new HarmonyMethod(hideAgentsPrefix));
 
             ModLogger.Info(
                 "ExactSiegeAmbushDeploymentControllerPatch: guarded missing InitialPlayerAgent operations and " +
-                "gated automatic dedicated-server FinishDeployment for exact SiegeAmbush.");
+                "gated automatic dedicated-server FinishDeployment for exact siege deployment.");
         }
 
         public static IDisposable BeginAuthoritativeFinishScope(Mission mission)
         {
-            if (!IsExactSiegeAmbushMission(mission))
+            if (!UsesControlledDedicatedDeployment(mission))
                 return NoopScope.Instance;
 
-            _authoritativeFinishScopeDepth++;
-            return new AuthoritativeFinishScope();
+            var scope = new AuthoritativeFinishScope(_authoritativeFinishMission);
+            _authoritativeFinishMission = mission;
+            return scope;
         }
 
         private static IEnumerable<CodeInstruction> DeploymentMissionController_SetupTeams_Transpiler(
@@ -114,25 +124,26 @@ namespace CoopSpectator.Patches
 
         private static bool DeploymentMissionController_FinishDeployment_Prefix(
             DeploymentMissionController __instance,
-            out bool __state)
+            out Mission __state)
         {
-            __state = false;
+            __state = null;
+            bool isDedicatedWall = __instance is CoopDedicatedWallDeploymentController;
             try
             {
                 Mission mission = __instance?.Mission;
                 if (!GameNetwork.IsServer ||
                     !(__instance is SiegeDeploymentMissionController) ||
-                    !IsExactSiegeAmbushMission(mission))
+                    !UsesControlledDedicatedDeployment(mission))
                 {
                     return true;
                 }
 
-                if (_authoritativeFinishScopeDepth > 0)
+                if (ReferenceEquals(_authoritativeFinishMission, mission))
                 {
                     CommanderDeploymentFormationSnapshotRuntime.CaptureAll(
                         mission,
                         "DeploymentMissionController.FinishDeployment prefix");
-                    __state = true;
+                    __state = mission;
                     return true;
                 }
 
@@ -149,42 +160,44 @@ namespace CoopSpectator.Patches
             catch (Exception ex)
             {
                 ModLogger.Info(
-                    "ExactSiegeAmbushDeploymentControllerPatch: FinishDeployment gate failed open: " +
+                    "ExactSiegeAmbushDeploymentControllerPatch: FinishDeployment gate failed: " +
                     ex.Message);
-                return true;
+                return !isDedicatedWall;
             }
         }
 
-        private static void DeploymentMissionController_FinishDeployment_Postfix(
-            DeploymentMissionController __instance,
-            bool __state)
+        private static void DeploymentMissionController_FinishDeployment_Postfix(Mission __state)
         {
-            if (!__state)
+            if (__state == null)
                 return;
 
             try
             {
-                Mission mission = __instance?.Mission;
                 CommanderDeploymentFormationSnapshotRuntime.RestoreAllAfterNativeFinish(
-                    mission,
+                    __state,
                     "DeploymentMissionController.FinishDeployment postfix");
-                RestorePreBattleHoldAfterAuthoritativeDeployment(
-                    mission,
-                    "authoritative deployment finished");
             }
             catch (Exception ex)
             {
                 ModLogger.Info(
-                    "ExactSiegeAmbushDeploymentControllerPatch: post-deployment reinforcement gate failed: " +
+                    "ExactSiegeAmbushDeploymentControllerPatch: post-deployment formation restore failed: " +
                     ex.Message);
             }
+
+            RestorePreBattleHoldAfterAuthoritativeDeployment(
+                __state,
+                "authoritative deployment finished");
         }
+
+        private static bool DeploymentMissionController_HideAgentsOfSide_Prefix(
+            DeploymentMissionController __instance) =>
+            !(__instance is CoopDedicatedWallDeploymentController);
 
         internal static void RestorePreBattleHoldAfterAuthoritativeDeployment(
             Mission mission,
             string source)
         {
-            if (!IsExactSiegeAmbushMission(mission) ||
+            if (!UsesControlledDedicatedDeployment(mission) ||
                 CoopBattlePhaseRuntimeState.GetPhase() >= CoopBattlePhase.BattleActive)
             {
                 return;
@@ -195,7 +208,7 @@ namespace CoopSpectator.Patches
             spawnLogic?.SetReinforcementsSpawnEnabled(false);
             ApplyPreBattleAgentHold(mission, source);
             ModLogger.Info(
-                "ExactSiegeAmbushDeploymentControllerPatch: restored the exact SallyOut pre-battle hold " +
+                "ExactSiegeAmbushDeploymentControllerPatch: restored the controlled siege pre-battle hold " +
                 "after coop deployment completion until BattleActive. " +
                 "Source=" + (source ?? "unknown"));
         }
@@ -205,7 +218,7 @@ namespace CoopSpectator.Patches
             string source)
         {
             if (!GameNetwork.IsServer ||
-                !IsExactSiegeAmbushMission(mission) ||
+                !UsesControlledDedicatedDeployment(mission) ||
                 CoopBattlePhaseRuntimeState.GetPhase() >= CoopBattlePhase.BattleActive)
             {
                 return;
@@ -235,7 +248,7 @@ namespace CoopSpectator.Patches
             }
 
             ModLogger.Info(
-                "ExactSiegeAmbushDeploymentControllerPatch: applied exact SallyOut pre-battle agent hold. " +
+                "ExactSiegeAmbushDeploymentControllerPatch: applied controlled siege pre-battle agent hold. " +
                 "PausedAgents=" + pausedAgentCount +
                 " AllowAiTicking=" + mission.AllowAiTicking +
                 " PauseAITick=" + mission.PauseAITick +
@@ -247,7 +260,7 @@ namespace CoopSpectator.Patches
             string source)
         {
             if (!GameNetwork.IsServer ||
-                !IsExactSiegeAmbushMission(mission) ||
+                !UsesControlledDedicatedDeployment(mission) ||
                 CoopBattlePhaseRuntimeState.GetPhase() < CoopBattlePhase.BattleActive)
             {
                 return;
@@ -280,7 +293,7 @@ namespace CoopSpectator.Patches
             }
 
             ModLogger.Info(
-                "ExactSiegeAmbushDeploymentControllerPatch: released exact SallyOut battle agent hold. " +
+                "ExactSiegeAmbushDeploymentControllerPatch: released controlled siege battle agent hold. " +
                 "ReleasedAgents=" + releasedAgentCount +
                 " AllowAiTicking=" + mission.AllowAiTicking +
                 " PauseAITick=" + mission.PauseAITick +
@@ -422,19 +435,17 @@ namespace CoopSpectator.Patches
                     return false;
                 }
 
-                BattleScenarioContextMessage scenarioContext =
-                    BattleSnapshotRuntimeState.GetScenarioContext() ??
-                    BattleSnapshotRuntimeState.GetCurrent()?.ScenarioContext ??
-                    BattleSnapshotRuntimeState.GetState()?.ScenarioContext;
-                return SiegeAmbushScenarioContract.IsSiegeAmbushScenario(scenarioContext) &&
-                       ExactCampaignSiegeAssaultWithDeploymentRuntime
-                           .IsExactSiegeWithDeploymentScenario(scenarioContext);
+                return UsesControlledDedicatedDeployment(mission);
             }
             catch
             {
                 return false;
             }
         }
+
+        private static bool UsesControlledDedicatedDeployment(Mission mission) =>
+            ExactCampaignSiegeAssaultWithDeploymentRuntime.ShouldUseDedicatedWallDeployment(mission) ||
+            IsExactSiegeAmbushMission(mission);
 
         internal static bool IsExactSiegeAmbushMission(Mission mission)
         {
@@ -452,7 +463,13 @@ namespace CoopSpectator.Patches
 
         private sealed class AuthoritativeFinishScope : IDisposable
         {
+            private readonly Mission _previousMission;
             private bool _disposed;
+
+            public AuthoritativeFinishScope(Mission previousMission)
+            {
+                _previousMission = previousMission;
+            }
 
             public void Dispose()
             {
@@ -460,8 +477,7 @@ namespace CoopSpectator.Patches
                     return;
 
                 _disposed = true;
-                if (_authoritativeFinishScopeDepth > 0)
-                    _authoritativeFinishScopeDepth--;
+                _authoritativeFinishMission = _previousMission;
             }
         }
 

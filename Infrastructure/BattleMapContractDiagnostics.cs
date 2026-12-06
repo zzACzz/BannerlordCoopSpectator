@@ -372,7 +372,7 @@ namespace CoopSpectator.Infrastructure
         {
             try
             {
-                MBReadOnlyList<SpawnPathData> paths = mission.GetReinforcementPathsDataOfSide(side);
+                var paths = mission.GetReinforcementPathsDataOfSide(side);
                 return paths?.Count ?? 0;
             }
             catch

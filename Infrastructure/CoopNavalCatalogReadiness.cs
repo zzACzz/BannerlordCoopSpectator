@@ -12,6 +12,8 @@ namespace CoopSpectator.Infrastructure
         private readonly string[] _pieces;
         private CoopNavalCatalogReadiness(string[] items, string[] pieces) { _items = items; _pieces = pieces; }
 
+        internal bool IsNavalItem(string id) => Array.BinarySearch(_items, id, StringComparer.Ordinal) >= 0;
+
         internal static CoopNavalCatalogReadiness Read(string navalRoot)
         {
             var descriptor = CoopCampaignContentProfile.ReadDescriptor(navalRoot, "NavalDLC");

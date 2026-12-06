@@ -14,12 +14,9 @@ using TaleWorlds.MountAndBlade;
 
 namespace CoopSpectator.Campaign
 {
-    internal static class CoopHostBattleParticipation
+    internal static partial class CoopHostBattleParticipation
     {
-        // Native acceptance starts with the audited base field/village boundary.
-        // Keep opt-in until the full scenario/content acceptance matrix passes.
-        internal static readonly bool Enabled =
-            Environment.GetEnvironmentVariable("COOPSPECTATOR_HOST_BATTLE_PARTICIPATION") == "1";
+        internal static readonly bool Enabled = ExperimentalFeatures.EnableHostBattleParticipation;
 #if HAS_GAMEMODE
         private static Transition _current;
         private static CoopHostBattleIdentity _pendingWallIdentity;
@@ -27,7 +24,22 @@ namespace CoopSpectator.Campaign
         private static string _pendingWallSettlement;
         private static readonly Stopwatch Clock = Stopwatch.StartNew();
         internal static bool OwnsContext => _current != null;
-        internal static bool AllowEncounterUpdate => _current == null || _current.Applying;
+        internal static bool AllowEncounterUpdate => !CoopHostCheckpointRecovery.OwnsContext && (_current == null || _current.Applying);
+
+        internal static bool TryRequireNativeLobby()
+        {
+            var module = Module.CurrentModule;
+            // The campaign can resolve MultiplayerGameManager from a copied DLL even
+            // when the official module never registered its network and lobby UI.
+            if (module?.GetSubModuleType("TaleWorlds.MountAndBlade.Multiplayer.MultiplayerSubModule") != null &&
+                module.GetSubModuleType("TaleWorlds.MountAndBlade.Multiplayer.View.MultiplayerViewSubModule") != null &&
+                module.GetSubModuleType("TaleWorlds.MountAndBlade.Multiplayer.GauntletUI.MultiplayerGauntletUISubModule") != null)
+                return true;
+
+            ModLogger.Info("HostBattleParticipation: opening stopped: official Multiplayer lobby components were not loaded at startup.");
+            UiFeedback.ShowMessageDeferred("Coop: the Multiplayer lobby is unavailable. Restart with the official Multiplayer module enabled.");
+            return false;
+        }
 
         internal static void ReserveTournament(CoopTournamentOpening opening)
         {
@@ -37,7 +49,8 @@ namespace CoopSpectator.Campaign
         }
 
         internal static void ReserveOpening(MissionInitializerRecord record, MapEvent battle,
-            CoopHostSiegeOpening siege = null, CoopHostHideoutOpening hideout = null, CoopHostHallOpening hall = null)
+            CoopHostSiegeOpening siege = null, CoopHostHideoutOpening hideout = null, CoopHostHallOpening hall = null,
+            CoopOpenSeaOpening naval = null)
         {
             if (_current != null) throw new InvalidOperationException("An owned host battle is already pending.");
             if (string.IsNullOrWhiteSpace(record.SceneName) || battle == null ||
@@ -54,6 +67,7 @@ namespace CoopSpectator.Campaign
                 SiegeOpening = siege,
                 HideoutOpening = hideout,
                 HallOpening = hall,
+                NavalOpening = naval,
                 PreviousWallResult = previousWallResult
             };
         }
@@ -71,13 +85,14 @@ namespace CoopSpectator.Campaign
             catch (Exception ex) { _current.Stop(ex.GetType().Name + ": " + ex.Message); }
         }
 
-        private sealed class Transition
+        private sealed partial class Transition
         {
             internal MissionInitializerRecord Initializer;
             internal MapEvent OpeningBattle;
             internal CoopHostSiegeOpening SiegeOpening;
             internal CoopHostHideoutOpening HideoutOpening;
             internal CoopHostHallOpening HallOpening;
+            internal CoopOpenSeaOpening NavalOpening;
             internal CoopTournamentOpening Tournament;
             internal CoopBattleResultBridgeFile.BattleResultSnapshot PreviousWallResult;
             internal bool Applying, Held;
@@ -94,9 +109,11 @@ namespace CoopSpectator.Campaign
             private long _sequence, _serverSequence;
             private CoopHostBattleServerObservation _server;
             private CoopHostBattleJoin _join;
+            private CoopHostNavalContentAdmission _navalContent;
             private bool _protected, _joinRequested, _mpStarted, _releaseRequested, _endIssued;
             private bool _released, _restoreRequested, _resumeStarted, _restored, _rebound;
             private bool _dedicatedAlive, _wasConnected;
+            private bool _resultRetentionFailed;
             private bool _campaignContextReleased;
             private bool _campaignEndIssued;
             private bool _multiplayerAdmitted;
@@ -107,13 +124,16 @@ namespace CoopSpectator.Campaign
             {
                 if (_identity == null)
                 {
+                    HoldLoading();
                     if (Tournament == null)
                     {
                         if (Mission.Current != null || !ReferenceEquals(OpeningBattle, MapEvent.PlayerMapEvent))
                             throw new InvalidOperationException("The reserved native encounter changed before capture.");
                         BattleStartMessage payload = detector.CaptureHostOpening(
-                            Initializer, OpeningBattle, SiegeOpening, HideoutOpening, HallOpening, PreviousWallResult);
+                            Initializer, OpeningBattle, SiegeOpening, HideoutOpening, HallOpening, PreviousWallResult, NavalOpening);
                         _snapshot = JsonConvert.DeserializeObject<BattleSnapshotMessage>(JsonConvert.SerializeObject(payload.Snapshot));
+                        if (CoopCampaignContentProfile.IsNaval(_snapshot.ScenarioContext?.ContentProfileId))
+                            _navalContent = CoopHostNavalContentAdmission.Prepare(_snapshot.ScenarioContext.ContentProfileId);
                         if (!CoopCampaignMissionHost.QueueBattle(publishImmediately: false))
                             throw new InvalidOperationException("The owned server did not admit the held battle stage.");
                     }
@@ -139,10 +159,17 @@ namespace CoopSpectator.Campaign
                     FailureReason = _failure ?? _join?.Failure,
                     AuthoritativeResultId = ResultId, JournaledResultId = _journaled };
                 var decision = _contract.Step(observed, now);
+                UpdateLoadingPresentation();
                 if (_lastLoggedPhase != _contract.Phase)
                 {
                     _lastLoggedPhase = _contract.Phase;
                     ModLogger.Info("HostBattleParticipation: " + _contract.Phase + " instance=" + _identity.BattleInstanceId);
+                    // Explicit, default-off test trace: pure managed failure text
+                    // only, emitted on a phase change without native state reads.
+                    if (Environment.GetEnvironmentVariable("COOPSPECTATOR_HOST_TRANSITION_REASON_TRACE") == "1" &&
+                        !string.IsNullOrEmpty(_contract.FailureReason))
+                        ModLogger.Info("HostBattleParticipationReason: phase=" + _contract.Phase +
+                            " reason=" + _contract.FailureReason + " instance=" + _identity.BattleInstanceId);
                 }
                 switch (decision.Action)
                 {
@@ -151,7 +178,7 @@ namespace CoopSpectator.Campaign
                         {
                             try
                             {
-                                if (Held) { _checkpoint.TryAbortBeforeUnload(); CoopCampaignMissionHost.CancelPreparedHostBattle(); _current = null; return; }
+                                if (Held) { _checkpoint.TryAbortBeforeUnload(); CoopCampaignMissionHost.CancelPreparedHostBattle(); ReleaseLoading(); _current = null; return; }
                                 if (!saved) { _failure = reason ?? "native-checkpoint-failed"; return; }
                                 _protected = true;
                                 CoopHostPlatformTrace.Observe("battle-before-campaign-end");
@@ -160,6 +187,7 @@ namespace CoopSpectator.Campaign
                                 SiegeOpening = null;
                                 HideoutOpening = null;
                                 HallOpening = null;
+                                NavalOpening = null;
                                 CoopCampaignMapPrototypePublisherBehavior.ResetApplicationTickPublisher();
                                 CoopCampaignMapTooltipHost.SuspendForHostCheckpoint();
                                 _checkpoint.ReleaseLiveReferences();
@@ -172,6 +200,7 @@ namespace CoopSpectator.Campaign
                     case CoopHostBattleAction.PublishBattle:
                         CoopCampaignMissionHost.PublishProtectedHostBattle(_identity);
                         break;
+                    case CoopHostBattleAction.PrepareMultiplayer:
                     case CoopHostBattleAction.JoinOwnedBattle:
                         _joinRequested = true;
                         break;
@@ -185,6 +214,7 @@ namespace CoopSpectator.Campaign
                         _join?.Release();
                         break;
                     case CoopHostBattleAction.ApplyResult:
+                        if (Tournament == null) _checkpoint.VerifyRetainedResult(_resultDigest);
                         if (!_rebound) { CoopCampaignMissionHost.RebindHostCheckpoint(_identity); _rebound = true; }
                         Applying = true;
                         try
@@ -219,13 +249,13 @@ namespace CoopSpectator.Campaign
                     _pendingWallIdentity = waitingForHall ? _identity : null;
                     _pendingWallResult = waitingForHall ? _result : null;
                     _pendingWallSettlement = waitingForHall ? _snapshot.ScenarioContext.SiegeContext.SettlementId : null;
-                    LoadingWindow.DisableGlobalLoadingWindow();
+                    ReleaseLoading();
                     ModLogger.Info("HostBattleParticipation: exact result applied; campaign restored. Instance=" + _identity.BattleInstanceId);
                     _current = null;
                 }
                 else if (_contract.Phase == CoopHostBattlePhase.RecoveryHold)
                 {
-                    if (_restored && ResultId == null)
+                    if (_restored && ResultId == null && !_resultRetentionFailed)
                     {
                         // Native close can publish an empty/partial finalizer
                         // result later. Persist rejection before releasing the
@@ -242,13 +272,14 @@ namespace CoopSpectator.Campaign
                             finally { Applying = false; }
                         }
                         _checkpoint.Complete();
-                        LoadingWindow.DisableGlobalLoadingWindow();
+                        ReleaseLoading();
                         _current = null;
                         UiFeedback.ShowMessageDeferred("Coop: campaign restored without a battle outcome. The encounter can be retried.");
                     }
                     else if (!_protected && _checkpoint?.TryAbortBeforeUnload() == true)
                     {
                         CoopCampaignMissionHost.CancelPreparedHostBattle();
+                        ReleaseLoading();
                         _current = null;
                         RejectOpening(_contract.FailureReason);
                     }
@@ -269,8 +300,7 @@ namespace CoopSpectator.Campaign
                 if (!string.IsNullOrEmpty(server.Failure)) _failure = server.Failure;
                 if (_failure != null) return;
                 if (server.CompletedBattleKey != _identity.RosterSha256 || string.IsNullOrEmpty(server.ResultSha256)) return;
-                if (Tournament != null && _resultDigest == server.ResultSha256)
-                    return;
+                if (_resultDigest == server.ResultSha256) return;
                 string path = Tournament == null ? CoopBattleResultBridgeFile.GetResultFilePath() :
                     System.IO.Path.Combine(CoopCampaignMissionChannel.DirectoryFor(_identity.Session), CoopTournamentResult.ResultFile);
                 byte[] bytes = CoopCampaignMissionChannel.ReadBounded(path,
@@ -293,6 +323,14 @@ namespace CoopSpectator.Campaign
                     result.MapScene != _snapshot.MapScene || result.Entries == null || result.Entries.Count == 0 ||
                     !CoopBattleResultCampaignGuardContract.IsValidResultId(result.ResultId))
                     throw new InvalidOperationException("The authoritative result does not match the protected battle.");
+                try { _checkpoint.RetainAuthoritativeResult(bytes, digest); }
+                catch (Exception ex)
+                {
+                    // Drain the native battle, but retain the interrupted checkpoint
+                    // and the shared result for explicit recovery if the copy failed.
+                    _resultRetentionFailed = true;
+                    throw new InvalidOperationException("The authoritative result could not be retained: " + ex.Message, ex);
+                }
                 _result = result; _resultDigest = digest;
             }
 
@@ -305,7 +343,11 @@ namespace CoopSpectator.Campaign
                 {
                     _join?.Release();
                     _join?.Tick(_server, now);
-                    if (AtRoot()) _released = _join == null || _join.IsReleased;
+                    if (AtRoot())
+                    {
+                        _navalContent?.End();
+                        _released = _join == null || _join.IsReleased;
+                    }
                     else if (!_endIssued && Game.Current?.GameType is MultiplayerGame && MBGameManager.Current?.IsLoaded == true &&
                         (_join?.IsQuiescent == true || _join == null && GameStateManager.Current?.ActiveState is LobbyState))
                     { _endIssued = true; MBGameManager.EndGame(); }
@@ -315,6 +357,7 @@ namespace CoopSpectator.Campaign
                     if (!_mpStarted && AtRoot())
                     {
                         _join = new CoopHostBattleJoin(_binding, DedicatedHelperLauncher.GetCurrentLaunchSettings().ServerPassword);
+                        _navalContent?.Begin();
                         _mpStarted = true;
                         MBGameManager.StartNewGame(new MultiplayerGameManager());
                     }
@@ -329,20 +372,45 @@ namespace CoopSpectator.Campaign
                         _join?.Tick(_server, now);
                     }
                 }
-                if (_restoreRequested && _released && !_resumeStarted && AtRoot())
-                { _resumeStarted = true; MBGameManager.StartNewGame(_checkpoint.CreateResumeManager()); }
-                if (_resumeStarted && !_restored && TaleWorlds.CampaignSystem.Campaign.Current != null &&
-                    MBGameManager.Current?.IsLoaded == true && GameStateManager.Current?.ActiveState is TaleWorlds.CampaignSystem.GameState.MapState)
-                { _checkpoint.VerifyResumedCampaign(); CoopHostPlatformTrace.Observe("battle-campaign-restored"); _restored = true; }
+                PumpCampaignRestore();
+            }
+
+            private void PumpCampaignRestore()
+            {
+                if (!_restoreRequested || !_released || _restored) return;
+                try
+                {
+                    if (!_resumeStarted && AtRoot())
+                    {
+                        _resumeStarted = true;
+                        MBGameManager.StartNewGame(_checkpoint.CreateResumeManager());
+                    }
+                    if (!_resumeStarted || MBGameManager.Current?.IsLoaded != true ||
+                        !(GameStateManager.Current?.ActiveState is TaleWorlds.CampaignSystem.GameState.MapState) ||
+                        !_checkpoint.TryVerifyResumedCampaign()) return;
+
+                    CoopHostPlatformTrace.Observe("battle-campaign-restored");
+                    _restored = true;
+                }
+                catch (Exception ex)
+                {
+                    // A rejected or partially loaded native campaign is terminal for
+                    // this transition. Retain its checkpoint and exact result.
+                    _contract.FailCampaignRestore(ex.Message);
+                    throw;
+                }
             }
 
             internal void Stop(string reason)
             {
+                if (Held) return;
                 _failure = reason ?? "host-transition-failed";
                 if (!_campaignEndIssued && (_checkpoint == null || _checkpoint.TryAbortBeforeUnload()))
                 {
+                    _navalContent?.End();
                     CoopCampaignMissionHost.CancelPreparedHostBattle(_identity);
                     OpeningBattle = null;
+                    ReleaseLoading();
                     _current = null;
                     RejectOpening(reason);
                     return;
@@ -351,8 +419,15 @@ namespace CoopSpectator.Campaign
                 // An unknown/partially applied aftermath must never be retried.
                 Held = _contract == null || _contract.Phase == CoopHostBattlePhase.RecoveryHold ||
                     _contract.Phase == CoopHostBattlePhase.ApplyingAftermath || _contract.Phase == CoopHostBattlePhase.Completed;
+                if (Held)
+                {
+                    _checkpoint?.DisarmResumeProgressCapture();
+                    ReleaseLoading();
+                }
                 ModLogger.Info("HostBattleParticipation: " + (Held ? "held: " : "recovering: ") + reason);
-                UiFeedback.ShowMessageDeferred("Coop: transition stopped; its service checkpoint was retained for recovery.");
+                UiFeedback.ShowMessageDeferred(Held && _restoreRequested && !_restored
+                    ? "Coop: campaign restore stopped. " + _failure + " The checkpoint was retained for recovery."
+                    : "Coop: transition stopped; its service checkpoint was retained for recovery.");
             }
         }
 
@@ -361,8 +436,10 @@ namespace CoopSpectator.Campaign
 #else
         internal static bool OwnsContext => false;
         internal static bool AllowEncounterUpdate => true;
+        internal static bool TryRequireNativeLobby() => false;
         internal static void ReserveOpening(MissionInitializerRecord record, MapEvent battle,
-            CoopHostSiegeOpening siege = null, CoopHostHideoutOpening hideout = null, CoopHostHallOpening hall = null) { }
+            CoopHostSiegeOpening siege = null, CoopHostHideoutOpening hideout = null, CoopHostHallOpening hall = null,
+            CoopOpenSeaOpening naval = null) { }
         internal static void RejectOpening(string reason) { }
         internal static void Tick(BattleDetector detector) { }
 #endif

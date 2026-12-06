@@ -36,7 +36,9 @@ namespace CoopSpectator.Patches
         private static PropertyInfo _warmupInfoTextProperty;
         private static PropertyInfo _isGeneralWarningCountdownActiveProperty;
         private static PropertyInfo _generalWarningCountdownProperty;
+        private static PropertyInfo _showTeamHeaderProperty;
         private static PropertyInfo _showPowerLevelsProperty;
+        private static PropertyInfo _showCommanderInfoProperty;
 
         public static void Apply(Harmony harmony)
         {
@@ -140,7 +142,9 @@ namespace CoopSpectator.Patches
             _warmupInfoTextProperty = _hudVmType.GetProperty("WarmupInfoText", InstanceFlags);
             _isGeneralWarningCountdownActiveProperty = _hudVmType.GetProperty("IsGeneralWarningCountdownActive", InstanceFlags);
             _generalWarningCountdownProperty = _hudVmType.GetProperty("GeneralWarningCountdown", InstanceFlags);
+            _showTeamHeaderProperty = _hudVmType.GetProperty("ShowTeamHeader", InstanceFlags);
             _showPowerLevelsProperty = _hudVmType.GetProperty("ShowPowerLevels", InstanceFlags);
+            _showCommanderInfoProperty = _hudVmType.GetProperty("ShowCommanderInfo", InstanceFlags);
         }
 
         private static void MissionMultiplayerHudExtensionVM_Constructor_Postfix(object __instance)
@@ -182,7 +186,14 @@ namespace CoopSpectator.Patches
                     return;
                 }
 
-                TryHideNativeTeamBannerWidgets(__result, mission, dataSource);
+                CoopBattlePowerScoreView powerView = mission.GetMissionBehavior<CoopBattlePowerScoreView>();
+                if (powerView?.ReplacesNativeBattleHeader == true)
+                {
+                    BindNativeBattleHeader(powerView, dataSource, mission);
+                    return;
+                }
+
+                TryHideNativeTeamBannerWidgets(__result, mission);
             }
             catch (Exception ex)
             {
@@ -192,10 +203,63 @@ namespace CoopSpectator.Patches
             }
         }
 
-        private static void TryHideNativeTeamBannerWidgets(
-            GauntletMovieIdentifier movieIdentifier,
-            Mission mission,
-            ViewModel dataSource)
+        private static void BindNativeBattleHeader(
+            CoopBattlePowerScoreView powerView,
+            ViewModel dataSource,
+            Mission mission)
+        {
+            // HUDExtension binds these independently. They control the top
+            // team header, the stock power bar, and the multiplayer morale row.
+            Action<bool> setHeader = CreateVisibilityBinding(_showTeamHeaderProperty, dataSource);
+            Action<bool> setPower = CreateVisibilityBinding(_showPowerLevelsProperty, dataSource);
+            Action<bool> setCommanderInfo = CreateVisibilityBinding(_showCommanderInfoProperty, dataSource);
+            if (setHeader == null || setPower == null || setCommanderInfo == null)
+            {
+                LogBannerLayoutFailureOnce(mission);
+                return;
+            }
+
+            powerView.BindNativeBattleHeader(replaced =>
+            {
+                setHeader(replaced);
+                setPower(replaced);
+                setCommanderInfo(replaced);
+            });
+        }
+
+        private static Action<bool> CreateVisibilityBinding(PropertyInfo property, ViewModel dataSource)
+        {
+            MethodInfo getter = property?.GetGetMethod();
+            MethodInfo setter = property?.GetSetMethod();
+            if (property?.PropertyType != typeof(bool) || getter == null || setter == null)
+                return null;
+
+            var read = (Func<bool>)getter.CreateDelegate(typeof(Func<bool>), dataSource);
+            var write = (Action<bool>)setter.CreateDelegate(typeof(Action<bool>), dataSource);
+            bool replaced = false;
+            bool restoreVisible = false;
+            return replace =>
+            {
+                bool visible = read();
+                if (replace)
+                {
+                    // Native peer/representative setup can enable a row after
+                    // the replacement starts. Remember that before hiding it.
+                    restoreVisible = visible || (replaced && restoreVisible);
+                    replaced = true;
+                    if (visible)
+                        write(false);
+                }
+                else if (replaced)
+                {
+                    replaced = false;
+                    if (!visible && restoreVisible)
+                        write(true);
+                }
+            };
+        }
+
+        private static void TryHideNativeTeamBannerWidgets(GauntletMovieIdentifier movieIdentifier, Mission mission)
         {
             object movie = GetPropertyValue(movieIdentifier, "Movie");
             Widget rootWidget = GetPropertyValue(movie, "RootWidget") as Widget;
@@ -217,27 +281,6 @@ namespace CoopSpectator.Patches
             if (!layoutMatches)
             {
                 LogBannerLayoutFailureOnce(mission);
-                return;
-            }
-
-            CoopBattlePowerScoreView powerView = mission.GetMissionBehavior<CoopBattlePowerScoreView>();
-            if (powerView?.ReplacesNativeBattleHeader == true)
-            {
-                // The stock power comparer is a sibling of the banner/score header.
-                Widget nativePower = rootWidget.ChildCount > 5 ? rootWidget.GetChild(5) : null;
-                ListPanel powerContent = nativePower?.ChildCount == 1 ? nativePower.GetChild(0) as ListPanel : null;
-                if (powerContent?.ChildCount != 3 || _showPowerLevelsProperty?.PropertyType != typeof(bool))
-                {
-                    LogBannerLayoutFailureOnce(mission);
-                    return;
-                }
-
-                bool nativeHeaderVisible = headerWidget.IsVisible;
-                powerView.BindNativeBattleHeader(replaced =>
-                {
-                    headerWidget.IsVisible = !replaced && nativeHeaderVisible;
-                    nativePower.IsVisible = !replaced && _showPowerLevelsProperty.GetValue(dataSource) is true;
-                });
                 return;
             }
 

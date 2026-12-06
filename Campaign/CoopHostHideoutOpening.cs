@@ -84,7 +84,9 @@ namespace CoopSpectator.Campaign
                 throw new InvalidOperationException("The native initial hideout defender roster is empty or invalid.");
             _defenders = defenders.Take(initialDefenders).ToArray();
 
-            _attackers = ReadOrigins(battle, BattleSideEnum.Attacker, selected);
+            // The native supplier removes entries from its priority roster as
+            // it queues them. Keep the player's selection for validation.
+            _attackers = ReadOrigins(battle, BattleSideEnum.Attacker, new FlattenedTroopRoster(selected));
             if (_attackers.Any(troop => troop.Party != PartyBase.MainParty.Id) ||
                 !_attackers.Select(troop => troop.Troop).OrderBy(id => id, StringComparer.Ordinal)
                     .SequenceEqual(selected.Select(troop => troop.Troop.StringId).OrderBy(id => id, StringComparer.Ordinal)))

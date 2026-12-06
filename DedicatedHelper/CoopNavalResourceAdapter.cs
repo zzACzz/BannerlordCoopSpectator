@@ -13,6 +13,7 @@ namespace CoopSpectator.DedicatedHelper
     // stay untouched; no Naval campaign/UI submodule is instantiated in MP/DS.
     public static class CoopNavalResourceAdapter
     {
+        private const int MaximumNestedFiles = 2048;
         private static readonly string[] ResourceDirectories = { "AssetPackages", "Atmospheres", "GUI",
             "Music", "NavMeshPrefabs", "Prefabs", "SceneObj", "Sounds", "TileSets", "Videos" };
         private static readonly HashSet<string> CatalogKinds = new HashSet<string>(StringComparer.Ordinal) {
@@ -48,9 +49,14 @@ namespace CoopSpectator.DedicatedHelper
             {
                 if (WindowsDirectoryJunction.Exists(target))
                 {
-                    ValidateOwned(target, source, catalogOnly);
-                    string[] marker = File.ReadAllLines(Path.Combine(target, "warhost-resources.txt"));
-                    if (marker[2] == profile) return profile;
+                    string installedProfile = ValidateOwned(target, source, catalogOnly, reusingProfile: profile);
+                    if (installedProfile == profile)
+                    {
+                        if (!catalogOnly && !Directory.Exists(Path.Combine(target, "NestedPrefabs")))
+                            throw new IOException("The verified naval adapter is missing its nested prefab projection.");
+                        if (!catalogOnly) ValidateNativePrefabPaths(installationRoot, target);
+                        return profile;
+                    }
                 }
                 string backupRoot = Path.Combine(installationRoot, "CoopSpectator.SharedModuleBackups");
                 if (WindowsDirectoryJunction.Exists(backupRoot) && WindowsDirectoryJunction.IsReparsePoint(backupRoot))
@@ -60,12 +66,15 @@ namespace CoopSpectator.DedicatedHelper
                 Directory.CreateDirectory(transaction);
                 string staged = Path.Combine(transaction, adapterId + ".pending");
                 string prior = Path.Combine(transaction, "previous-adapter");
+                if (!IsChildPath(modules, target) || !IsChildPath(backupRoot, staged) || !IsChildPath(backupRoot, prior))
+                    throw new IOException("Adapter transaction paths escape their installation boundary.");
                 Directory.CreateDirectory(staged);
                 bool moved = false, installed = false;
                 try
                 {
                     Build(staged, source, profile, catalogOnly);
                     ValidateOwned(staged, source, catalogOnly);
+                    if (!catalogOnly) ValidateNativePrefabPaths(installationRoot, staged);
                     if (Directory.Exists(target)) { Directory.Move(target, prior); moved = true; }
                     Directory.Move(staged, target);
                     installed = true;
@@ -93,6 +102,10 @@ namespace CoopSpectator.DedicatedHelper
             }
             foreach (string required in catalogOnly ? new string[0] : new[] { "AssetPackages", "SceneObj" })
                 if (!Directory.Exists(Path.Combine(staged, required))) throw new IOException("Naval resources are incomplete: " + required);
+            if (!catalogOnly)
+                CoopNavalAssetPackages.Build(Path.Combine(source, "AssetPackages"),
+                    Path.Combine(staged, CoopCampaignContentProfile.NavalDedicatedPackagesDirectory), includePackedPrefabs: true);
+            if (!catalogOnly) WriteNestedPrefabs(staged, source);
             string sourceData = Path.Combine(source, "ModuleData"), localData = Path.Combine(staged, "ModuleData");
             Directory.CreateDirectory(localData);
             string[] metadata = Directory.GetFiles(sourceData, "*", SearchOption.TopDirectoryOnly);
@@ -144,12 +157,14 @@ namespace CoopSpectator.DedicatedHelper
             var lines = new List<string> { CoopCampaignContentProfile.AdapterFormat, source, profile };
             foreach (string file in new[] { Path.Combine(staged, "SubModule.xml") }.Concat(
                 Directory.GetFiles(localData, "*", SearchOption.TopDirectoryOnly)).Concat(
-                Directory.GetFiles(prepared, "*", SearchOption.AllDirectories).OrderBy(p => p, StringComparer.Ordinal)))
+                Directory.GetFiles(prepared, "*", SearchOption.AllDirectories)).Concat(
+                catalogOnly ? new string[0] : Directory.GetFiles(Path.Combine(staged, "NestedPrefabs"), "*.xml", SearchOption.AllDirectories))
+                .OrderBy(p => p, StringComparer.Ordinal))
                 lines.Add(file.Substring(staged.Length + 1) + "|" + Hash(file));
             File.WriteAllLines(Path.Combine(staged, "warhost-resources.txt"), lines, new UTF8Encoding(false));
         }
 
-        private static void ValidateOwned(string root, string source, bool catalogOnly)
+        private static string ValidateOwned(string root, string source, bool catalogOnly, string reusingProfile = null)
         {
             if (WindowsDirectoryJunction.IsReparsePoint(root)) throw new IOException("Resource adapter root must not be a link: " + root);
             var descriptor = CoopCampaignContentProfile.ReadDescriptor(root, catalogOnly ?
@@ -157,9 +172,9 @@ namespace CoopSpectator.DedicatedHelper
             if (descriptor.SelectNodes("/Module/SubModules/SubModule").Count != 0)
                 throw new IOException("Resource adapter must not load gameplay submodules.");
             string marker = Path.Combine(root, "warhost-resources.txt");
-            if (!File.Exists(marker) || new FileInfo(marker).Length > 65536) throw new IOException("Foreign adapter directory preserved: " + root);
+            if (!File.Exists(marker) || new FileInfo(marker).Length > 1024 * 1024) throw new IOException("Foreign adapter directory preserved: " + root);
             string[] lines = File.ReadAllLines(marker);
-            if (lines.Length < 4 || lines.Length > 256 || lines[0] != CoopCampaignContentProfile.AdapterFormat ||
+            if (lines.Length < 4 || lines.Length > MaximumNestedFiles + 256 || lines[0] != CoopCampaignContentProfile.AdapterFormat ||
                 !WindowsDirectoryJunction.SamePath(lines[1], source) || !CoopCampaignContentProfile.IsNaval(lines[2]))
                 throw new IOException("Adapter ownership/source identity is invalid: " + root);
             string localData = Path.Combine(root, "ModuleData"), prepared = Path.Combine(localData, "WarhostPrepared");
@@ -171,11 +186,20 @@ namespace CoopSpectator.DedicatedHelper
                     WindowsDirectoryJunction.IsReparsePoint(directory) || Directory.GetDirectories(directory).Length != 0)
                     throw new IOException("Unexpected adapter private metadata directory.");
             var recorded = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            string nested = Path.Combine(root, "NestedPrefabs");
+            if (WindowsDirectoryJunction.Exists(nested))
+            {
+                if (catalogOnly || WindowsDirectoryJunction.IsReparsePoint(nested) ||
+                    Directory.GetDirectories(nested).Any(path => WindowsDirectoryJunction.IsReparsePoint(path) || Directory.GetDirectories(path).Length != 0))
+                    throw new IOException("Adapter nested prefab storage must be private and bounded.");
+            }
             foreach (string line in lines.Skip(3))
             {
                 string[] pair = line.Split('|');
                 if (pair.Length != 2 || Path.IsPathRooted(pair[0]) || pair[0].Contains("..") ||
-                    (pair[0] != "SubModule.xml" && !pair[0].StartsWith("ModuleData\\", StringComparison.Ordinal)))
+                    (pair[0] != "SubModule.xml" && !pair[0].StartsWith("ModuleData\\", StringComparison.Ordinal) &&
+                     (catalogOnly || !pair[0].StartsWith("NestedPrefabs\\", StringComparison.Ordinal))) ||
+                    !IsChildPath(root, Path.Combine(root, pair[0])))
                     throw new IOException("Invalid adapter file identity.");
                 if (!recorded.Add(pair[0])) throw new IOException("Duplicate adapter file identity.");
                 string file = Path.Combine(root, pair[0]);
@@ -184,13 +208,18 @@ namespace CoopSpectator.DedicatedHelper
             }
             var actual = new HashSet<string>(new[] { Path.Combine(root, "SubModule.xml") }.Concat(
                 Directory.GetFiles(localData, "*", SearchOption.TopDirectoryOnly)).Concat(
-                Directory.GetFiles(prepared, "*", SearchOption.AllDirectories)).Select(p => p.Substring(root.Length + 1)),
+                Directory.GetFiles(prepared, "*", SearchOption.AllDirectories)).Concat(
+                Directory.Exists(nested) ? Directory.GetFiles(nested, "*", SearchOption.AllDirectories) : new string[0])
+                .Select(p => p.Substring(root.Length + 1)),
                 StringComparer.OrdinalIgnoreCase);
             if (!actual.SetEquals(recorded)) throw new IOException("Unexpected adapter metadata files preserved.");
             if (catalogOnly && (Directory.GetDirectories(root).Any(p => Path.GetFileName(p) != "ModuleData") ||
                 Directory.GetDirectories(localData).Any(p => Path.GetFileName(p) != "WarhostPrepared") ||
                 Directory.GetFiles(localData).Length != 0))
                 throw new IOException("Client catalog must not duplicate official resources or load bin assemblies.");
+            // Reuse needs the current package layout. A different owned profile
+            // can still have the old layout and is only eligible for migration.
+            ValidateDedicatedPackages(root, source, catalogOnly, required: reusingProfile == null || lines[2] == reusingProfile);
             foreach (string name in catalogOnly ? new string[0] : ResourceDirectories)
                 if (Directory.Exists(Path.Combine(source, name)) &&
                     (!WindowsDirectoryJunction.IsReparsePoint(Path.Combine(root, name)) ||
@@ -204,7 +233,134 @@ namespace CoopSpectator.DedicatedHelper
                     !WindowsDirectoryJunction.SamePath(WindowsDirectoryJunction.ReadTarget(local), WindowsDirectoryJunction.ResolveDirectory(directory)))
                     throw new IOException("Adapter metadata directory link mismatch: " + local);
             }
+            return lines[2];
         }
+
+        private static void ValidateDedicatedPackages(string root, string source, bool catalogOnly, bool required)
+        {
+            if (catalogOnly) return;
+            string packages = Path.Combine(root, CoopCampaignContentProfile.NavalDedicatedPackagesDirectory);
+            if (!WindowsDirectoryJunction.Exists(packages))
+            {
+                if (required) throw new IOException("The naval adapter is missing its dedicated asset packages.");
+                return; // Fully owned predecessor only; current-profile reuse requires it.
+            }
+            if (WindowsDirectoryJunction.IsReparsePoint(packages))
+            {
+                if (required || !WindowsDirectoryJunction.SamePath(WindowsDirectoryJunction.ReadTarget(packages),
+                    WindowsDirectoryJunction.ResolveDirectory(Path.Combine(source, "AssetPackages"))))
+                    throw new IOException("Client or foreign package alias cannot serve dedicated assets.");
+                return; // Exact owned predecessor alias; only transactional regeneration may migrate it.
+            }
+            // An existing DsAssetPackages folder selects the native packed reader;
+            // it never falls back to loose NestedPrefabs when the XML is missing.
+            // Only predecessor validation may admit the old TPAC-only directory.
+            CoopNavalAssetPackages.Verify(Path.Combine(source, "AssetPackages"), packages,
+                includePackedPrefabs: required || File.Exists(Path.Combine(packages, CoopNavalAssetPackages.PackedPrefabsFile)));
+        }
+
+        private static void WriteNestedPrefabs(string staged, string source)
+        {
+            string packed = Path.Combine(source, "AssetPackages", "nested_prefabs_packed.xml");
+            if (new FileInfo(packed).Length > 128L * 1024 * 1024)
+                throw new IOException("Packed naval prefabs exceed the supported input bound.");
+            string before = Hash(packed);
+            string output = Path.Combine(staged, "NestedPrefabs");
+            Directory.CreateDirectory(output);
+            var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var folders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var containers = new HashSet<string>(StringComparer.Ordinal);
+            string container = null, folder = null;
+            // Shipping data is an XML fragment: prefab_files and prefab_folders
+            // are sibling roots. Each native loose file wraps its entity in
+            // prefab_definition; preserve the entity, links and scripts verbatim.
+            var settings = new XmlReaderSettings {
+                DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null,
+                ConformanceLevel = ConformanceLevel.Fragment,
+                MaxCharactersInDocument = 128L * 1024 * 1024 };
+            using (var reader = XmlReader.Create(packed, settings))
+            {
+                while (reader.Read())
+                {
+                    if (reader.NodeType == XmlNodeType.EndElement)
+                    {
+                        if (reader.Depth == 0) container = null;
+                        if (reader.LocalName == "prefab_folder") folder = null;
+                        continue;
+                    }
+                    if (reader.NodeType != XmlNodeType.Element) continue;
+                    if (reader.Depth == 0)
+                    {
+                        container = reader.LocalName;
+                        if ((container != "prefab_files" && container != "prefab_folders") || !containers.Add(container))
+                            throw new IOException("Unexpected packed naval prefab container.");
+                        continue;
+                    }
+                    if (reader.LocalName == "prefab_folder" && container == "prefab_folders" && reader.Depth == 1)
+                    {
+                        folder = SafePrefabName(reader.GetAttribute("name"));
+                        if (!folders.Add(folder)) throw new IOException("Duplicate naval prefab folder.");
+                        continue;
+                    }
+                    if (reader.LocalName != "prefab_file" ||
+                        !((container == "prefab_files" && reader.Depth == 1) ||
+                          (container == "prefab_folders" && reader.Depth == 2 && folder != null)))
+                        throw new IOException("Unexpected packed naval prefab node.");
+                    string name = SafePrefabName(reader.GetAttribute("name"));
+                    string relative = folder == null ? name + ".xml" : Path.Combine(folder, name + ".xml");
+                    if (!paths.Add(relative) || paths.Count > MaximumNestedFiles)
+                        throw new IOException("Duplicate or excessive naval prefab definitions.");
+                    var document = new XmlDocument { XmlResolver = null, PreserveWhitespace = true };
+                    using (var subtree = reader.ReadSubtree()) document.Load(subtree);
+                    XmlNode entity = document.SelectSingleNode("/prefab_file/entity");
+                    if (entity == null || document.DocumentElement.SelectNodes("*").Count != 1)
+                        throw new IOException("A packed naval prefab must contain exactly one entity.");
+                    string target = Path.Combine(output, relative);
+                    if (!IsChildPath(output, target)) throw new IOException("Invalid naval prefab output path.");
+                    Directory.CreateDirectory(Path.GetDirectoryName(target));
+                    using (var writer = XmlWriter.Create(target, new XmlWriterSettings {
+                        Encoding = new UTF8Encoding(false), NewLineHandling = NewLineHandling.None }))
+                    {
+                        writer.WriteStartElement("prefab_definition");
+                        entity.WriteTo(writer);
+                        writer.WriteEndElement();
+                    }
+                }
+            }
+            if (containers.Count != 2 || paths.Count == 0 ||
+                folders.Any(name => !paths.Contains(Path.Combine(name, name + ".xml"))) || Hash(packed) != before)
+                throw new IOException("Incomplete or changed packed naval prefab source.");
+        }
+
+        private static void ValidateNativePrefabPaths(string installationRoot, string adapterRoot)
+        {
+            foreach (string file in Directory.GetFiles(Path.Combine(adapterRoot, "NestedPrefabs"), "*.xml", SearchOption.AllDirectories))
+                RequireNativeXmlPathBudget(installationRoot, file.Substring(adapterRoot.Length + 1));
+        }
+
+        internal static void RequireNativeXmlPathBudget(string installationRoot, string relative)
+        {
+            if (Path.IsPathRooted(relative) || relative.Contains(".."))
+                throw new IOException("Invalid native naval XML path.");
+            // Shipping TiXmlHelper opens this unnormalized relative spelling.
+            // A legacy process can reject it even when the normalized file exists.
+            string raw = Path.Combine(Path.GetFullPath(installationRoot), "bin", "Win64_Shipping_Server",
+                "..", "..", "Modules", CoopCampaignContentProfile.NavalAdapterId, relative);
+            if (raw.Length >= 260)
+                throw new IOException("Native naval XML path exceeds the legacy loader capacity; use a shorter dedicated installation path: " + relative);
+        }
+
+        private static string SafePrefabName(string name)
+        {
+            if (string.IsNullOrWhiteSpace(name) || name.Length > 128 || name == "." || name == ".." ||
+                name.EndsWith(".", StringComparison.Ordinal) || name.EndsWith(" ", StringComparison.Ordinal) ||
+                name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+                throw new IOException("Invalid packed naval prefab name.");
+            return name;
+        }
+
+        private static bool IsChildPath(string root, string path) => Path.GetFullPath(path).StartsWith(
+            Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
 
         private static string Hash(string file)
         {

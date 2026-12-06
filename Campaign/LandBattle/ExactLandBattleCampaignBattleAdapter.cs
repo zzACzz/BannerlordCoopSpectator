@@ -241,6 +241,31 @@ namespace CoopSpectator.Campaign.LandBattle
             BattleSnapshotMessage snapshot =
                 BattleSnapshotRuntimeState.GetCurrent() ??
                 BattleSnapshotRuntimeState.GetState()?.Snapshot;
+            var navalScenario = snapshot?.ScenarioContext;
+            if (CoopOpenSeaOpening.IsNavalScenario(navalScenario?.ScenarioKind))
+            {
+                bool raid = navalScenario.ScenarioKind == CoopOpenSeaOpening.RaidScenario;
+                bool nativeEncounter = raid
+                    ? CoopOpenSeaCampaignOutcome.MatchesRaidSettlementScene(battle, snapshot.MapScene)
+                    : CoopHostOpenSeaOpening.SupportsFleetEncounter(battle);
+                if (!battle.IsPlayerMapEvent || !nativeEncounter ||
+                    navalScenario.CampaignBattleType != battle.EventType.ToString() ||
+                    !CoopOpenSeaSceneBinding.TryDecodeForScenario(navalScenario, out var sceneBinding) ||
+                    sceneBinding.OpeningId != snapshot.BattleInstanceId ||
+                    !string.Equals(sceneBinding.Digest, result.OpenSeaFleet?.OpeningSha256, StringComparison.Ordinal) ||
+                    result.IsSynthetic || result.OpenSeaFleet == null ||
+                    result.OpenSeaFleet.OpeningId != snapshot.BattleInstanceId ||
+                    result.BattleInstanceId != snapshot.BattleInstanceId || result.CampaignId != snapshot.CampaignId ||
+                    result.MapScene != snapshot.MapScene || result.PlayerSide != battle.PlayerSide.ToString() ||
+                    result.BattleStage != FieldBattleResultStage)
+                {
+                    diagnostics = "naval-result-mismatch";
+                    return false;
+                }
+                mode = navalScenario.ScenarioKind;
+                diagnostics = raid ? "validated-final-naval-raid" : "validated-final-naval-duel";
+                return true;
+            }
             if (ExactReliefCampaignBattleAdapter.IsCampaignBattle(battle))
             {
                 if (!ExactReliefCampaignBattleAdapter

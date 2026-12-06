@@ -467,7 +467,8 @@ namespace CoopSpectator.GameMode
             AddIfMissing(
                 list,
                 mission,
-                () => new SiegeDeploymentMissionController(isPlayerAttacker),
+                () => ExactCampaignSiegeAssaultWithDeploymentRuntime.CreateDeploymentController(
+                    mission, isPlayerAttacker),
                 "SiegeDeploymentMissionController",
                 required: true);
             LogDeploymentControllerDependencySnapshot(list, mission, isPlayerAttacker, deploymentPolicy);

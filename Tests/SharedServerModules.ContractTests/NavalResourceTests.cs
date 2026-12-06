@@ -28,6 +28,9 @@ internal static class NavalResourceTests
             }
             MapVisualResourceTests.Seed(game);
             string naval = Path.Combine(game, "Modules", "NavalDLC");
+            NavalNestedPrefabTests.Seed(game);
+            NavalAssetPackageTests.Seed(game);
+            NavalAssetPackageTests.Run(root);
             string ownData = Path.Combine(game, "Modules", "CoopSpectator", "ModuleData"); Directory.CreateDirectory(ownData);
             foreach (string name in new[] { "coopspectator_crafting_pieces.xml", "coopspectator_items.xml", "coopspectator_campaign_mirror_items.xml" })
                 File.WriteAllText(Path.Combine(ownData, name), "<Items/>");
@@ -44,6 +47,19 @@ internal static class NavalResourceTests
             string baseId = CoopCampaignContentProfile.Compute(game, false), navalId = CoopCampaignContentProfile.Compute(game, true);
             Check(CoopCampaignContentProfile.IsValid(baseId) && CoopCampaignContentProfile.IsNaval(navalId) && baseId != navalId,
                 "base/Naval identities are explicit and bounded");
+            string packageIdentity = Path.Combine(naval, "AssetPackages", "fixture.tpac");
+            byte[] packageBytes = File.ReadAllBytes(packageIdentity);
+            File.AppendAllText(packageIdentity, "changed input");
+            Check(CoopCampaignContentProfile.Compute(game, false) == baseId && CoopCampaignContentProfile.Compute(game, true) != navalId,
+                "original TPAC bytes bind only the naval identity");
+            File.WriteAllBytes(packageIdentity, packageBytes);
+            string largePackage = Path.Combine(naval, "AssetPackages", "large.tpac");
+            using (var large = new FileStream(largePackage, FileMode.CreateNew, FileAccess.Write))
+                large.SetLength(128L * 1024 * 1024 + 1);
+            Check(CoopCampaignContentProfile.Compute(game, false) == baseId &&
+                CoopCampaignContentProfile.Compute(game, true) != navalId,
+                "large streaming TPAC input is admitted without widening metadata limits or changing base identity");
+            File.Delete(largePackage);
             Check(!CoopCampaignContentProfile.IsValid("naval-v1:" + new string('g',64)) &&
                 !CoopCampaignContentProfile.IsValid(navalId + "\n"), "malformed identity rejected");
             string sourceXml = File.ReadAllText(Path.Combine(naval, "ModuleData", "items.xml"));
@@ -54,6 +70,69 @@ internal static class NavalResourceTests
                 "no official campaign DLL/submodule deployment");
             Check(WindowsDirectoryJunction.SamePath(WindowsDirectoryJunction.ReadTarget(Path.Combine(adapter, "SceneObj")), Path.Combine(naval, "SceneObj")),
                 "scene resources shared through exact junction");
+            string dedicatedPackages = Path.Combine(adapter, CoopCampaignContentProfile.NavalDedicatedPackagesDirectory);
+            string packageSource = Path.Combine(naval, "AssetPackages");
+            Check(!WindowsDirectoryJunction.IsReparsePoint(dedicatedPackages), "dedicated packages are private derived files");
+            string packedName = CoopNavalAssetPackages.PackedPrefabsFile;
+            string packedPath = Path.Combine(dedicatedPackages, packedName);
+            byte[] packedBytes = File.ReadAllBytes(Path.Combine(packageSource, packedName));
+            Check(File.ReadAllBytes(packedPath).SequenceEqual(packedBytes), "native selected package directory contains exact packed templates");
+            byte[] projectedBytes = File.ReadAllBytes(Path.Combine(dedicatedPackages, "fixture.tpac"));
+            File.Delete(packedPath);
+            Reject(() => CoopNavalResourceAdapter.Prepare(game, server), "current profile must reject missing packed templates without loose fallback");
+            Check(!File.Exists(packedPath), "current missing packed file is preserved for investigation");
+            string legacyPackedMarkerPath = Path.Combine(adapter, "warhost-resources.txt");
+            string[] legacyPackedMarker = File.ReadAllLines(legacyPackedMarkerPath);
+            legacyPackedMarker[2] = "naval-v1:" + new string('2', 64);
+            File.WriteAllLines(legacyPackedMarkerPath, legacyPackedMarker);
+            Check(CoopNavalResourceAdapter.Prepare(game, server) == navalId && File.ReadAllBytes(packedPath).SequenceEqual(packedBytes),
+                "owned predecessor TPAC-only adapter regenerates packed templates transactionally");
+            string priorPackedAdapter = Directory.GetDirectories(Path.Combine(server, "CoopSpectator.SharedModuleBackups"))
+                .Select(p => Path.Combine(p, "previous-adapter")).Single(p => File.Exists(Path.Combine(p, "warhost-resources.txt")) &&
+                    File.ReadAllLines(Path.Combine(p, "warhost-resources.txt"))[2] == legacyPackedMarker[2]);
+            Check(!File.Exists(Path.Combine(priorPackedAdapter, CoopCampaignContentProfile.NavalDedicatedPackagesDirectory, packedName)) &&
+                File.ReadAllBytes(Path.Combine(priorPackedAdapter, CoopCampaignContentProfile.NavalDedicatedPackagesDirectory, "fixture.tpac")).SequenceEqual(projectedBytes),
+                "exact predecessor incomplete package storage remains preserved");
+            Check(File.ReadAllBytes(Path.Combine(dedicatedPackages, "fixture.tpac")).SequenceEqual(projectedBytes), "packed-directory repair keeps physics package bytes exact");
+            File.AppendAllText(packedPath, "changed");
+            Reject(() => CoopNavalResourceAdapter.Prepare(game, server), "changed packed template output rejected");
+            File.WriteAllBytes(packedPath, packedBytes);
+            string heldPacked = Path.Combine(root, "packed-output.held");
+            File.Move(packedPath, heldPacked);
+            WindowsDirectoryJunction.Create(packedPath, packageSource);
+            Reject(() => CoopNavalResourceAdapter.Prepare(game, server), "packed XML directory junction rejected");
+            WindowsDirectoryJunction.RemoveExact(packedPath, packageSource);
+            File.Move(heldPacked, packedPath);
+            string heldPackages = dedicatedPackages + ".held";
+            Directory.Move(dedicatedPackages, heldPackages);
+            Reject(() => CoopNavalResourceAdapter.Prepare(game, server), "current profile cannot reuse missing dedicated packages");
+            Check(!WindowsDirectoryJunction.Exists(dedicatedPackages), "missing current packages are not silently adopted");
+            Directory.Move(heldPackages, dedicatedPackages);
+            string foreignPackages = Path.Combine(root, "Foreign packages"); Directory.CreateDirectory(foreignPackages);
+            Directory.Move(dedicatedPackages, heldPackages);
+            WindowsDirectoryJunction.Create(dedicatedPackages, foreignPackages);
+            Reject(() => CoopNavalResourceAdapter.Prepare(game, server), "foreign dedicated package target preserved and refused");
+            Check(WindowsDirectoryJunction.SamePath(WindowsDirectoryJunction.ReadTarget(dedicatedPackages), foreignPackages),
+                "rejected package link remains exact");
+            WindowsDirectoryJunction.RemoveExact(dedicatedPackages, foreignPackages);
+            Directory.CreateDirectory(dedicatedPackages);
+            File.WriteAllText(Path.Combine(dedicatedPackages, "foreign.txt"), "preserve");
+            Reject(() => CoopNavalResourceAdapter.Prepare(game, server), "ordinary dedicated package directory refused");
+            Check(File.ReadAllText(Path.Combine(dedicatedPackages, "foreign.txt")) == "preserve", "foreign package content remains intact");
+            File.Delete(Path.Combine(dedicatedPackages, "foreign.txt")); Directory.Delete(dedicatedPackages);
+            // Same fully owned files, predecessor profile, no new alias: only a
+            // transactional regeneration may migrate this old adapter shape.
+            string markerPath = Path.Combine(adapter, "warhost-resources.txt");
+            string[] legacyMarker = File.ReadAllLines(markerPath);
+            legacyMarker[2] = "naval-v1:" + new string('1', 64); File.WriteAllLines(markerPath, legacyMarker);
+            WindowsDirectoryJunction.Create(dedicatedPackages, packageSource);
+            Check(CoopNavalResourceAdapter.Prepare(game, server) == navalId &&
+                !WindowsDirectoryJunction.IsReparsePoint(dedicatedPackages),
+                "fully owned predecessor client alias migrates transactionally to real server packages");
+            Check(Directory.GetDirectories(Path.Combine(server, "CoopSpectator.SharedModuleBackups"))
+                .Any(p => File.Exists(Path.Combine(p, "previous-adapter", "warhost-resources.txt")) &&
+                    File.ReadAllLines(Path.Combine(p, "previous-adapter", "warhost-resources.txt"))[2] == legacyMarker[2]),
+                "predecessor marker and exact files are retained outside Modules");
             Check(File.ReadAllText(Path.Combine(adapter, "ModuleData", "WarhostPrepared", "catalog-0.xml")).Contains("multiplayer_item=\"true\"") &&
                 File.ReadAllText(Path.Combine(naval, "ModuleData", "items.xml")) == sourceXml,
                 "MP admission is prepared locally without changing official items");
@@ -63,7 +142,8 @@ internal static class NavalResourceTests
             string client = Path.Combine(game, "Modules", CoopCampaignContentProfile.NavalClientCatalogId);
             CoopNavalResourceAdapter.ValidateClientCatalog(game, client);
             Check(!Directory.Exists(Path.Combine(client, "SceneObj")) && !Directory.Exists(Path.Combine(client, "AssetPackages")) &&
-                !Directory.Exists(Path.Combine(client, "TileSets")) && !Directory.Exists(Path.Combine(client, "bin")),
+                !Directory.Exists(Path.Combine(client, "TileSets")) && !Directory.Exists(Path.Combine(client, "bin")) &&
+                !WindowsDirectoryJunction.Exists(Path.Combine(client, CoopCampaignContentProfile.NavalDedicatedPackagesDirectory)),
                 "canonical client catalog never duplicates official scene, package, texture or assembly ownership");
             DateTime clientStamp = File.GetLastWriteTimeUtc(Path.Combine(client, "SubModule.xml"));
             Check(CoopNavalResourceAdapter.PrepareClient(game, game) == navalId &&
@@ -74,6 +154,7 @@ internal static class NavalResourceTests
             DateTime stamp = File.GetLastWriteTimeUtc(Path.Combine(adapter, "SubModule.xml"));
             Check(CoopNavalResourceAdapter.Prepare(game, server) == navalId && File.GetLastWriteTimeUtc(Path.Combine(adapter, "SubModule.xml")) == stamp,
                 "same profile reuses verified adapter without rebuilding");
+            NavalNestedPrefabTests.Run(game, adapter, root);
             File.AppendAllText(piece, "\n");
             Check(CoopCampaignContentProfile.Compute(game, false) == baseId && CoopCampaignContentProfile.Compute(game, true) != navalId,
                 "inactive DLC changes do not enable/change base profile; active dependencies change identity");

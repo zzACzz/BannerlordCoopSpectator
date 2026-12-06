@@ -372,6 +372,11 @@ namespace CoopSpectator.MissionBehaviors
             return CoopBattleSpawnBridgeFile.WriteSpawnNowRequest(source ?? "network-fallback spawn");
         }
 
+        public static bool TryRequestNavalPossession(BattleSideEnum side, string entryId, string source)
+        {
+            return TrySendClientRequest(CoopBattleSelectionRequestKind.SpawnNow, side, entryId, source);
+        }
+
         public static bool TryRequestForceRespawnable(string source)
         {
             if (TrySendClientRequest(CoopBattleSelectionRequestKind.ForceRespawnable, BattleSideEnum.None, string.Empty, source))
@@ -787,7 +792,7 @@ namespace CoopSpectator.MissionBehaviors
             try
             {
                 Banner banner = ResolveBannerForSide(team.Side);
-                MatrixFrame deploymentFrame = deploymentPlan.GetDeploymentFrame(team);
+                MatrixFrame deploymentFrame = deploymentPlan.GetDeploymentZoneFrame(team);
                 foreach (var boundary in deploymentPlan.GetDeploymentBoundaries(team))
                 {
                     string boundaryId = string.IsNullOrWhiteSpace(boundary.Item1)
@@ -1496,6 +1501,7 @@ namespace CoopSpectator.MissionBehaviors
         private static readonly FieldInfo DefaultTeamDeploymentPlanDeploymentBoundariesField =
             typeof(DefaultTeamDeploymentPlan).GetField("_deploymentBoundaries", BindingFlags.Instance | BindingFlags.NonPublic);
         private static readonly FieldInfo DefaultTeamDeploymentPlanDeploymentFrameField =
+            typeof(DefaultTeamDeploymentPlan).GetField("_deploymentZoneFrame", BindingFlags.Instance | BindingFlags.NonPublic) ??
             typeof(DefaultTeamDeploymentPlan).GetField("_deploymentFrame", BindingFlags.Instance | BindingFlags.NonPublic);
         private static readonly FieldInfo DefaultTeamDeploymentPlanInitialPlanField =
             typeof(DefaultTeamDeploymentPlan).GetField("_initialPlan", BindingFlags.Instance | BindingFlags.NonPublic);
@@ -5051,7 +5057,7 @@ namespace CoopSpectator.MissionBehaviors
             DefaultValueHandling = DefaultValueHandling.Ignore
         };
         private static readonly bool UseBattleSnapshotTransportV2 = true;
-        private const int BattleSnapshotTransportSchemaVersion = 1;
+        private const int BattleSnapshotTransportSchemaVersion = 2;
         private const int MaxStatusChunksPerPayloadPerTick = 2;
         private const int MaxBattleSnapshotChunksPerPayloadPerTick = 2;
         private static readonly TimeSpan BattleSnapshotAckRetryDelay = TimeSpan.FromSeconds(6);
@@ -5098,6 +5104,10 @@ namespace CoopSpectator.MissionBehaviors
             "pre-mission-topology-mismatch";
         private const string TerminalMissionBehaviorContractReason =
             "mission-behavior-contract-incomplete";
+        private const string TerminalItemIdentityMismatchReason =
+            "battle-item-identity-mismatch";
+        private bool _requiresBattleItemIdentity;
+        private string _clientAppliedItemIdentityDigest = string.Empty;
 
         private readonly Dictionary<int, string> _lastSentStatusPayloadByPeer = new Dictionary<int, string>();
         private readonly Dictionary<int, string> _lastSentMaterializedAgentEntryPayloadByPeer = new Dictionary<int, string>();
@@ -6981,8 +6991,26 @@ namespace CoopSpectator.MissionBehaviors
                 "CoopMissionNetworkBridge.HandleNewClientAfterLoadingFinished");
         }
 
+#if COOPSPECTATOR_DEDICATED
+        protected override void HandleEarlyPlayerDisconnect(NetworkCommunicator networkPeer)
+        {
+            Mission?.GetMissionBehavior<DedicatedServer.CoopOpenSeaDuelArena>()?.ReleaseNavalPeer(networkPeer);
+            base.HandleEarlyPlayerDisconnect(networkPeer);
+        }
+#endif
+
         protected override void HandlePlayerDisconnect(NetworkCommunicator networkPeer)
         {
+#if COOPSPECTATOR_DEDICATED
+            if (Environment.GetEnvironmentVariable("COOPSPECTATOR_NAVAL_CLIENT_CONTROL_TRACE") == "1" &&
+                Mission?.GetMissionBehavior<DedicatedServer.CoopOpenSeaDuelArena>() != null)
+            {
+                object info = networkPeer?.PlayerConnectionInfo?.GetParameter<object>("DisconnectInfo");
+                object type = info?.GetType().GetProperty("Type")?.GetValue(info, null);
+                ModLogger.Info("CoopOpenSea disconnect trace: peer=" + networkPeer?.Index +
+                    " type=" + (type?.ToString() ?? "unavailable"));
+            }
+#endif
             base.HandlePlayerDisconnect(networkPeer);
 
             if (networkPeer == null)
@@ -7447,7 +7475,16 @@ namespace CoopSpectator.MissionBehaviors
                     return true;
                 }
 
-                bool applied = CoopMissionSpawnLogic.TryHandleNetworkSelectionRequest(
+                bool applied;
+#if COOPSPECTATOR_DEDICATED
+                var naval = Mission?.GetMissionBehavior<DedicatedServer.CoopOpenSeaDuelArena>();
+                if (naval != null)
+                    applied = naval.TryHandleSelectionRequest(peer, message.RequestKind, message.RequestedSide,
+                        message.SelectionId, IsPeerCurrentBattleSnapshotBootstrapReady(peer, out _) &&
+                        IsPeerCurrentMaterializedAgentEntrySnapshotReady(peer, out _));
+                else
+#endif
+                applied = CoopMissionSpawnLogic.TryHandleNetworkSelectionRequest(
                     Mission,
                     peer,
                     message.RequestKind,
@@ -15086,7 +15123,8 @@ namespace CoopSpectator.MissionBehaviors
                 return false;
             }
 
-            if (!CoopMissionSpawnLogic.RequiresAuthoritativePeerPayloadBarrier(Mission))
+            bool requiresAuthoritativePayloads = CoopMissionSpawnLogic.RequiresAuthoritativePeerPayloadBarrier(Mission);
+            if (!requiresAuthoritativePayloads && !RequiresBattleItemIdentityForMission())
             {
                 readinessSummary = "barrier-not-required";
                 return true;
@@ -15135,6 +15173,12 @@ namespace CoopSpectator.MissionBehaviors
 
                 readinessSummary = "BattleSnapshot={" + snapshotReadinessSummary + "}";
                 return false;
+            }
+
+            if (!requiresAuthoritativePayloads)
+            {
+                readinessSummary = "BattleSnapshot={" + snapshotReadinessSummary + "}";
+                return true;
             }
 
             bool activeReconnectFinalizeGate =
@@ -15208,9 +15252,13 @@ namespace CoopSpectator.MissionBehaviors
             Mission mission,
             out string diagnostics)
         {
-            bool shouldGate = CoopMissionSpawnLogic.RequiresAuthoritativePeerPayloadBarrier(mission);
+            CoopMissionNetworkBridge bridge = mission?.GetMissionBehavior<CoopMissionNetworkBridge>();
+            bool requiresItemIdentity = bridge?.RequiresBattleItemIdentityForMission() ?? false;
+            bool shouldGate = requiresItemIdentity ||
+                CoopMissionSpawnLogic.RequiresAuthoritativePeerPayloadBarrier(mission);
             diagnostics =
                 "Required=" + shouldGate +
+                " ItemIdentity=" + requiresItemIdentity +
                 " Scene=" + (mission?.SceneName ?? "null");
             return shouldGate;
         }
@@ -15443,6 +15491,13 @@ namespace CoopSpectator.MissionBehaviors
             if (snapshot == null)
                 return;
 
+#if COOPSPECTATOR_DEDICATED
+            var naval = Mission.GetMissionBehavior<DedicatedServer.CoopOpenSeaDuelArena>();
+            if (naval != null)
+                naval.CustomizeSelectionStatus(peer, snapshot, IsPeerCurrentBattleSnapshotBootstrapReady(peer, out _) &&
+                    IsPeerCurrentMaterializedAgentEntrySnapshotReady(peer, out _));
+#endif
+
             string comparisonJson = SerializeComparableEntryStatusPayload(snapshot);
             if (string.IsNullOrWhiteSpace(comparisonJson))
                 return;
@@ -15630,6 +15685,21 @@ namespace CoopSpectator.MissionBehaviors
                 _lastSentBattleSnapshotPayloadByPeer);
         }
 
+        private static bool RequiresBattleItemIdentity(BattleSnapshotMessage snapshot) =>
+            (snapshot?.CraftedWeapons?.Count ?? 0) > 0;
+
+        private bool RequiresBattleItemIdentityForMission()
+        {
+            if (!_requiresBattleItemIdentity &&
+                Mission != null &&
+                MissionMultiplayerCoopBattleMode.IsBattleMapSceneName(Mission.SceneName))
+            {
+                _requiresBattleItemIdentity = RequiresBattleItemIdentity(BattleSnapshotRuntimeState.GetCurrent());
+            }
+
+            return _requiresBattleItemIdentity;
+        }
+
         private BattleSnapshotTransportState GetOrCreateBattleSnapshotTransportState(
             NetworkCommunicator peer,
             byte[] payloadBytes,
@@ -15655,12 +15725,25 @@ namespace CoopSpectator.MissionBehaviors
                 return existingState;
             }
 
+            BattleSnapshotMessage snapshot = BattleSnapshotRuntimeState.GetCurrent();
+            bool requiresItemIdentity = RequiresBattleItemIdentity(snapshot) || RequiresBattleItemIdentityForMission();
+            string itemIdentityDigest = string.Empty;
+            if (requiresItemIdentity &&
+                !ExactCampaignRuntimeItemRegistry.TryGetNetworkIdentityDigest(
+                    snapshot, out itemIdentityDigest, out string itemIdentityFailure))
+            {
+                ModLogger.Info("CoopMissionNetworkBridge: server battle item identity unavailable. Reason=" +
+                    itemIdentityFailure);
+            }
+
             BattleSnapshotTransportState newState = BattleSnapshotTransportState.Create(
                 peer.Index,
                 payloadBytes,
                 logicalByteCount,
                 comparisonKey,
                 payloadHash,
+                requiresItemIdentity,
+                itemIdentityDigest,
                 compressionKind,
                 payloadEncoding,
                 NextTransmissionId(),
@@ -15791,7 +15874,8 @@ namespace CoopSpectator.MissionBehaviors
                 CoopBattleSnapshotChunkV2Message.MaxChunkBytes,
                 transportState.ChunkCount,
                 transportState.ComparisonKey,
-                transportState.PayloadHash));
+                transportState.PayloadHash,
+                transportState.ItemIdentityDigest));
             GameNetwork.EndModuleEventAsServer();
             transportState.MarkManifestSent(DateTime.UtcNow);
             ModLogger.Info(
@@ -15919,15 +16003,30 @@ namespace CoopSpectator.MissionBehaviors
                 return;
             }
 
-            bool hashMatched = string.IsNullOrWhiteSpace(message.PayloadHash) ||
-                               string.Equals(message.PayloadHash, transportState.PayloadHash, StringComparison.Ordinal);
-            bool appliedAndMatched = message.AppliedSuccessfully && hashMatched;
             bool terminalFailureAlreadyRecorded =
                 TryGetPeerTerminalBattleSnapshotFailure(
                     peer.Index,
                     out int terminalTransmissionId,
                     out _) &&
                 terminalTransmissionId == message.TransmissionId;
+            if (terminalFailureAlreadyRecorded)
+                return;
+
+            bool hashMatched = string.Equals(message.PayloadHash, transportState.PayloadHash, StringComparison.Ordinal) ||
+                (!transportState.RequiresItemIdentity && string.IsNullOrWhiteSpace(message.PayloadHash));
+            if (message.AppliedSuccessfully && transportState.RequiresItemIdentity &&
+                (!hashMatched ||
+                 string.IsNullOrEmpty(transportState.ItemIdentityDigest) ||
+                 !string.Equals(message.ItemIdentityDigest, transportState.ItemIdentityDigest, StringComparison.Ordinal) ||
+                 !ExactCampaignRuntimeItemRegistry.TryGetNetworkIdentityDigest(
+                     BattleSnapshotRuntimeState.GetCurrent(), out string currentDigest, out _) ||
+                 !string.Equals(currentDigest, transportState.ItemIdentityDigest, StringComparison.Ordinal)))
+            {
+                RejectBattleSnapshotTransmission(peer, transportState, TerminalItemIdentityMismatchReason);
+                return;
+            }
+
+            bool appliedAndMatched = message.AppliedSuccessfully && hashMatched;
             if (appliedAndMatched)
             {
                 transportState.MarkCompleted(true, DateTime.UtcNow);
@@ -15935,10 +16034,6 @@ namespace CoopSpectator.MissionBehaviors
                 _acknowledgedBattleSnapshotTransmissionIdByPeer[peer.Index] = message.TransmissionId;
                 _lastCompletedBattleSnapshotTransmissionUtcByPeer.Remove(peer.Index);
                 _lastBattleSnapshotRetryUtcByPeer.Remove(peer.Index);
-            }
-            else if (terminalFailureAlreadyRecorded)
-            {
-                transportState.MarkCompleted(false, DateTime.UtcNow);
             }
             else
             {
@@ -15949,7 +16044,8 @@ namespace CoopSpectator.MissionBehaviors
                 "Peer=" + (peer.UserName ?? "null") +
                 " TransmissionId=" + message.TransmissionId +
                 " AppliedSuccessfully=" + message.AppliedSuccessfully +
-                " HashMatched=" + hashMatched);
+                " HashMatched=" + hashMatched +
+                " ItemIdentityVerified=" + (transportState.RequiresItemIdentity && appliedAndMatched));
             if (appliedAndMatched)
             {
                 TrySendImmediatePeerStatusPayloads(peer);
@@ -16045,14 +16141,7 @@ namespace CoopSpectator.MissionBehaviors
             bool terminalFailure = IsTerminalBattleSnapshotAbortReason(reason);
             if (terminalFailure)
             {
-                transportState.MarkCompleted(false, DateTime.UtcNow);
-                _terminalBattleSnapshotFailureTransmissionIdByPeer[peer.Index] =
-                    message.TransmissionId;
-                _terminalBattleSnapshotFailureReasonByPeer[peer.Index] = reason;
-                TryUnloadPeerAfterTerminalBattleSnapshotFailure(
-                    peer,
-                    message.TransmissionId,
-                    reason);
+                RejectBattleSnapshotTransmission(peer, transportState, reason);
             }
             else
             {
@@ -16067,9 +16156,20 @@ namespace CoopSpectator.MissionBehaviors
                 " Reason=" + reason);
         }
 
+        private void RejectBattleSnapshotTransmission(
+            NetworkCommunicator peer, BattleSnapshotTransportState transportState, string reason)
+        {
+            transportState.MarkCompleted(false, DateTime.UtcNow);
+            _acknowledgedBattleSnapshotTransmissionIdByPeer.Remove(peer.Index);
+            _terminalBattleSnapshotFailureTransmissionIdByPeer[peer.Index] = transportState.TransmissionId;
+            _terminalBattleSnapshotFailureReasonByPeer[peer.Index] = reason;
+            TryUnloadPeerAfterTerminalBattleSnapshotFailure(peer, transportState.TransmissionId, reason);
+        }
+
         private void AcceptServerBattleSnapshotManifest(CoopBattleSnapshotManifestMessage message)
         {
-            if (message == null || message.TransmissionId <= 0)
+            if (message == null || message.TransmissionId <= 0 ||
+                (message.SchemaVersion != 1 && message.SchemaVersion != BattleSnapshotTransportSchemaVersion))
                 return;
 
             string normalizedPayloadHash = message.PayloadHash ?? string.Empty;
@@ -16081,6 +16181,12 @@ namespace CoopSpectator.MissionBehaviors
                     StringComparison.Ordinal);
             if (alreadyAppliedCurrentSnapshot)
             {
+                if (!string.Equals(_clientAppliedItemIdentityDigest, message.ItemIdentityDigest, StringComparison.Ordinal))
+                {
+                    SendClientBattleSnapshotAbort(message.TransmissionId, TerminalItemIdentityMismatchReason);
+                    return;
+                }
+
                 ObserveClientBattleSnapshotManifest(message.TransmissionId, normalizedPayloadHash);
                 _clientBattleSnapshotAssembliesByTransmission.Remove(message.TransmissionId);
                 ModLogger.Info(
@@ -16102,7 +16208,8 @@ namespace CoopSpectator.MissionBehaviors
             if (_clientBattleSnapshotAssembliesByTransmission.TryGetValue(message.TransmissionId, out BattleSnapshotClientAssemblyState existingState) &&
                 existingState != null &&
                 existingState.ChunkCount == message.ChunkCount &&
-                string.Equals(existingState.PayloadHash, message.PayloadHash, StringComparison.Ordinal))
+                string.Equals(existingState.PayloadHash, message.PayloadHash, StringComparison.Ordinal) &&
+                string.Equals(existingState.ItemIdentityDigest, message.ItemIdentityDigest, StringComparison.Ordinal))
             {
                 existingState.MarkManifestObserved(DateTime.UtcNow);
                 if (!existingState.IsComplete)
@@ -16117,6 +16224,7 @@ namespace CoopSpectator.MissionBehaviors
                 message.WireBytes,
                 message.ComparisonKey,
                 message.PayloadHash,
+                message.ItemIdentityDigest,
                 message.PayloadEncoding,
                 message.CompressionKind);
             _clientBattleSnapshotAssembliesByTransmission[message.TransmissionId] = assemblyState;
@@ -16198,6 +16306,26 @@ namespace CoopSpectator.MissionBehaviors
             }
 
             BattleSnapshotRuntimeState.SetCurrent(snapshot, "CoopMissionNetworkBridge.V2");
+            string itemIdentityDigest = string.Empty;
+            if (RequiresBattleItemIdentity(snapshot))
+            {
+                bool identityAvailable = ExactCampaignRuntimeItemRegistry.TryGetNetworkIdentityDigest(
+                    snapshot, out itemIdentityDigest, out string itemIdentityFailure);
+                if (!identityAvailable ||
+                    !string.Equals(assemblyState.ItemIdentityDigest, itemIdentityDigest, StringComparison.Ordinal))
+                {
+                    _clientBattleSnapshotAssembliesByTransmission.Remove(assemblyState.TransmissionId);
+                    SendClientBattleSnapshotAbort(assemblyState.TransmissionId, TerminalItemIdentityMismatchReason);
+                    ModLogger.Info("CoopMissionNetworkBridge: rejected battle item identity. TransmissionId=" +
+                        assemblyState.TransmissionId + " Reason=" +
+                        (identityAvailable ? TerminalItemIdentityMismatchReason : itemIdentityFailure));
+                    if (ExperimentalFeatures.EnableVerboseDiagnostics)
+                        ModLogger.Info("CoopMissionNetworkBridge: battle item identity digests. Server=" +
+                            assemblyState.ItemIdentityDigest + " Client=" + itemIdentityDigest);
+                    return;
+                }
+            }
+
             CampaignMapPatchMissionInit.TryApplyCampaignAtmosphereToLiveScene(
                 Mission,
                 "CoopMissionNetworkBridge.V2 applied authoritative battle snapshot");
@@ -16226,9 +16354,12 @@ namespace CoopSpectator.MissionBehaviors
             }
 
             MarkClientBattleSnapshotApplied(assemblyState.TransmissionId, assemblyState.PayloadHash);
+            _clientAppliedItemIdentityDigest = itemIdentityDigest;
             _lastClientBattleSnapshotBootstrapRequestUtc = DateTime.MinValue;
             _clientBattleSnapshotAssembliesByTransmission.Remove(assemblyState.TransmissionId);
-            SendClientBattleSnapshotCompleteAck(assemblyState.TransmissionId, assemblyState.PayloadHash, appliedSuccessfully: true);
+            SendClientBattleSnapshotCompleteAck(
+                assemblyState.TransmissionId, assemblyState.PayloadHash, appliedSuccessfully: true,
+                itemIdentityDigest: itemIdentityDigest);
             ModLogger.Info(
                 "CoopMissionNetworkBridge: applied V2 battle snapshot payload on client. " +
                 "TransmissionId=" + assemblyState.TransmissionId +
@@ -16711,6 +16842,12 @@ namespace CoopSpectator.MissionBehaviors
                             break;
                         }
 
+                        if (RequiresBattleItemIdentity(snapshot))
+                        {
+                            ModLogger.Info("CoopMissionNetworkBridge: rejected legacy battle snapshot requiring item identity.");
+                            break;
+                        }
+
                         BattleSnapshotRuntimeState.SetCurrent(snapshot, "CoopMissionNetworkBridge");
                         CoopMissionSpawnLogic.PrepareClientBattleSnapshotForMission(
                             Mission,
@@ -16829,6 +16966,10 @@ namespace CoopSpectator.MissionBehaviors
                    string.Equals(
                        reason,
                        TerminalMissionBehaviorContractReason,
+                       StringComparison.Ordinal) ||
+                   string.Equals(
+                       reason,
+                       TerminalItemIdentityMismatchReason,
                        StringComparison.Ordinal);
         }
 
@@ -17352,7 +17493,8 @@ namespace CoopSpectator.MissionBehaviors
             }
         }
 
-        private static void SendClientBattleSnapshotCompleteAck(int transmissionId, string payloadHash, bool appliedSuccessfully)
+        private static void SendClientBattleSnapshotCompleteAck(
+            int transmissionId, string payloadHash, bool appliedSuccessfully, string itemIdentityDigest = null)
         {
             if (!GameNetwork.IsClient || !GameNetwork.IsSessionActive || transmissionId <= 0)
                 return;
@@ -17360,7 +17502,8 @@ namespace CoopSpectator.MissionBehaviors
             try
             {
                 GameNetwork.BeginModuleEventAsClient();
-                GameNetwork.WriteMessage(new CoopBattleSnapshotCompleteAckMessage(transmissionId, appliedSuccessfully, payloadHash));
+                GameNetwork.WriteMessage(new CoopBattleSnapshotCompleteAckMessage(
+                    transmissionId, appliedSuccessfully, payloadHash, itemIdentityDigest));
                 GameNetwork.EndModuleEventAsClient();
             }
             catch (Exception ex)
@@ -18312,6 +18455,15 @@ namespace CoopSpectator.MissionBehaviors
 
         private bool TryAcknowledgePeerBattleSnapshot(NetworkCommunicator peer, string rawTransmissionId)
         {
+            if (RequiresBattleItemIdentityForMission() ||
+                RequiresBattleItemIdentity(BattleSnapshotRuntimeState.GetCurrent()) ||
+                (peer != null &&
+                 _battleSnapshotTransportStatesByPeer.TryGetValue(peer.Index, out BattleSnapshotTransportState protectedTransmission) &&
+                 protectedTransmission?.RequiresItemIdentity == true))
+            {
+                return false;
+            }
+
             if (peer == null || string.IsNullOrWhiteSpace(rawTransmissionId) || !int.TryParse(rawTransmissionId, out int transmissionId))
             {
                 ModLogger.Info(
@@ -18791,6 +18943,8 @@ namespace CoopSpectator.MissionBehaviors
                 int logicalBytes,
                 string comparisonKey,
                 string payloadHash,
+                bool requiresItemIdentity,
+                string itemIdentityDigest,
                 CoopBattleSnapshotCompressionKind compressionKind,
                 CoopBattleSnapshotPayloadEncoding payloadEncoding,
                 byte[][] chunks,
@@ -18803,6 +18957,8 @@ namespace CoopSpectator.MissionBehaviors
                 LogicalBytes = logicalBytes;
                 ComparisonKey = comparisonKey ?? string.Empty;
                 PayloadHash = payloadHash ?? string.Empty;
+                RequiresItemIdentity = requiresItemIdentity;
+                ItemIdentityDigest = itemIdentityDigest ?? string.Empty;
                 CompressionKind = compressionKind;
                 PayloadEncoding = payloadEncoding;
                 Chunks = chunks ?? Array.Empty<byte[]>();
@@ -18822,6 +18978,8 @@ namespace CoopSpectator.MissionBehaviors
             public int LogicalBytes { get; }
             public string ComparisonKey { get; }
             public string PayloadHash { get; }
+            public bool RequiresItemIdentity { get; }
+            public string ItemIdentityDigest { get; }
             public CoopBattleSnapshotCompressionKind CompressionKind { get; }
             public CoopBattleSnapshotPayloadEncoding PayloadEncoding { get; }
             public byte[][] Chunks { get; }
@@ -18866,6 +19024,8 @@ namespace CoopSpectator.MissionBehaviors
                 int logicalByteCount,
                 string comparisonKey,
                 string payloadHash,
+                bool requiresItemIdentity,
+                string itemIdentityDigest,
                 CoopBattleSnapshotCompressionKind compressionKind,
                 CoopBattleSnapshotPayloadEncoding payloadEncoding,
                 int transmissionId,
@@ -18903,6 +19063,8 @@ namespace CoopSpectator.MissionBehaviors
                     logicalByteCount,
                     comparisonKey,
                     payloadHash,
+                    requiresItemIdentity,
+                    itemIdentityDigest,
                     compressionKind,
                     payloadEncoding,
                     chunks,
@@ -19098,6 +19260,7 @@ namespace CoopSpectator.MissionBehaviors
                 int wireBytes,
                 string comparisonKey,
                 string payloadHash,
+                string itemIdentityDigest,
                 CoopBattleSnapshotPayloadEncoding payloadEncoding,
                 CoopBattleSnapshotCompressionKind compressionKind)
             {
@@ -19107,6 +19270,7 @@ namespace CoopSpectator.MissionBehaviors
                 WireBytes = Math.Max(0, wireBytes);
                 ComparisonKey = comparisonKey ?? string.Empty;
                 PayloadHash = payloadHash ?? string.Empty;
+                ItemIdentityDigest = itemIdentityDigest ?? string.Empty;
                 PayloadEncoding = payloadEncoding;
                 CompressionKind = compressionKind;
                 Chunks = new byte[ChunkCount][];
@@ -19128,6 +19292,7 @@ namespace CoopSpectator.MissionBehaviors
             public int WireBytes { get; }
             public string ComparisonKey { get; }
             public string PayloadHash { get; }
+            public string ItemIdentityDigest { get; }
             public CoopBattleSnapshotPayloadEncoding PayloadEncoding { get; }
             public CoopBattleSnapshotCompressionKind CompressionKind { get; }
             public byte[][] Chunks { get; }

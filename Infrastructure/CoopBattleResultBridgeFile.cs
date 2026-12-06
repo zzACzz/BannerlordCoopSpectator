@@ -7,6 +7,16 @@ using CoopSpectator.Infrastructure.Automation;
 
 namespace CoopSpectator.Infrastructure
 {
+    internal interface ICoopBattleResultEntryIdentity
+    {
+        string EntryId { get; }
+        string SideId { get; }
+        string PartyId { get; }
+        string CharacterId { get; }
+        string OriginalCharacterId { get; }
+        string HeroId { get; }
+    }
+
     public static class CoopBattleResultBridgeFile
     {
         private const string CoopSpectatorSubFolder = "CoopSpectator";
@@ -35,12 +45,15 @@ namespace CoopSpectator.Infrastructure
             public DateTime UpdatedUtc { get; set; }
             public List<BattleResultEntrySnapshot> Entries { get; set; } = new List<BattleResultEntrySnapshot>();
             public int DroppedCombatEventCount { get; set; }
+            public bool CombatEventCaptureComplete { get; set; }
             public List<BattleResultCombatEventSnapshot> CombatEvents { get; set; } = new List<BattleResultCombatEventSnapshot>();
             public List<BattleResultCasualtyEventSnapshot> CasualtyEvents { get; set; } = new List<BattleResultCasualtyEventSnapshot>();
             public List<string> FrozenCaptainEntryIds { get; set; } = new List<string>();
             public List<FrozenCaptainCombatGroupSnapshotMessage> FrozenCaptainCombatGroups { get; set; } = new List<FrozenCaptainCombatGroupSnapshotMessage>();
             public List<BattleSiegeEngineSnapshotMessage> AttackerSiegeEngines { get; set; } = new List<BattleSiegeEngineSnapshotMessage>();
             public List<BattleSiegeEngineSnapshotMessage> DefenderSiegeEngines { get; set; } = new List<BattleSiegeEngineSnapshotMessage>();
+            [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+            public CoopOpenSeaFleetState OpenSeaFleet { get; set; }
         }
 
         public sealed class BattleResultCasualtyEventSnapshot
@@ -62,7 +75,7 @@ namespace CoopSpectator.Infrastructure
             public float MissionTime { get; set; }
         }
 
-        public sealed class BattleResultEntrySnapshot
+        public sealed class BattleResultEntrySnapshot : ICoopBattleResultEntryIdentity
         {
             public string EntryId { get; set; }
             public string SideId { get; set; }
@@ -82,6 +95,9 @@ namespace CoopSpectator.Infrastructure
             public int KilledCount { get; set; }
             public int UnconsciousCount { get; set; }
             public int RoutedCount { get; set; }
+            // Subset of RoutedCount: original naval reserves that routed before
+            // ever acquiring a physical agent. Historical results default to zero.
+            public int UnmaterializedRoutedCount { get; set; }
             public int OtherRemovedCount { get; set; }
             public int ScoreHitCount { get; set; }
             public int HitsTakenCount { get; set; }
@@ -97,6 +113,9 @@ namespace CoopSpectator.Infrastructure
         public sealed class BattleResultCombatEventSnapshot
         {
             public string AttackerEntryId { get; set; }
+            // Links the hit to the individual in the terminal casualty records.
+            [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
+            public string AttackerSpawnInstanceId { get; set; }
             public string AttackerSideId { get; set; }
             public string AttackerPartyId { get; set; }
             public string AttackerCharacterId { get; set; }

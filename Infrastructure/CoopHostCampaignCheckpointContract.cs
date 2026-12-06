@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -56,6 +58,28 @@ namespace CoopSpectator.Infrastructure
                 loadedCampaignId == expected.CampaignId &&
                 loadedBattleInstanceId == expected.BattleInstanceId;
         }
+
+        internal static bool CanAdoptInterrupted(CoopHostCampaignCheckpointRecord request,
+            CoopHostCampaignCheckpointRecord recorded, string actualSha256, string nativeWorld,
+            string nativeManagerType, string ordinarySlot)
+        {
+            if (request == null || recorded == null || request.Completed || request.ApplyingTournamentResultId != null ||
+                string.IsNullOrWhiteSpace(ordinarySlot) || string.IsNullOrWhiteSpace(nativeManagerType)) return false;
+            CoopHostBattleIdentity expected;
+            try { expected = new CoopHostBattleIdentity(request.Session, request.CampaignId, request.BattleId,
+                request.BattleInstanceId, request.RosterSha256); }
+            catch (ArgumentException) { return false; }
+            return CanResume(expected, recorded, actualSha256, nativeWorld, request.CampaignId, request.BattleInstanceId, true) &&
+                request.Schema == recorded.Schema && request.StorageKey == recorded.StorageKey &&
+                request.UniqueGameId == recorded.UniqueGameId && request.SaveName == recorded.SaveName &&
+                request.SaveSha256 == recorded.SaveSha256 && request.ManagerType == recorded.ManagerType &&
+                request.OriginalSaveSlot == recorded.OriginalSaveSlot && recorded.ManagerType == nativeManagerType &&
+                recorded.OriginalSaveSlot == ordinarySlot;
+        }
+
+        internal static bool SameProgress(IDictionary<string, string> saved, IDictionary<string, string> current) =>
+            saved != null && current != null && saved.Count > 0 && saved.Count == current.Count &&
+            saved.All(pair => current.TryGetValue(pair.Key, out string value) && value == pair.Value);
 
         internal static bool CanBeginTournamentResult(CoopHostBattleIdentity expected,
             CoopHostCampaignCheckpointRecord record, string resultId) =>

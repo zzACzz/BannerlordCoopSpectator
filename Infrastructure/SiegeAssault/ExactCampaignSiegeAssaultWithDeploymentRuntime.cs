@@ -50,7 +50,10 @@ namespace CoopSpectator.Infrastructure
 
             public override void AfterStart()
             {
-                if (_afterStartApplied)
+                // On dedicated walls the native army bootstrap assigns PlayerTeam
+                // after the initial behavior callbacks. The stock handler needs it.
+                if (_afterStartApplied ||
+                    Mission?.GetMissionBehavior<CoopDedicatedWallDeploymentController>()?.TeamSetupAuthorized == false)
                     return;
 
                 _afterStartApplied = true;
@@ -214,6 +217,15 @@ namespace CoopSpectator.Infrastructure
         internal static SiegeDeploymentHandler CreateSiegeDeploymentHandler(bool isPlayerAttacker)
         {
             return new CoopIdempotentSiegeDeploymentHandler(isPlayerAttacker);
+        }
+
+        internal static SiegeDeploymentMissionController CreateDeploymentController(
+            Mission mission,
+            bool isPlayerAttacker)
+        {
+            return ShouldUseDedicatedWallDeployment(mission)
+                ? new CoopDedicatedWallDeploymentController(isPlayerAttacker)
+                : new SiegeDeploymentMissionController(isPlayerAttacker);
         }
 
         public static bool IsSiegeAssaultScenario(BattleScenarioContextMessage scenarioContext)
@@ -444,7 +456,8 @@ namespace CoopSpectator.Infrastructure
                 BattleSnapshotRuntimeState.GetScenarioContext() ??
                 BattleSnapshotRuntimeState.GetCurrent()?.ScenarioContext ??
                 BattleSnapshotRuntimeState.GetState()?.ScenarioContext;
-            if (ExperimentalFeatures.EnableSiegeReplayFieldMaterializedArmyRuntime &&
+            if (!ShouldUseFullNativeArmySpawnRuntime(mission) &&
+                ExperimentalFeatures.EnableSiegeReplayFieldMaterializedArmyRuntime &&
                 SceneRuntimeClassifier.IsExactSiegeAssaultWithDeploymentScene(
                     mission.SceneName ?? string.Empty) &&
                 IsSiegeAssaultScenario(scenarioContext))
@@ -476,10 +489,31 @@ namespace CoopSpectator.Infrastructure
             BattleScenarioContextMessage scenarioContext =
                 BattleSnapshotRuntimeState.GetScenarioContext() ??
                 BattleSnapshotRuntimeState.GetCurrent()?.ScenarioContext ??
-                BattleSnapshotRuntimeState.GetState()?.ScenarioContext;
+                BattleSnapshotRuntimeState.GetState()?.ScenarioContext ??
+                CoopPreMissionTopologyRuntimeState.GetActiveScenarioContext();
             return SceneRuntimeClassifier.IsExactSiegeAssaultWithDeploymentScene(
                        mission.SceneName ?? string.Empty) &&
                    IsSiegeAssaultScenario(scenarioContext);
+        }
+
+        internal static bool ShouldUseDedicatedWallDeployment(Mission mission) =>
+            GameNetwork.IsDedicatedServer && ShouldUseFullNativeArmySpawnRuntime(mission);
+
+        internal static bool TryAuthorizeNativeWallDeployment(Mission mission, out string diagnostics)
+        {
+            CoopDedicatedWallDeploymentController controller =
+                mission?.GetMissionBehavior<CoopDedicatedWallDeploymentController>();
+            if (controller == null || !ExactCampaignArmyBootstrap.IsActive(mission))
+            {
+                diagnostics = "wall-deployment-controller-or-spawn-bootstrap-missing";
+                return false;
+            }
+
+            controller.AuthorizeTeamSetup();
+            diagnostics = controller.InitialDeploymentReady
+                ? "wall-deployment-teams-ready"
+                : "wall-deployment-awaiting-initial-teams";
+            return controller.InitialDeploymentReady;
         }
 
         public static bool ShouldUseServerNativeExactSiegeAgentOwnership(Mission mission)
@@ -620,7 +654,7 @@ namespace CoopSpectator.Infrastructure
             if (!TryEnsureMissionBehaviorAvailable(
                     mission,
                     mission.GetMissionBehavior<SiegeDeploymentMissionController>(),
-                    () => new SiegeDeploymentMissionController(isPlayerAttacker),
+                    () => CreateDeploymentController(mission, isPlayerAttacker),
                     "SiegeDeploymentMissionController",
                     out string deploymentControllerDiagnostics,
                     allowMissionBehaviorCreation))
@@ -901,7 +935,7 @@ namespace CoopSpectator.Infrastructure
 
             lock (Sync)
             {
-                if (isExactSiegeAmbush)
+                if (isExactSiegeAmbush || ShouldUseDedicatedWallDeployment(mission))
                 {
                     if (!ReferenceEquals(_activeMission, mission) ||
                         !_authoritativeDeploymentLifecycleFinished)
@@ -1129,8 +1163,9 @@ namespace CoopSpectator.Infrastructure
                 }
             }
 
-            Team battleTeam = mission.Teams?
-                .FirstOrDefault(team => IsBattleDeploymentTeam(mission, team) && team.Side == side);
+            Team battleTeam = ShouldUseDedicatedWallDeployment(mission)
+                ? side == BattleSideEnum.Attacker ? mission.AttackerTeam : mission.DefenderTeam
+                : mission.Teams?.FirstOrDefault(team => IsBattleDeploymentTeam(mission, team) && team.Side == side);
             if (battleTeam == null)
             {
                 diagnostics = "battle-team-missing Side=" + side;
@@ -1383,6 +1418,15 @@ namespace CoopSpectator.Infrastructure
                 return true;
             }
 
+            if (ShouldUseDedicatedWallDeployment(mission))
+            {
+                // Manual commanders can leave deployment points empty. At battle start
+                // use the finalized native lifecycle without redeploying their machines.
+                bool finished = HasDeploymentLifecycleFinished(mission);
+                diagnostics = finished ? "wall-deployment-finalized" : "wall-deployment-not-finalized";
+                return finished;
+            }
+
             BattleScenarioContextMessage scenarioContext =
                 BattleSnapshotRuntimeState.GetScenarioContext() ??
                 BattleSnapshotRuntimeState.GetCurrent()?.ScenarioContext ??
@@ -1568,6 +1612,9 @@ namespace CoopSpectator.Infrastructure
                     " SiegeMachines={" + alreadyFinishedSiegeMachineDiagnostics + "}";
                 return finishDeployment && siegeMachinesReady;
             }
+
+            if (ShouldUseDedicatedWallDeployment(mission))
+                return TryDeployDedicatedWallSides(mission, finishDeployment, preservedSides, out diagnostics);
 
             Team playerTeam = mission.PlayerTeam;
             if (playerTeam == null || playerTeam.Side == BattleSideEnum.None)
@@ -1941,6 +1988,79 @@ namespace CoopSpectator.Infrastructure
                    controlledSiegeMachinesDeployed ||
                    stateOnlyFieldMaterializedDeployment)
                 : autoDeployedTeamCount > 0 || controlledSiegeMachinesDeployed;
+        }
+
+        private static bool TryDeployDedicatedWallSides(
+            Mission mission,
+            bool finishDeployment,
+            HashSet<BattleSideEnum> preservedSides,
+            out string diagnostics)
+        {
+            var controller = mission.GetMissionBehavior<CoopDedicatedWallDeploymentController>();
+            var handler = mission.GetMissionBehavior<SiegeDeploymentHandler>();
+            if (controller?.InitialDeploymentReady != true || handler == null)
+            {
+                diagnostics = "wall-deployment-not-ready";
+                return false;
+            }
+
+            if (controller.AuthoritativeFinishIssued)
+            {
+                diagnostics = "wall-native-deployment-finish-already-issued";
+                return false;
+            }
+
+            Team[] teams = { mission.AttackerTeam, mission.DefenderTeam };
+            if (teams[0] == null || teams[1] == null)
+            {
+                diagnostics = "wall-deployment-sides-missing";
+                return false;
+            }
+
+            var sideResults = new List<string>();
+            foreach (Team team in teams)
+            {
+                if (preservedSides?.Contains(team.Side) == true)
+                {
+                    sideResults.Add(team.Side + "=preserved");
+                    continue;
+                }
+
+                if (!TryAutoDeployDeploymentForSide(
+                        mission, team.Side, team == mission.PlayerTeam, out string sideDiagnostics))
+                {
+                    diagnostics = "wall-side-auto-deploy-failed " + team.Side + " " + sideDiagnostics;
+                    return false;
+                }
+
+                sideResults.Add(team.Side + "=auto-deployed");
+            }
+
+            diagnostics = string.Join(", ", sideResults);
+            if (!finishDeployment)
+                return true;
+
+            foreach (Team team in teams)
+            {
+                CoopMissionNetworkBridge.TryBroadcastCommanderDeploymentSiegeMachineState(
+                    mission, team.Side, out _, "dedicated-wall-deployment-finish");
+            }
+
+            controller.MarkAuthoritativeFinishIssued();
+            try
+            {
+                using (ExactSiegeAmbushDeploymentControllerPatch.BeginAuthoritativeFinishScope(mission))
+                    handler.FinishDeployment();
+            }
+            catch (Exception ex)
+            {
+                diagnostics = "wall-native-deployment-finish-failed " + ex.GetType().Name + ":" + ex.Message;
+                return false;
+            }
+
+            bool finished = TryMarkAuthoritativeDeploymentLifecycleFinished(mission);
+            diagnostics = "wall-native-deployment-finished=" + finished + " " + diagnostics;
+            return finished;
         }
 
         private static void MarkFieldMaterializedDeploymentLifecycleFinished(Mission mission)
@@ -3544,6 +3664,94 @@ namespace CoopSpectator.Infrastructure
                     ex.GetType().Name + ":" + ex.Message;
                 return false;
             }
+        }
+    }
+
+    internal sealed class CoopDedicatedWallDeploymentController : SiegeDeploymentMissionController
+    {
+        private bool _setupStarted;
+
+        internal CoopDedicatedWallDeploymentController(bool isPlayerAttacker) : base(isPlayerAttacker)
+        {
+        }
+
+        internal bool InitialDeploymentReady { get; private set; }
+        internal bool TeamSetupAuthorized { get; private set; }
+        internal bool AuthoritativeFinishIssued { get; private set; }
+
+        internal void AuthorizeTeamSetup() => TeamSetupAuthorized = true;
+        internal void MarkAuthoritativeFinishIssued() => AuthoritativeFinishIssued = true;
+
+        protected override void OnAfterStart()
+        {
+            // Leave the startup mode alone until the exact bootstrap and roster are ready.
+        }
+
+        public override void OnMissionTick(float dt)
+        {
+            if (!TeamSetupAuthorized || InitialDeploymentReady || !ExactCampaignArmyBootstrap.IsActive(Mission))
+                return;
+
+            if (!_setupStarted)
+            {
+                var handler = Mission.GetMissionBehavior<SiegeDeploymentHandler>();
+                MissionAgentSpawnLogic = Mission.GetMissionBehavior<DefaultBattleMissionAgentSpawnLogic>();
+                if (handler == null || MissionAgentSpawnLogic == null || Mission.PlayerTeam == null)
+                    return;
+
+                _setupStarted = true;
+                handler.AfterStart();
+                base.OnAfterStart();
+            }
+
+            base.OnMissionTick(dt);
+            if (!TeamSetupOver || !MissionAgentSpawnLogic.IsInitialSpawnOver)
+                return;
+
+            // The spawner owns these callbacks outside Deployment mode. In Deployment
+            // mode its CheckDeployment deliberately leaves them to this controller.
+            if (Mission.Mode == MissionMode.Deployment)
+            {
+                MissionAgentSpawnLogic.OnSideDeploymentOver(BattleSideEnum.Attacker);
+                MissionAgentSpawnLogic.OnSideDeploymentOver(BattleSideEnum.Defender);
+            }
+
+            SetupAgentAIStatesForSide(BattleSideEnum.Attacker);
+            SetupAgentAIStatesForSide(BattleSideEnum.Defender);
+            InitialDeploymentReady = true;
+        }
+
+        protected override void OnSetupTeamsOfSide(BattleSideEnum side)
+        {
+            SiegeDeploymentHandler handler = Mission.GetMissionBehavior<SiegeDeploymentHandler>();
+            handler.RemoveUnavailableDeploymentPoints(side);
+            handler.UnHideDeploymentPoints(side);
+
+            // Stock setup retires the canonical enemy's machine points here. Both
+            // teams must retain those points until their coop deployment is final.
+            Team team = side == BattleSideEnum.Attacker ? Mission.AttackerTeam : Mission.DefenderTeam;
+            if (!CoopSiegeMachineDeploymentController.TryAutoDeploySide(
+                    Mission, team, handler, team == Mission.PlayerTeam,
+                    CoopDebugConfig.OrderOfBattleDiagnostics, out string diagnostics))
+            {
+                ModLogger.Info("CoopDedicatedWallDeployment: initial siege machine placement incomplete. " +
+                               "Side=" + side + " Details={" + diagnostics + "}");
+            }
+
+            MissionAgentSpawnLogic.SetSpawnTroops(side, spawnTroops: true, enforceSpawning: true);
+
+            foreach (WeakGameEntity entity in Mission.GetActiveEntitiesWithScriptComponentOfType<SiegeWeapon>())
+            {
+                SiegeWeapon weapon = entity.GetFirstScriptOfType<SiegeWeapon>();
+                if (weapon != null && weapon.GetSide() == side)
+                    weapon.TickAuxForInit();
+            }
+        }
+
+        protected override void BeforeDeploymentFinished()
+        {
+            Mission.GetMissionBehavior<SiegeDeploymentHandler>().RemoveDeploymentPoints(EnemySide);
+            base.BeforeDeploymentFinished();
         }
     }
 }

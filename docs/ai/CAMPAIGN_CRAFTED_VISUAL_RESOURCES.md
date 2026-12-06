@@ -1,6 +1,90 @@
-# Crafted visual dependencies before battle — investigation2026-10-27
+# Crafted equipment identity and portrait resources
 
-## Latest result and critical identity constraint
+## 2026-11-21 battle equipment mismatch
+
+The Morenia siege-engine ambush and citadel both revealed wrong item identities
+in the host's decoded spawn payloads on Bannerlord 1.5.7.125802. The loaded
+client and dedicated assembly SHA-256 prefixes were `720C83E4` and `50B4CD85`.
+Both roles registered the four crafted items by the same names. The ambush
+client recorded all four substitutions and the citadel independently reproduced
+both of Halgard's substitutions.
+
+| Expected crafted item | Decoded host item | Agent and evidence |
+| --- | --- | --- |
+| `cs_crafted_2e59813caf044a05` | `dragon_banner` | Halgard, slot 2. Ambush client line 12916, citadel client line 5915. |
+| `cs_crafted_affb09f10e0a8123` | `dragon_banner_center` | Iara, slot 0. Ambush client lines 12904 and 12913. |
+| `cs_crafted_b2834eadf9bb7620` | `dragon_banner_dragonhead` | Yorig, slot 0. Ambush client lines 12854 and 12894. |
+| `cs_crafted_f2d3f0c28ae73b63` | `dragon_banner_handle` | Halgard, slot 0. Ambush client lines 12908 and 12916, citadel client lines 5911 and 5915. |
+
+The installed `CreateAgent` writes weapons through
+`ModuleNetworkData.WriteWeaponReferenceToPacket`. The stock object-reference
+encoder sends the numeric `MBGUID`. The recipient resolves it in its own
+`MBObjectManager`, where IDs are allocated in per-type registration order. The
+observed substitutions match the order of the four raw StoryMode banner items
+in `story_mode_items.xml`. The same crafted registration order appears on both
+dedicated runs. The wire GUIDs for these individual items were not recorded.
+
+In the ambush, the server admitted side selection and the client confirmed
+presence of all 156 expected agents. The exterior siege interface separately
+requires valid live equipment for each relevant agent. Its reconciliation
+rejected the mismatched weapons and held side selection at `Finalizing troop
+visuals...`. See [the client readiness check](../../Mission/CoopMissionBehaviors.cs)
+and [the selection gate](../../UI/CoopSelectionUiHelpers.cs).
+
+In the citadel, the client received a banner handle and banner in Halgard's
+weapon slots. The strict `CreateAgent` adapter declined that payload and the
+native handler raised `ArgumentOutOfRangeException` for agent 29. At combat
+start, the `SetWieldedItemIndex` handler raised another index exception for the
+same agent. The last client packet was processed at 20:41:04.939. The native
+dump records a read at `0xF0` in `TaleWorlds.Native.dll+0x67AAA5`, on thread
+49432. The object in `RDX` has native `Agent` type information, index 29 at
+offset `0x10`, and position `(-100, 10385, 1000)` at offset `0xBA8`. The index
+and position match the partially created agent in client log line 6502. The
+faulting instruction dereferences `[r9+0xF0]` with `r9=0`. The preceding loads
+follow the agent's member at `0xAD8` and the resulting object's member at
+`0xEF0`. The private members' roles and which earlier operation left the null
+pointer remain unknown.
+
+The retained ambush client and dedicated logs are under
+`.codex_tmp/host-stability-20261121/preserved`. Citadel client PID 34336,
+dedicated PID 21260, the watchdog log and the dump are under
+`.codex_tmp/citadel-retest-20261121-203751/crash-evidence`.
+
+### Implemented correction and verification
+
+The paired candidate filters the four raw StoryMode IDs only from supplemental
+exact-catalog loading in the multiplayer game. The existing authored mirrors
+remain available in both roles. For a snapshot containing crafted definitions,
+both roles require those mirrors to exist and compare a SHA-256 digest of the
+actual registered item IDs and names. The server records the proof in the
+current snapshot acknowledgement and defers finished-loading replication until
+it receives a match. A mismatch terminates that transfer. This detects divergent
+registration history without rewriting live native IDs. The updated
+acknowledgement requires the paired client and dedicated builds.
+
+The battle startup contracts passed, including the four-ID shift regression.
+Client `CBDAEE76` and dedicated `8819288C` compiled and were installed with
+hash verification. The Morenia standalone citadel on client 34520 and
+dedicated 14404 verified the item map at 21:18:31.472, before the deferred
+finished-loading release. The client created agent 29 with the exact contract
+at 21:18:32.157 and accepted its live weapons at 21:18:40.161. The server
+published a final LordsHall attacker win, and the host applied it and returned
+to the campaign at 21:20:01.826. The same processes verified the item map again
+on the subsequent SallyOut save. With client `8D5846BB` and dedicated
+`D639AAA9`, the Morenia ambush verified the same item map, accepted the exact
+hero weapons, and completed the battle on the same processes as the repeated
+sortie. The campaign applied its final defender win at 22:31:32.192.
+Remote guest runtime verification remains pending.
+See [catalog selection](../../Infrastructure/ExactCampaignItemCatalogLoadPolicy.cs),
+[native registry validation](../../Infrastructure/ExactCampaignRuntimeItemRegistry.cs)
+and [snapshot acknowledgement](../../Mission/CoopMissionNetworkBridge.cs).
+
+The ambush result records ram health at 4010 of 5000 and siege tower health
+at 0 of 5000. Check another crafted loadout on a subsequent battle in the
+same process to exercise different registration history. Review guest entry
+and reconnect in source.
+
+## Historical portrait verification
 
 Native update r63/b287: user confirms the main-hero portrait now works before
 citadel combat and village battle/return succeeds. Campaign75556/MP78148 loaded

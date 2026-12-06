@@ -9,6 +9,7 @@ using CoopSpectator.Campaign.SiegeAmbush;
 using CoopSpectator.Infrastructure;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.MapEvents;
+using TaleWorlds.CampaignSystem.Naval;
 using TaleWorlds.CampaignSystem.Party;
 using TaleWorlds.CampaignSystem.Roster;
 using TaleWorlds.Core;
@@ -18,7 +19,8 @@ using TaleWorlds.MountAndBlade;
 namespace CoopSpectator.Campaign
 {
     // Outer typed openers return IMission; audited native campaign call sites
-    // discard the return then finish StartAttackMission/BeginWait. Suppressing
+    // discard the return and finish StartAttackMission/BeginWait, with raid
+    // ship selection able to call back after those steps. Suppressing
     // MissionState.OpenNew instead would leave SandBoxMissions dereferencing null.
     [HarmonyPatch]
     internal static class CoopHostBattleOpening
@@ -28,14 +30,71 @@ namespace CoopSpectator.Campaign
                 method.Name == "OpenBattleMission" || method.Name == "OpenCaravanBattleMission" ||
                 method.Name == "OpenSiegeMissionWithDeployment" || method.Name == "OpenSiegeMissionNoDeployment" ||
                 method.Name == "OpenHideoutBattleMission" || method.Name == "OpenHideoutAmbushMission" ||
-                method.Name == "OpenSiegeLordsHallFightMission");
+                method.Name == "OpenSiegeLordsHallFightMission" ||
+                (CoopOpenSeaOpening.CaptureEnabled && method.Name == "OpenNavalBattleMission" &&
+                    method.GetParameters().Length == 1 &&
+                    method.GetParameters()[0].ParameterType == typeof(MissionInitializerRecord)) ||
+                (CoopOpenSeaOpening.CaptureEnabled && method.Name == "OpenNavalRaidMission" &&
+                    method.GetParameters().Select(parameter => parameter.ParameterType)
+                        .SequenceEqual(new[] { typeof(TroopRoster), typeof(BattleSideEnum), typeof(List<Ship>) })));
 
-        private static bool Prefix(MethodBase __originalMethod, object[] __args, ref IMission __result)
+        private static bool Prefix(MethodBase __originalMethod, object[] __args, ref IMission __result, out bool __state)
         {
+            __state = false;
             if (!CoopHostBattleParticipation.Enabled || !CoopCampaignMissionHost.OwnsCommands ||
                 TaleWorlds.CampaignSystem.Campaign.Current == null || GameNetwork.IsClient || Mission.Current != null)
                 return true;
             MapEvent battle = MapEvent.PlayerMapEvent;
+            if (__originalMethod.Name == "OpenNavalBattleMission")
+            {
+                if (battle != null && __args[0] is MissionInitializerRecord navalRecord)
+                {
+                    __state = CoopHostOpenSeaOpening.CaptureOpening(navalRecord, battle, out var opening);
+                    if (CoopOpenSeaOpening.DuelLaunchEnabled && opening?.CanOpenDuel() == true && opening.HostSteamId != 0)
+                    {
+                        if (!CoopHostBattleParticipation.TryRequireNativeLobby())
+                        {
+                            __state = false;
+                            __result = null;
+                            return false;
+                        }
+                        try
+                        {
+                            CoopHostBattleParticipation.ReserveOpening(navalRecord, battle, naval: opening);
+                            __state = false;
+                            __result = null;
+                            return false;
+                        }
+                        catch (Exception ex)
+                        {
+                            ModLogger.Error("CoopOpenSea: could not reserve the protected duel.", ex);
+                        }
+                    }
+                }
+                return true;
+            }
+            if (__originalMethod.Name == "OpenNavalRaidMission")
+            {
+                __state = CoopHostOpenSeaOpening.ObserveRaid(battle,
+                    (TroopRoster)__args[0], (BattleSideEnum)__args[1], (List<Ship>)__args[2],
+                    out var raidRecord, out var raidOpening);
+                if (CoopOpenSeaOpening.RaidLaunchEnabled && raidOpening?.CanOpenRaid() == true &&
+                    raidOpening.HostSteamId != 0 && CoopHostBattleParticipation.TryRequireNativeLobby())
+                {
+                    try
+                    {
+                        CoopHostBattleParticipation.ReserveOpening(raidRecord, battle, naval: raidOpening);
+                        __state = false;
+                        __result = null;
+                        return false;
+                    }
+                    catch (Exception ex)
+                    {
+                        ModLogger.Error("CoopOpenSea: could not reserve the protected raid.", ex);
+                    }
+                }
+                return true;
+            }
             bool siegeOpening = __originalMethod.Name == "OpenSiegeMissionWithDeployment" ||
                 __originalMethod.Name == "OpenSiegeMissionNoDeployment";
             bool nightOpening = __originalMethod.Name == "OpenHideoutAmbushMission";
@@ -46,8 +105,7 @@ namespace CoopSpectator.Campaign
                 ExactReliefCampaignBattleAdapter.IsCampaignBattle(battle);
             if (battle?.IsPlayerMapEvent != true || MobileParty.MainParty?.MapEvent != battle ||
                 battle.IsBlockade || battle.IsBlockadeSallyOut ||
-                !CoopCampaignContentProfile.IsValid(CoopCampaignContentRuntime.GetLocalId()) ||
-                CoopCampaignContentProfile.IsNaval(CoopCampaignContentRuntime.GetLocalId()))
+                !CoopCampaignContentProfile.IsValid(CoopCampaignContentRuntime.GetLocalId()))
                 return true;
             if (hideoutOpening)
             {
@@ -68,6 +126,12 @@ namespace CoopSpectator.Campaign
             else if (battle.IsHideoutBattle || battle.IsSiegeAssault || ambush ||
                 (!fieldSiege && !battle.IsFieldBattle && battle.MapEventSettlement?.IsVillage != true))
                 return true;
+
+            if (!CoopHostBattleParticipation.TryRequireNativeLobby())
+            {
+                __result = null;
+                return false;
+            }
 
             try
             {
@@ -116,6 +180,12 @@ namespace CoopSpectator.Campaign
                 __result = null;
                 return false;
             }
+        }
+
+        private static void Postfix(IMission __result, bool __state)
+        {
+            if (__state && __result is Mission mission)
+                CoopHostOpenSeaOpening.ObserveNativeMission(mission);
         }
     }
 }

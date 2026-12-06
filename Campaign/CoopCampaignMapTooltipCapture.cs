@@ -258,10 +258,9 @@ namespace CoopSpectator.Campaign
             if (target.IsSettlement && target.Settlement != null)
             {
                 Settlement settlement = target.Settlement;
-                ISpottable spottable = settlement.SettlementComponent as ISpottable;
                 return entityId == "settlement:" + settlement.StringId &&
                     CoopCampaignMapPrototypeVisibilityPolicy.ShouldReplicateSettlement(
-                        settlement.IsVisible, spottable != null, spottable?.IsSpotted == true);
+                        settlement.IsVisible, isSpottable: false, isSpotted: false);
             }
             MobileParty party = target.MobileParty;
             return target.IsMobile && party != null && party.IsActive && party.CurrentSettlement == null &&
@@ -269,7 +268,7 @@ namespace CoopSpectator.Campaign
                 entityId == "party:" + party.StringId &&
                 CoopCampaignMapPrototypeVisibilityPolicy.ShouldReplicateMobileParty(
                     party == MobileParty.MainParty, party.IsActive, party.IsGarrison, party.IsMilitia,
-                    party.CurrentSettlement != null, party.IsSpotted());
+                    party.CurrentSettlement != null, party.IsVisible);
         }
 
         private static bool TryRoute(PartyBase target, out Type type, out object[] args,

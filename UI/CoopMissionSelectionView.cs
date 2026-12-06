@@ -57,6 +57,8 @@ namespace CoopSpectator.UI
         private const string CommanderDeploymentOrderMovieName = "OrderRadial";
         private const string CommanderSiegeMachineDeploymentMovieName = "Siege";
         private const string AiControlHintMovieName = "CoopBattleAiControlHint";
+        private const string CommanderDeploymentFormationAuditEnvironmentVariable =
+            "COOP_ORDER_OF_BATTLE_FORMATION_AUDIT";
         private static readonly bool EnableManualSiegeCommanderDeployment = true;
         private const float RefreshIntervalSeconds = 0.15f;
         private const float InitialOverlayDelaySeconds = 0.75f;
@@ -113,7 +115,7 @@ namespace CoopSpectator.UI
         private bool _commanderDeploymentVisualOrderProviderRegistered;
         private bool _commanderBattleOrderVmInitialized;
         private MissionFormationTargetSelectionHandler _commanderBattleFormationTargetHandler;
-        private MBReadOnlyList<Formation> _commanderBattleFocusedFormationsCache;
+        private Formation _commanderBattleFocusedFormation;
         private ICoopSelectionScreenViewModel _screenViewModel;
         private CoopSelectionScreen _currentScreen;
         private CoopSelectionScreen _requestedScreen = CoopSelectionScreen.TeamSelection;
@@ -179,7 +181,7 @@ namespace CoopSpectator.UI
             _lastCommanderBattleOrderEmptySetGuardKey = string.Empty;
             _lastCommanderBattleOrderVisualAuditKey = string.Empty;
             _lastCommanderDeploymentReadinessLogKey = string.Empty;
-            _commanderBattleFocusedFormationsCache = null;
+            _commanderBattleFocusedFormation = null;
             _commanderDeploymentPlacementInputActive = false;
             _commanderBattleOrderActive = false;
             _commanderSiegeMachineDeploymentRetryTimer = 0f;
@@ -656,6 +658,11 @@ namespace CoopSpectator.UI
 
         private bool IsNativeDeploymentUiActive()
         {
+            // The original screen reports the deployment camera mode, not UI ownership.
+            // Naval clients keep this selector while the server owns fleet deployment.
+            if (GameNetwork.IsClient && Mission?.GetMissionBehavior<CoopOpenSeaDuelClient>() != null)
+                return false;
+
             ScreenBase missionScreen = MissionScreen;
             if (missionScreen == null)
                 return false;
@@ -901,6 +908,7 @@ namespace CoopSpectator.UI
             CoopSiegeOrderOfBattleVM commanderVm = null;
             try
             {
+                LogCommanderDeploymentFormationAudit(mission, "before-initialize");
                 commanderVm = new CoopSiegeOrderOfBattleVM(
                     projectMountedClassesToSiegeFootClasses: !useMountedFormationClasses);
                 commanderVm.Initialize(
@@ -912,8 +920,12 @@ namespace CoopSpectator.UI
                     HandleCommanderAutoDeployRequested,
                     HandleCommanderReadyRequested,
                     new Dictionary<int, Agent>());
+                LogCommanderDeploymentFormationAudit(mission, "after-initialize");
                 if (useMountedFormationClasses)
+                {
                     commanderVm.NormalizeMountedFormationComposition();
+                    LogCommanderDeploymentFormationAudit(mission, "after-mounted-normalization");
+                }
                 commanderVm.EnableReusableCompanionCaptainAssignments();
                 commanderVm.IsEnabled = true;
                 commanderVm.AreCameraControlsEnabled = false;
@@ -944,9 +956,11 @@ namespace CoopSpectator.UI
 
             if (useMountedFormationClasses)
             {
-                OrderOfBattleSiegeProjectedCountsPatch.TrySyncCommanderDeploymentFormationAssignmentsForTeam(
+                LogCommanderDeploymentFormationAudit(mission, "before-automatic-sync");
+                bool syncSent = OrderOfBattleSiegeProjectedCountsPatch.TrySyncCommanderDeploymentFormationAssignmentsForTeam(
                     mission.PlayerTeam,
                     "CoopMissionSelectionView mounted initialization completed");
+                LogCommanderDeploymentFormationAudit(mission, "after-automatic-sync", syncSent);
             }
 
             ModLogger.Info(
@@ -954,6 +968,60 @@ namespace CoopSpectator.UI
                 "Readiness=Ready " +
                 "SiegeUi={" + (siegeUiDiagnostics ?? string.Empty) + "}");
             return commanderVm;
+        }
+
+        private static void LogCommanderDeploymentFormationAudit(
+            Mission mission,
+            string stage,
+            bool? syncSent = null)
+        {
+            try
+            {
+                if (Environment.GetEnvironmentVariable(CommanderDeploymentFormationAuditEnvironmentVariable) != "1")
+                    return;
+
+                Team team = mission.PlayerTeam;
+                var slots = new List<string>();
+                if (team != null)
+                {
+                    foreach (Formation formation in team.FormationsIncludingEmpty)
+                    {
+                        if (formation == null)
+                            continue;
+
+                        int infantry = OrderOfBattleSiegeProjectedCountsPatch
+                            .CountMountedCommanderDeploymentUnitsInClass(formation, FormationClass.Infantry);
+                        int ranged = OrderOfBattleSiegeProjectedCountsPatch
+                            .CountMountedCommanderDeploymentUnitsInClass(formation, FormationClass.Ranged);
+                        int cavalry = OrderOfBattleSiegeProjectedCountsPatch
+                            .CountMountedCommanderDeploymentUnitsInClass(formation, FormationClass.Cavalry);
+                        int horseArchers = OrderOfBattleSiegeProjectedCountsPatch
+                            .CountMountedCommanderDeploymentUnitsInClass(formation, FormationClass.HorseArcher);
+                        slots.Add(
+                            "Slot=" + formation.Index +
+                            ",SlotClass=" + formation.FormationIndex +
+                            ",LogicalClass=" + formation.LogicalClass +
+                            ",Units=" + formation.CountOfUnits +
+                            ",Infantry=" + infantry +
+                            ",Ranged=" + ranged +
+                            ",Cavalry=" + cavalry +
+                            ",HorseArcher=" + horseArchers);
+                    }
+                }
+
+                ModLogger.Info(
+                    "CoopCommanderDeploymentFormationAudit: Stage=" + stage +
+                    " Scene=" + mission.SceneName +
+                    " Team=" + (team == null ? "null" : team.Side + "#" + team.TeamIndex) +
+                    (syncSent.HasValue ? " SyncSent=" + syncSent.Value : string.Empty) +
+                    " Formations={" + string.Join("; ", slots) + "}");
+            }
+            catch (Exception ex)
+            {
+                ModLogger.Info(
+                    "CoopCommanderDeploymentFormationAudit: Stage=" + stage +
+                    " Failed=" + ex.GetType().Name + ":" + ex.Message);
+            }
         }
 
         private void ObserveCommanderDeploymentReadinessWait(
@@ -1286,7 +1354,6 @@ namespace CoopSpectator.UI
             try
             {
                 Team playerTeam = mission?.PlayerTeam;
-                MissionOrderDeploymentControllerVM deploymentController = orderVm?.DeploymentController;
                 ModLogger.Info(
                     "CoopMissionSelectionView: commander siege deployment diagnostics. " +
                     "Source=" + (source ?? "unknown") +
@@ -1294,9 +1361,6 @@ namespace CoopSpectator.UI
                     " HasSiegeEnginesLogic=" + (mission?.GetMissionBehavior<MissionSiegeEnginesLogic>() != null) +
                     " HasSiegeDeploymentHandler=" + (mission?.GetMissionBehavior<SiegeDeploymentHandler>() != null) +
                     " HasSiegeDeploymentController=" + (mission?.GetMissionBehavior<SiegeDeploymentMissionController>() != null) +
-                    " SiegeMachineList=" + (deploymentController?.SiegeMachineList?.Count ?? -1) +
-                    " DeploymentTargets=" + (deploymentController?.DeploymentTargets?.Count ?? -1) +
-                    " SiegeDeploymentList=" + (deploymentController?.SiegeDeploymentList?.Count ?? -1) +
                     " Points={" + BuildCommanderDeploymentPointSummary(mission, playerTeam) + "} " +
                     " Detail={" + (detail ?? string.Empty) + "}");
             }
@@ -1848,9 +1912,6 @@ namespace CoopSpectator.UI
                 _commanderDeploymentOrderVm = new MissionOrderVM(orderController, isDeployment: true, isMultiplayer: false);
                 _commanderDeploymentOrderVm.IsDeployment = true;
                 _commanderDeploymentOrderVm.SetCallbacks(CreateCommanderDeploymentOrderCallbacks());
-                _commanderDeploymentOrderVm.SetDeploymentParemeters(
-                    missionCamera,
-                    BuildCommanderDeploymentPointList(mission, mission.PlayerTeam));
                 TryRegisterMissionOrderHotKeys(_commanderDeploymentOrderVm);
                 _commanderDeploymentOrderVm.AfterInitialize();
                 TryInvokeInstanceMethodSuccessfully(_commanderDeploymentOrderVm.TroopController, "UpdateTroops");
@@ -2077,7 +2138,6 @@ namespace CoopSpectator.UI
         {
             return new MissionOrderCallbacks
             {
-                RefreshVisuals = RefreshCommanderDeploymentOrderVisuals,
                 OnActivateToggleOrder = ActivateCommanderDeploymentToggleOrder,
                 OnDeactivateToggleOrder = DeactivateCommanderDeploymentToggleOrder,
                 OnTransferTroopsFinished = OnCommanderDeploymentTransferTroopsFinished,
@@ -2419,12 +2479,7 @@ namespace CoopSpectator.UI
                 _commanderBattleOrderVm.IsDeployment = false;
                 _commanderBattleOrderVm.SetCallbacks(CreateCommanderBattleOrderCallbacks());
                 _commanderBattleOrderVm.InputRestrictions = _gauntletLayer.InputRestrictions;
-                Camera missionCamera = ResolveMissionScreenCombatCamera();
-                if (missionCamera != null)
-                    _commanderBattleOrderVm.SetDeploymentParemeters(missionCamera, new List<DeploymentPoint>());
-
                 TryAttachCommanderBattleFormationTargetHandler(mission);
-                TryApplyCommanderBattleFocusedFormationsToVm();
                 TryRegisterMissionOrderHotKeys(_commanderBattleOrderVm);
                 _commanderBattleOrderVm.AfterInitialize();
                 _commanderBattleOrderVm.UpdateCanUseShortcuts(true);
@@ -2621,7 +2676,7 @@ namespace CoopSpectator.UI
         {
             if (_commanderBattleFormationTargetHandler == null)
             {
-                _commanderBattleFocusedFormationsCache = null;
+                _commanderBattleFocusedFormation = null;
                 return;
             }
 
@@ -2638,43 +2693,19 @@ namespace CoopSpectator.UI
             finally
             {
                 _commanderBattleFormationTargetHandler = null;
-                _commanderBattleFocusedFormationsCache = null;
+                _commanderBattleFocusedFormation = null;
             }
         }
 
-        private void OnCommanderBattleFormationFocused(MBReadOnlyList<Formation> focusedFormations)
+        private void OnCommanderBattleFormationFocused(Formation focusedFormation)
         {
-            _commanderBattleFocusedFormationsCache = focusedFormations;
-            TryApplyCommanderBattleFocusedFormationsToVm();
-        }
-
-        private void TryApplyCommanderBattleFocusedFormationsToVm()
-        {
-            if (_commanderBattleOrderVm == null || _commanderBattleFocusedFormationsCache == null)
-                return;
-
-            try
-            {
-                _commanderBattleOrderVm.SetFocusedFormations(_commanderBattleFocusedFormationsCache);
-            }
-            catch
-            {
-            }
+            _commanderBattleFocusedFormation = focusedFormation;
         }
 
         private Formation ResolveCommanderBattleFocusedFormation()
         {
-            if (_commanderBattleFocusedFormationsCache == null)
-                return null;
-
-            for (int i = 0; i < _commanderBattleFocusedFormationsCache.Count; i++)
-            {
-                Formation formation = _commanderBattleFocusedFormationsCache[i];
-                if (formation != null && formation.CountOfUnits > 0)
-                    return formation;
-            }
-
-            return null;
+            return _commanderBattleFocusedFormation != null && _commanderBattleFocusedFormation.CountOfUnits > 0
+                ? _commanderBattleFocusedFormation : null;
         }
 
         private void SyncCommanderBattleMissionOrderMenuState(bool isOpen, string source)
@@ -2702,7 +2733,7 @@ namespace CoopSpectator.UI
                 TryGetInstancePropertyValue(orderTroopPlacer, "OrderFlag") ??
                 TryGetInstancePropertyValue(MissionScreen, "OrderFlag");
             object troopList = TryGetInstanceMemberValue(_commanderBattleOrderVm?.TroopController, "TroopList");
-            int focusedFormationCount = _commanderBattleFocusedFormationsCache?.Count ?? 0;
+            int focusedFormationCount = ResolveCommanderBattleFocusedFormation() == null ? 0 : 1;
             int troopListCount = TryGetCollectionCount(troopList);
             int selectableTroopCount = CountCommanderBattleTroopItemsWithBool(troopList, "IsSelectable");
             int selectedTroopCount = CountCommanderBattleTroopItemsWithBool(troopList, "IsSelected");
@@ -2859,7 +2890,6 @@ namespace CoopSpectator.UI
         {
             return new MissionOrderCallbacks
             {
-                RefreshVisuals = RefreshCommanderBattleOrderVisuals,
                 OnActivateToggleOrder = ActivateCommanderBattleToggleOrder,
                 OnDeactivateToggleOrder = DeactivateCommanderBattleToggleOrder,
                 OnTransferTroopsFinished = OnCommanderBattleTransferTroopsFinished,
@@ -3057,7 +3087,6 @@ namespace CoopSpectator.UI
                     return;
                 }
 
-                TryApplyCommanderBattleFocusedFormationsToVm();
                 TryUpdateCommanderBattleFormationSelectionInputs();
                 TryInvokeInstanceMethodSuccessfully(_commanderBattleOrderVm.TroopController, "IntervalUpdate");
                 TryInvokeInstanceMethodSuccessfully(_commanderBattleOrderVm.TroopController, "Update");
@@ -3260,7 +3289,6 @@ namespace CoopSpectator.UI
 
                 _commanderBattleOrderVm.UpdateCanUseShortcuts(true);
                 _commanderBattleOrderVm.OpenToggleOrder(fromHold: false, displayMessage: true);
-                TryApplyCommanderBattleFocusedFormationsToVm();
                 TryInvokeInstanceMethodSuccessfully(_commanderBattleOrderVm.TroopController, "UpdateTroops");
 
                 bool isShown = TryGetInstanceBool(_commanderBattleOrderVm, "IsToggleOrderShown");
@@ -4712,6 +4740,22 @@ namespace CoopSpectator.UI
             bool pendingEntryStillSelectable =
                 !string.IsNullOrWhiteSpace(_localSpawnPendingEntryId) &&
                 (snapshot?.EffectiveSelectableEntryIds?.Contains(_localSpawnPendingEntryId, StringComparer.OrdinalIgnoreCase) ?? false);
+            if (status.BattleDataReady &&
+                string.Equals(status.LifecycleSource, "OwnedOpenSeaSelection", StringComparison.Ordinal))
+            {
+                string[] selectableOnRequestedSide = _localSpawnPendingSide == BattleSideEnum.Attacker
+                    ? snapshot.AttackerSelectableEntryIds
+                    : snapshot.DefenderSelectableEntryIds;
+                bool navalEntryStillSelectable = selectableOnRequestedSide.Contains(_localSpawnPendingEntryId, StringComparer.Ordinal);
+                if (!navalEntryStillSelectable || pendingTimedOut)
+                {
+                    ClearLocalSpawnPending(navalEntryStillSelectable
+                        ? "naval-possession-timeout"
+                        : "naval-entry-no-longer-selectable");
+                    return false;
+                }
+            }
+
             if (string.Equals(lifecycle, "DeadAwaitingRespawn", StringComparison.OrdinalIgnoreCase) &&
                 !status.HasAgent)
             {
@@ -4801,6 +4845,8 @@ namespace CoopSpectator.UI
             if (_localSpawnPendingSide == BattleSideEnum.None || string.IsNullOrWhiteSpace(_localSpawnPendingEntryId))
                 return false;
 
+            bool navalPossession = Mission?.GetMissionBehavior<CoopOpenSeaDuelClient>() != null;
+            includeSelectEntry = includeSelectEntry && !navalPossession;
             bool entryQueued = true;
             if (includeSelectEntry)
             {
@@ -4810,7 +4856,10 @@ namespace CoopSpectator.UI
                     source + " SelectEntry");
             }
 
-            bool spawnQueued = CoopBattleNetworkRequestTransport.TryRequestSpawn(source + " SpawnNow");
+            bool spawnQueued = navalPossession
+                ? CoopBattleNetworkRequestTransport.TryRequestNavalPossession(
+                    _localSpawnPendingSide, _localSpawnPendingEntryId, source + " SpawnNow")
+                : CoopBattleNetworkRequestTransport.TryRequestSpawn(source + " SpawnNow");
             if (entryQueued || spawnQueued)
             {
                 _localSpawnPendingLastRequestUtc = DateTime.UtcNow;
@@ -5785,7 +5834,7 @@ namespace CoopSpectator.UI
                    candidate.IsActive() &&
                    !candidate.IsMount &&
                    candidate.IsCameraAttachable() &&
-                   candidate.Team?.Side == side;
+                   CoopOpenSeaDuelClient.MapSelectionSide(candidate.Mission, candidate.Team?.Side ?? BattleSideEnum.None) == side;
         }
 
         private void ClearCameraPreviewTarget(string source)
@@ -6533,6 +6582,13 @@ namespace CoopSpectator.UI
             if (_startBattleHotkeyCooldown > 0f || !Input.IsKeyPressed(InputKey.H))
                 return;
 
+            if (!IsBattleSelectionOpen && Mission?.GetMissionBehavior<CoopOpenSeaDuelClient>()?.TryFinishLocalFleetDeployment() == true)
+            {
+                _startBattleHotkeyCooldown = StartBattleHotkeyCooldownSeconds;
+                _startBattleInstructionShown = false;
+                return;
+            }
+
             CoopBattleEntryStatusBridgeFile.EntryStatusSnapshot snapshot = CoopBattleEntryStatusBridgeFile.ReadStatus();
             bool isAutoDeploymentRequest =
                 !hasLocalControlledAgent &&
@@ -6596,6 +6652,8 @@ namespace CoopSpectator.UI
         private void TryShowStartBattleInstruction(bool hasLocalControlledAgent)
         {
             if (!GameNetwork.IsClient || !GameNetwork.IsSessionActive)
+                return;
+            if (Mission?.GetMissionBehavior<CoopOpenSeaDuelClient>()?.IsFleetDeploymentPresented == true)
                 return;
 
             CoopBattleEntryStatusBridgeFile.EntryStatusSnapshot snapshot = CoopBattleEntryStatusBridgeFile.ReadStatus();
@@ -7610,6 +7668,7 @@ namespace CoopSpectator.UI
 
             return null;
         }
+        internal bool IsBattleSelectionOpen => _currentScreen != CoopSelectionScreen.None;
     }
 
     internal enum CoopSelectionScreen

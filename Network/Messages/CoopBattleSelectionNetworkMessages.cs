@@ -822,7 +822,8 @@ namespace CoopSpectator.Network.Messages
             int chunkSize,
             int chunkCount,
             string comparisonKey,
-            string payloadHash)
+            string payloadHash,
+            string itemIdentityDigest = null)
         {
             TransmissionId = transmissionId;
             SchemaVersion = schemaVersion;
@@ -834,6 +835,7 @@ namespace CoopSpectator.Network.Messages
             ChunkCount = chunkCount;
             ComparisonKey = string.IsNullOrWhiteSpace(comparisonKey) ? string.Empty : comparisonKey.Trim();
             PayloadHash = string.IsNullOrWhiteSpace(payloadHash) ? string.Empty : payloadHash.Trim();
+            ItemIdentityDigest = string.IsNullOrWhiteSpace(itemIdentityDigest) ? string.Empty : itemIdentityDigest.Trim();
         }
 
         public CoopBattleSnapshotManifestMessage()
@@ -848,6 +850,7 @@ namespace CoopSpectator.Network.Messages
             ChunkCount = 1;
             ComparisonKey = string.Empty;
             PayloadHash = string.Empty;
+            ItemIdentityDigest = string.Empty;
         }
 
         public int TransmissionId { get; private set; }
@@ -860,6 +863,7 @@ namespace CoopSpectator.Network.Messages
         public int ChunkCount { get; private set; }
         public string ComparisonKey { get; private set; }
         public string PayloadHash { get; private set; }
+        public string ItemIdentityDigest { get; private set; }
 
         protected override bool OnRead()
         {
@@ -874,6 +878,9 @@ namespace CoopSpectator.Network.Messages
             ChunkCount = ReadIntFromPacket(ChunkCountCompressionInfo, ref bufferReadValid);
             ComparisonKey = ReadStringFromPacket(ref bufferReadValid) ?? string.Empty;
             PayloadHash = ReadStringFromPacket(ref bufferReadValid) ?? string.Empty;
+            ItemIdentityDigest = SchemaVersion >= 2
+                ? (ReadStringFromPacket(ref bufferReadValid) ?? string.Empty).Trim()
+                : string.Empty;
             return bufferReadValid;
         }
 
@@ -889,6 +896,8 @@ namespace CoopSpectator.Network.Messages
             WriteIntToPacket(ChunkCount, ChunkCountCompressionInfo);
             WriteStringToPacket(ComparisonKey ?? string.Empty);
             WriteStringToPacket(PayloadHash ?? string.Empty);
+            if (SchemaVersion >= 2)
+                WriteStringToPacket(ItemIdentityDigest ?? string.Empty);
         }
 
         protected override MultiplayerMessageFilter OnGetLogFilter()
@@ -1153,11 +1162,16 @@ namespace CoopSpectator.Network.Messages
     {
         private static readonly CompressionInfo.Integer TransmissionCompressionInfo = new CompressionInfo.Integer(0, 1048575, maximumValueGiven: true);
 
-        public CoopBattleSnapshotCompleteAckMessage(int transmissionId, bool appliedSuccessfully, string payloadHash)
+        public CoopBattleSnapshotCompleteAckMessage(
+            int transmissionId,
+            bool appliedSuccessfully,
+            string payloadHash,
+            string itemIdentityDigest = null)
         {
             TransmissionId = transmissionId;
             AppliedSuccessfully = appliedSuccessfully;
             PayloadHash = string.IsNullOrWhiteSpace(payloadHash) ? string.Empty : payloadHash.Trim();
+            ItemIdentityDigest = string.IsNullOrWhiteSpace(itemIdentityDigest) ? string.Empty : itemIdentityDigest.Trim();
         }
 
         public CoopBattleSnapshotCompleteAckMessage()
@@ -1165,11 +1179,13 @@ namespace CoopSpectator.Network.Messages
             TransmissionId = 0;
             AppliedSuccessfully = false;
             PayloadHash = string.Empty;
+            ItemIdentityDigest = string.Empty;
         }
 
         public int TransmissionId { get; private set; }
         public bool AppliedSuccessfully { get; private set; }
         public string PayloadHash { get; private set; }
+        public string ItemIdentityDigest { get; private set; }
 
         protected override bool OnRead()
         {
@@ -1177,6 +1193,7 @@ namespace CoopSpectator.Network.Messages
             TransmissionId = ReadIntFromPacket(TransmissionCompressionInfo, ref bufferReadValid);
             AppliedSuccessfully = ReadBoolFromPacket(ref bufferReadValid);
             PayloadHash = ReadStringFromPacket(ref bufferReadValid) ?? string.Empty;
+            ItemIdentityDigest = (ReadStringFromPacket(ref bufferReadValid) ?? string.Empty).Trim();
             return bufferReadValid;
         }
 
@@ -1185,6 +1202,7 @@ namespace CoopSpectator.Network.Messages
             WriteIntToPacket(TransmissionId, TransmissionCompressionInfo);
             WriteBoolToPacket(AppliedSuccessfully);
             WriteStringToPacket(PayloadHash ?? string.Empty);
+            WriteStringToPacket(ItemIdentityDigest ?? string.Empty);
         }
 
         protected override MultiplayerMessageFilter OnGetLogFilter()

@@ -478,7 +478,7 @@ namespace CoopSpectator.Multiplayer.Automation
             {
                 MethodInfo method = lobbyClient.GetType()
                     .GetMethods(BindingFlags.Instance | BindingFlags.Public)
-                    .FirstOrDefault(candidate =>
+                    .SingleOrDefault(candidate =>
                     {
                         if (!string.Equals(candidate.Name, "RequestJoinCustomGame", StringComparison.Ordinal))
                             return false;
@@ -486,18 +486,19 @@ namespace CoopSpectator.Multiplayer.Automation
                         ParameterInfo[] parameters = candidate.GetParameters();
                         return parameters.Length == 3 &&
                                parameters[0].ParameterType.IsInstanceOfType(serverId) &&
-                               parameters[1].ParameterType == typeof(string) &&
-                               parameters[2].ParameterType == typeof(bool);
+                               parameters[1].ParameterType.IsEnum &&
+                               parameters[1].ParameterType.FullName == "TaleWorlds.MountAndBlade.Diamond.CustomGameJoinType" &&
+                               parameters[2].ParameterType == typeof(string);
                     });
                 if (method == null)
                 {
-                    failureMessage = "LobbyClient.RequestJoinCustomGame(serverId, password, isAdmin) was not found.";
+                    failureMessage = "LobbyClient.RequestJoinCustomGame(serverId, joinType, password) was not found.";
                     return false;
                 }
 
                 task = method.Invoke(
                     lobbyClient,
-                    new[] { serverId, password ?? string.Empty, (object)false }) as Task;
+                    new[] { serverId, Enum.Parse(method.GetParameters()[1].ParameterType, "Player"), password ?? string.Empty }) as Task;
                 if (task == null)
                 {
                     failureMessage = "LobbyClient.RequestJoinCustomGame did not return a Task.";

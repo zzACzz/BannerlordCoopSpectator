@@ -46,6 +46,11 @@ try {
         [IO.File]::WriteAllText((Join-Path $ownData $name),'<Items/>')
     }
     $naval=Join-Path $game 'Modules/NavalDLC'
+    $emptyTpac=New-Object byte[] 36
+    [Array]::Copy([BitConverter]::GetBytes([uint32]0x43415054),0,$emptyTpac,0,4)
+    [Array]::Copy([BitConverter]::GetBytes([uint32]2),0,$emptyTpac,4,4)
+    [IO.File]::WriteAllBytes((Join-Path $naval 'AssetPackages/fixture.tpac'),$emptyTpac)
+    [IO.File]::WriteAllText((Join-Path $naval 'AssetPackages/nested_prefabs_packed.xml'),'<prefab_files><prefab_file name="test_ship"><entity name="test_ship"><scripts><script name="MissionShip"/></scripts></entity></prefab_file></prefab_files><prefab_folders/>')
     $bin=Join-Path $naval 'bin/Win64_Shipping_Client'
     [void][IO.Directory]::CreateDirectory($bin)
     foreach ($name in @('NavalDLC.dll','NavalDLC.View.dll')) { [IO.File]::WriteAllText((Join-Path $bin $name),'fixture bytes, never loaded') }
@@ -55,7 +60,11 @@ try {
     $expected=[string]$compute.Invoke($null,[object[]]@([string]$game,$true,$null))
     $actual=[string]$adapterType.GetMethod('Prepare').Invoke($null,[object[]]@([string]$game,[string]$server))
     Assert-True ($actual -eq $expected -and $actual -match '^naval-v1:[0-9a-f]{64}$') 'Compiled adapter profile mismatch.'
-    $target=Join-Path $server 'Modules/CoopSpectatorNavalResources'
+    $adapterId=[string]$profileType.GetField('NavalAdapterId').GetRawConstantValue()
+    $target=Join-Path $server ('Modules/'+$adapterId)
+    $pathBudget=$adapterType.GetMethod('RequireNativeXmlPathBudget',$flags)
+    $longName='naval_storyline_quest_4_player_medit_ship_nested'
+    [void]$pathBudget.Invoke($null,[object[]]@('C:\Program Files (x86)\Steam\steamapps\common\Mount & Blade II Dedicated Server',('NestedPrefabs\'+$longName+'\'+$longName+'.xml')))
     [xml]$descriptor=[IO.File]::ReadAllText((Join-Path $target 'SubModule.xml'))
     Assert-True ($descriptor.SelectNodes('/Module/SubModules/SubModule').Count -eq 0) 'Campaign gameplay submodule leaked into resource adapter.'
     Assert-True (([IO.File]::GetAttributes((Join-Path $target 'SceneObj')) -band [IO.FileAttributes]::ReparsePoint) -ne 0) 'Scene resources were copied instead of shared.'
@@ -64,10 +73,33 @@ try {
     $stamp=[IO.File]::GetLastWriteTimeUtc((Join-Path $target 'SubModule.xml'))
     [void]$adapterType.GetMethod('Prepare').Invoke($null,[object[]]@([string]$game,[string]$server))
     Assert-True ([IO.File]::GetLastWriteTimeUtc((Join-Path $target 'SubModule.xml')) -eq $stamp) 'Reuse unexpectedly rewrote adapter.'
+    $packages=Join-Path $target ([string]$profileType.GetField('NavalDedicatedPackagesDirectory').GetRawConstantValue())
+    $packageSource=Join-Path $naval 'AssetPackages'
+    $create=$junction.GetMethod('Create',$flags)
+    Assert-True (([IO.File]::GetAttributes($packages) -band [IO.FileAttributes]::ReparsePoint) -eq 0) 'Dedicated native packages must be ordinary derived files.'
+    Assert-True ((Get-FileHash -LiteralPath (Join-Path $packages 'fixture.tpac')).Hash -eq (Get-FileHash -LiteralPath (Join-Path $packageSource 'fixture.tpac')).Hash) 'Empty TPAC header changed.'
+    $heldPackages=$packages+'.held'
+    [IO.Directory]::Move($packages,$heldPackages)
+    $rejected=$false
+    try { [void]$adapterType.GetMethod('Prepare').Invoke($null,[object[]]@([string]$game,[string]$server)) } catch { $rejected=$true }
+    Assert-True $rejected 'Current profile reused missing dedicated packages.'
+    [IO.Directory]::Move($heldPackages,$packages)
+    $foreign=Join-Path $fixture 'Foreign packages';[void][IO.Directory]::CreateDirectory($foreign)
+    [IO.Directory]::Move($packages,$heldPackages)
+    [void]$create.Invoke($null,[object[]]@([string]$packages,[string]$foreign))
+    $rejected=$false
+    try { [void]$adapterType.GetMethod('Prepare').Invoke($null,[object[]]@([string]$game,[string]$server)) } catch { $rejected=$true }
+    Assert-True ($rejected -and [string]$readTarget.Invoke($null,[object[]]@([string]$packages)) -eq $foreign) 'Foreign package link was not preserved/refused.'
+    [void]$remove.Invoke($null,[object[]]@([string]$packages,[string]$foreign))
+    $markerPath=Join-Path $target 'warhost-resources.txt'
+    $legacy=[IO.File]::ReadAllLines($markerPath);$legacy[2]='naval-v1:'+('1'*64);[IO.File]::WriteAllLines($markerPath,$legacy)
+    [void]$create.Invoke($null,[object[]]@([string]$packages,[string]$packageSource))
+    Assert-True ([string]$adapterType.GetMethod('Prepare').Invoke($null,[object[]]@([string]$game,[string]$server)) -eq $expected) 'Owned legacy package migration failed.'
+    Assert-True (([IO.File]::GetAttributes($packages) -band [IO.FileAttributes]::ReparsePoint) -eq 0) 'Migration did not create ordinary dedicated packages.'
     $clientProfile=[string]$adapterType.GetMethod('PrepareClient').Invoke($null,[object[]]@([string]$game,[string]$game))
     Assert-True ($clientProfile -eq $expected) 'Client catalog changed campaign/server content identity.'
     $clientTarget=Join-Path $game 'Modules/CoopSpectatorNavalCatalog'
-    foreach($resource in @('AssetPackages','SceneObj','TileSets','bin')){
+    foreach($resource in @('AssetPackages','DsAssetPackages','SceneObj','TileSets','bin')){
         Assert-True (-not [IO.Directory]::Exists((Join-Path $clientTarget $resource))) ('Client duplicates official resources: '+$resource)
     }
     [void]$adapterType.GetMethod('ValidateClientCatalog',$flags).Invoke($null,[object[]]@([string]$game,[string]$clientTarget))

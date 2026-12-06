@@ -27,7 +27,7 @@ namespace CoopSpectator.Patches
                 var target = AccessTools.Method(
                     typeof(Mission),
                     nameof(Mission.SpawnAgent),
-                    new[] { typeof(AgentBuildData), typeof(bool) });
+                    new[] { typeof(AgentBuildData), typeof(bool), typeof(Equipment), typeof(ItemObject) });
                 var prefix = AccessTools.Method(
                     typeof(ExactCampaignPreSpawnLoadoutPatch),
                     nameof(Mission_SpawnAgent_Prefix));
@@ -57,12 +57,24 @@ namespace CoopSpectator.Patches
             if (mission == null)
                 return false;
 
+#if COOPSPECTATOR_DEDICATED
+            // Coastal scenes share the battle_terrain_ prefix. The owned naval
+            // spawner already supplies its complete equipment and ship formation;
+            // the land materializer must not reinterpret its campaign origins.
+            if (mission.GetMissionBehavior<DedicatedServer.CoopOpenSeaDuelArena>() != null)
+                return false;
+#endif
+
             string sceneName = mission.SceneName ?? string.Empty;
             return MissionMultiplayerCoopBattleMode.IsBattleMapSceneName(sceneName) ||
                    SceneRuntimeClassifier.IsExactCampaignArmyMaterializationScene(sceneName);
         }
 
-        private static void Mission_SpawnAgent_Prefix(AgentBuildData agentBuildData, bool spawnFromAgentVisuals)
+        private static void Mission_SpawnAgent_Prefix(
+            Mission __instance,
+            AgentBuildData agentBuildData,
+            bool spawnFromAgentVisuals,
+            ref Equipment agentSpawnEquipment)
         {
             if (!ExperimentalFeatures.EnableExactCampaignPreSpawnLoadoutInjection ||
                 !GameNetwork.IsServer ||
@@ -132,6 +144,7 @@ namespace CoopSpectator.Patches
             Equipment exactEquipment = injectEquipment
                 ? BuildPreSpawnEquipment(
                     agentBuildData,
+                    agentSpawnEquipment,
                     exactTransferContract,
                     includeWeapons,
                     includeArmorVisuals,
@@ -143,6 +156,10 @@ namespace CoopSpectator.Patches
             if (exactEquipment != null)
             {
                 agentBuildData.Equipment(exactEquipment);
+                // A caller-supplied loadout bypasses the engine's selection step.
+                // Reapply its slot rules and let SpawnAgent keep the caller's banner.
+                if (agentSpawnEquipment != null)
+                    agentSpawnEquipment = __instance.DecideAgentSpawnEquipment(agentBuildData, out _);
                 if (includeWeapons)
                 {
                     TryApplySlotPreservingPreSpawnMissionEquipment(
@@ -396,6 +413,7 @@ namespace CoopSpectator.Patches
 
         private static Equipment BuildPreSpawnEquipment(
             AgentBuildData agentBuildData,
+            Equipment agentSpawnEquipment,
             ExactTransferSpawnContract exactTransferContract,
             bool includeWeapons,
             bool includeArmorVisuals,
@@ -408,7 +426,7 @@ namespace CoopSpectator.Patches
                 !includeCape &&
                 includeMountVisuals;
             if (mountOnlyHybrid)
-                return BuildMountOnlyHybridPreSpawnEquipment(agentBuildData, exactTransferContract);
+                return BuildMountOnlyHybridPreSpawnEquipment(agentBuildData, agentSpawnEquipment, exactTransferContract);
 
             Equipment equipment = exactTransferContract?.Equipment?.SpawnEquipment?.Clone(false);
             if (equipment == null)
@@ -487,9 +505,10 @@ namespace CoopSpectator.Patches
 
         private static Equipment BuildMountOnlyHybridPreSpawnEquipment(
             AgentBuildData agentBuildData,
+            Equipment agentSpawnEquipment,
             ExactTransferSpawnContract exactTransferContract)
         {
-            Equipment baseEquipment = CloneNativePreSpawnEquipment(agentBuildData);
+            Equipment baseEquipment = agentSpawnEquipment?.Clone(false) ?? CloneNativePreSpawnEquipment(agentBuildData);
             if (baseEquipment == null)
                 return null;
 

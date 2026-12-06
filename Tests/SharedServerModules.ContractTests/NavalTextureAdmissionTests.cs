@@ -11,7 +11,7 @@ internal static class NavalTextureAdmissionTests
         foreach (bool official in new[] { false, true })
         {
             var admission = new CoopNavalTextureAdmission(); int calls = 0;
-            string[] modules = { "Native", alias ? "CoopSpectatorNavalResources" : "Multiplayer", official ? "NavalDLC" : "Sandbox" };
+            string[] modules = { "Native", alias ? CoopCampaignContentProfile.NavalAdapterId : "Multiplayer", official ? "NavalDLC" : "Sandbox" };
             bool expected = !dedicated && !campaign && alias && !official;
             Action<string> load = name => { Check(name == CoopCampaignContentProfile.NavalAdapterId, "Exact local adapter only"); calls++; };
             Check(admission.Ensure(dedicated, campaign, modules, load) == expected, "All role/profile combinations");

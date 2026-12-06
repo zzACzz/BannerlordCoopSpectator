@@ -14,7 +14,7 @@ using TaleWorlds.MountAndBlade.Network.Messages;
 
 namespace CoopSpectator.Network
 {
-    public sealed class CoopPreMissionTopologyNetworkComponent : UdpNetworkComponent
+    public sealed partial class CoopPreMissionTopologyNetworkComponent : UdpNetworkComponent
     {
         private const double PendingLoadTimeoutSeconds = 10d;
         private const double ServerContractRefreshSeconds = 0.25d;
@@ -34,7 +34,19 @@ namespace CoopSpectator.Network
             {
                 registerer.RegisterBaseHandler<CoopPreMissionTopologyContractMessage>(
                     HandleServerPreMissionTopologyContract);
+                registerer.RegisterBaseHandler<CoopOpenSeaDuelManifestChunk>(HandleNavalManifest);
             }
+#if COOPSPECTATOR_DEDICATED
+            if (GameNetwork.IsServer)
+            {
+                registerer.RegisterBaseHandler<CoopOpenSeaReplicasReady>(HandleNavalReplicasReady);
+                registerer.RegisterBaseHandler<CoopOpenSeaHelmInput>(HandleNavalHelmInput);
+                registerer.RegisterBaseHandler<CoopOpenSeaBoardingOrder>(HandleNavalBoardingOrder);
+                registerer.RegisterBaseHandler<CoopOpenSeaBallistaInput>(HandleNavalBallistaInput);
+                registerer.RegisterBaseHandler<CoopOpenSeaOrderMessage>(HandleNavalOrder);
+                registerer.RegisterBaseHandler<CoopOpenSeaStartBattle>(HandleNavalBattleStart);
+            }
+#endif
         }
 
         public override void OnUdpNetworkHandlerTick(float dt)
@@ -72,12 +84,14 @@ namespace CoopSpectator.Network
         {
             base.OnDisconnectedFromServer();
             ClearPendingClientMissionLoad("disconnected-from-server");
+            ClearNavalManifest();
             CoopPreMissionTopologyRuntimeState.Clear("disconnected-from-server");
         }
 
         public override void OnUdpNetworkHandlerClose()
         {
             ClearPendingClientMissionLoad("network-component-close");
+            ClearNavalManifest();
             CoopPreMissionTopologyRuntimeState.Clear("network-component-close");
             base.OnUdpNetworkHandlerClose();
         }
@@ -93,11 +107,13 @@ namespace CoopSpectator.Network
                 return false;
             }
 
-            if (CoopPreMissionTopologyRuntimeState.TryActivateForMissionLoad(
+            bool navalLoad = message.GameType == CoopOpenSeaOpening.DuelGameModeId;
+            string activationDiagnostics = "waiting-for-naval-load";
+            if (!navalLoad && CoopPreMissionTopologyRuntimeState.TryActivateForMissionLoad(
                     message.Map,
                     message.BattleIndex,
                     out _,
-                    out string activationDiagnostics))
+                    out activationDiagnostics))
             {
                 ModLogger.Info(
                     "CoopPreMissionTopologyNetworkComponent: allowing LoadMission after pre-mission contract activation. " +
@@ -151,11 +167,13 @@ namespace CoopSpectator.Network
                 return false;
             }
 
-            if (CoopPreMissionTopologyRuntimeState.TryActivateForMissionLoad(
+            bool navalLoad = message.GameType == CoopOpenSeaOpening.DuelGameModeId;
+            string activationDiagnostics = "waiting-for-naval-load";
+            if (!navalLoad && CoopPreMissionTopologyRuntimeState.TryActivateForMissionLoad(
                     message.Map,
                     message.BattleIndex,
                     out _,
-                    out string activationDiagnostics))
+                    out activationDiagnostics))
             {
                 ModLogger.Info(
                     "CoopPreMissionTopologyNetworkComponent: allowing InitializeCustomGame after pre-mission contract activation. " +
@@ -223,7 +241,8 @@ namespace CoopSpectator.Network
                 string.Equals(
                     gameType,
                     CoopGameModeIds.CoopHideoutNight,
-                    StringComparison.OrdinalIgnoreCase);
+                    StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(gameType, CoopOpenSeaOpening.DuelGameModeId, StringComparison.Ordinal);
             return isCoopBattleRuntime ||
                    SceneRuntimeClassifier.IsCampaignBattleScene(runtimeScene) ||
                    SceneRuntimeClassifier.IsVillageBattleScene(runtimeScene);
@@ -407,12 +426,21 @@ namespace CoopSpectator.Network
                 }
             }
 
+            // An automatic naval start has an exact prepared topology before native
+            // open. Its ship IDs only exist once the new arena has deployed the fleet.
+            bool manifestPending = preparedBattleIndex.HasValue &&
+                CoopOpenSeaOpening.IsNavalScenario(message.ScenarioContext?.ScenarioKind);
             try
             {
+                if (!manifestPending && !TrySendNavalManifest(peer, message))
+                    return false;
                 GameNetwork.BeginModuleEventAsServer(peer);
                 GameNetwork.WriteMessage(message);
                 GameNetwork.EndModuleEventAsServer();
-                _lastSentContractKeyByPeerIndex[peer.Index] = contractKey;
+                if (manifestPending)
+                    _lastSentContractKeyByPeerIndex.Remove(peer.Index);
+                else
+                    _lastSentContractKeyByPeerIndex[peer.Index] = contractKey;
                 ModLogger.Info(
                     "CoopPreMissionTopologyNetworkComponent: sent pre-mission contract. " +
                     "Peer=" + (peer.UserName ?? peer.Index.ToString()) +
@@ -454,6 +482,14 @@ namespace CoopSpectator.Network
 
             lock (_pendingLoadSync)
             {
+                if (pending.GameType == CoopOpenSeaOpening.DuelGameModeId &&
+                    _pendingClientMissionLoad?.GameType == pending.GameType &&
+                    _pendingClientMissionLoad.BattleIndex == pending.BattleIndex &&
+                    string.Equals(_pendingClientMissionLoad.Map, pending.Map, StringComparison.OrdinalIgnoreCase))
+                {
+                    return;
+                }
+
                 _pendingClientMissionLoad = pending;
             }
         }
@@ -469,26 +505,41 @@ namespace CoopSpectator.Network
             if (pending == null)
                 return;
 
+            bool navalLoad = pending.GameType == CoopOpenSeaOpening.DuelGameModeId;
+            CoopPreMissionTopologyContract navalTopology = null;
+            bool preparedNavalLoad = navalLoad && CoopPreMissionTopologyRuntimeState.TryPeekNavalMissionLoad(
+                pending.Map, pending.BattleIndex, out navalTopology);
+            double timeoutSeconds = preparedNavalLoad
+                ? CoopCampaignMissionLifecycle.NativeTransitionTimeoutSeconds
+                : PendingLoadTimeoutSeconds;
             DateTime nowUtc = DateTime.UtcNow;
-            if (nowUtc - pending.QueuedUtc >
-                TimeSpan.FromSeconds(PendingLoadTimeoutSeconds))
+            if (nowUtc - pending.QueuedUtc > TimeSpan.FromSeconds(timeoutSeconds))
             {
-                ClearPendingClientMissionLoad("pre-mission-contract-timeout");
-                AbortPendingClientMissionLoad(
-                    pending,
-                    "matching pre-mission topology contract did not arrive within " +
-                    PendingLoadTimeoutSeconds.ToString("0") + " seconds");
+                if (ClearPendingClientMissionLoad("pre-mission-contract-timeout", pending))
+                {
+                    string reason = preparedNavalLoad ? "prepared naval transition did not become ready within " :
+                        "matching pre-mission topology contract did not arrive within ";
+                    AbortPendingClientMissionLoad(pending, reason + timeoutSeconds.ToString("0") + " seconds");
+                }
                 return;
             }
 
             if (nowUtc < pending.NotBeforeUtc)
                 return;
 
-            if (!CoopPreMissionTopologyRuntimeState.TryActivateForMissionLoad(
+            string activationDiagnostics = string.Empty;
+            if (navalLoad)
+            {
+                // The received topology and ship IDs belong to the next mission.
+                // Keep the previous mission's active topology until it has retired.
+                if (!preparedNavalLoad || Mission.Current != null)
+                    return;
+            }
+            else if (!CoopPreMissionTopologyRuntimeState.TryActivateForMissionLoad(
                     pending.Map,
                     pending.BattleIndex,
                     out _,
-                    out string activationDiagnostics))
+                    out activationDiagnostics))
             {
                 return;
             }
@@ -503,11 +554,21 @@ namespace CoopSpectator.Network
                 return;
             }
 
+            if (navalLoad && !TryGetNavalManifest(navalTopology, out _, out _))
+                return;
+
             lock (_pendingLoadSync)
             {
                 if (!ReferenceEquals(
                         _pendingClientMissionLoad,
                         pending))
+                {
+                    return;
+                }
+
+                if (navalLoad && (Mission.Current != null ||
+                    GameStateManager.Current?.ActiveState is MissionState ||
+                    !CoopPreMissionTopologyRuntimeState.TryActivateNavalMissionLoad(navalTopology, out activationDiagnostics)))
                 {
                     return;
                 }
@@ -554,12 +615,14 @@ namespace CoopSpectator.Network
             }
         }
 
-        private void ClearPendingClientMissionLoad(string source)
+        private bool ClearPendingClientMissionLoad(string source, PendingClientMissionLoad expected = null)
         {
             PendingClientMissionLoad previous;
             lock (_pendingLoadSync)
             {
                 previous = _pendingClientMissionLoad;
+                if (expected != null && !ReferenceEquals(previous, expected))
+                    return false;
                 _pendingClientMissionLoad = null;
             }
 
@@ -571,6 +634,8 @@ namespace CoopSpectator.Network
                     " Map=" + previous.Map +
                     " BattleIndex=" + previous.BattleIndex + ".");
             }
+
+            return previous != null;
         }
 
         private static bool IsSupportedClientLobbyState(object activeState)

@@ -1834,8 +1834,7 @@ function Invoke-CoopContracts {
                 'run', '--project', $projectPath,
                 '--configuration', 'Release',
                 '--property:CoopCompileOnly=true',
-                ('--property:CoopCompileOutputRoot=' + $contractBuildRoot),
-                '--nologo'
+                ('--property:CoopCompileOutputRoot=' + $contractBuildRoot)
             )
             $execution = Invoke-CoopExternal -Executable $dotnetCommand.Source -Arguments $arguments -LogPath $logPath
             $outcome = if ($execution.ExitCode -eq 0) { 'Pass' } else { 'AssertionFailed' }

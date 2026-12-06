@@ -106,7 +106,56 @@ internal static class MissionLifecycleTests
         CapacityAndReplay();
         AppliedResultClose();
         QueuedStageDuringClose();
+        IndependentBattleAfterCampaignReturn();
         Console.WriteLine("Campaign mission lifecycle assertions passed: " + _count);
+    }
+
+    private static void IndependentBattleAfterCampaignReturn()
+    {
+        var lifecycle = new CoopCampaignMissionLifecycle(Session, 30);
+        var raid = Battle("naval-raid:opening-one", 1);
+        var firstStart = lifecycle.Step(raid, Idle(1), 0);
+        Is(firstStart, CoopCampaignMissionAction.StartBattle, "start independent naval raid");
+        var firstActive = Active(2, CoopCampaignObservedMissionKind.Battle, "first", firstStart.Command, raid.BattleKey);
+        firstActive.CompletedBattleKey = raid.BattleKey;
+        Is(lifecycle.Step(raid, firstActive, 1), CoopCampaignMissionAction.Wait, "published raid awaits campaign acknowledgement");
+        var returned = Map(2); returned.AftermathApplied = true; returned.AppliedBattleKey = raid.BattleKey;
+        firstActive.Sequence++;
+        Is(lifecycle.Step(returned, firstActive, 2), CoopCampaignMissionAction.EndBattle, "close the applied naval raid");
+        var firstCompletion = Idle(4); firstCompletion.CompletedBattleKey = raid.BattleKey;
+        var mapStart = lifecycle.Step(returned, firstCompletion, 3);
+        Is(mapStart, CoopCampaignMissionAction.StartMap, "return to the campaign between unrelated battles");
+        var activeMap = Active(5, CoopCampaignObservedMissionKind.Map, "returned-map", mapStart.Command);
+        Is(lifecycle.Step(returned, activeMap, 4), CoopCampaignMissionAction.Wait, "server confirms the returned campaign map");
+
+        var next = Battle("coastal-fleet:opening-two", 3);
+        activeMap.Sequence++;
+        var mapClose = lifecycle.Step(next, activeMap, 5);
+        Is(mapClose, CoopCampaignMissionAction.EndMap, "the new encounter can leave the returned map on the same server");
+        Check(mapClose.MissionInstance == "returned-map" && mapClose.BattleKey == next.BattleKey,
+            "the new encounter cannot reuse the first mission identity");
+        var secondStart = lifecycle.Step(next, Idle(7), 6);
+        Is(secondStart, CoopCampaignMissionAction.StartBattle, "the next encounter does not need a new acknowledgement for the old result");
+        Check(secondStart.BattleKey == next.BattleKey && secondStart.Command > mapClose.Command,
+            "the same server starts the new exact battle once");
+        var secondActive = Active(8, CoopCampaignObservedMissionKind.Battle, "second", secondStart.Command, next.BattleKey);
+        Is(lifecycle.Step(next, secondActive, 7), CoopCampaignMissionAction.Wait, "the second mission takes ownership");
+        Is(lifecycle.Step(returned, firstCompletion, 8), CoopCampaignMissionAction.Wait,
+            "a delayed completion sample from the first battle cannot disturb the second");
+        secondActive.Sequence++;
+        secondActive.CompletedBattleKey = next.BattleKey;
+        var delayedAck = Map(4); delayedAck.AftermathApplied = true; delayedAck.AppliedBattleKey = raid.BattleKey;
+        Is(lifecycle.Step(delayedAck, secondActive, 9), CoopCampaignMissionAction.Wait,
+            "even a fresh acknowledgement for the old result cannot close the new battle");
+        var acknowledged = Map(5); acknowledged.AftermathApplied = true; acknowledged.AppliedBattleKey = next.BattleKey;
+        secondActive.Sequence++;
+        var close = lifecycle.Step(acknowledged, secondActive, 10);
+        Is(close, CoopCampaignMissionAction.EndBattle, "the second battle can close with its own result");
+        Check(close.MissionInstance == "second" && close.BattleKey == next.BattleKey,
+            "second close binds the current identity");
+        var secondCompletion = Idle(11); secondCompletion.CompletedBattleKey = next.BattleKey;
+        Is(lifecycle.Step(acknowledged, secondCompletion, 11), CoopCampaignMissionAction.StartMap,
+            "the same server returns to campaign again");
     }
 
     private static void AppliedResultClose()
@@ -166,7 +215,7 @@ internal static class MissionLifecycleTests
             Check(CoopCampaignMissionClosePolicy.Select(missing != 0, missing != 1, missing != 2, missing != 3,
                 true, missing != 4, missing == 5) == CoopCampaignMissionCloseRoute.Unavailable,
                 "native-ended close rejects missing readiness/owner/lobby/continuation or existing Ending " + missing);
-        foreach (string scenario in new[] { "field", "village", "siege", "sally-out", "siege-ambush", "relief", "lords-hall", "hideout-day", "hideout-night" })
+        foreach (string scenario in new[] { "field", "village", "siege", "sally-out", "siege-ambush", "relief", "lords-hall", "hideout-day", "hideout-night", "open-sea" })
         {
             var lifecycle = new CoopCampaignMissionLifecycle(Session, 30);
             var battle = Battle("native-ended-" + scenario, 1);

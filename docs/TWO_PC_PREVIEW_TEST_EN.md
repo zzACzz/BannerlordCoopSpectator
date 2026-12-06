@@ -1,5 +1,13 @@
 # Warhost campaign-map replica — development testing instructions
 
+Use `Client/Launch-CoopCampaign.cmd` on the host PC. Choose **B** for land
+campaign tests or **N** for War Sails. Start the dedicated server from the
+campaign's **Coop Dedicated Server** menu, then enter the encounter from its
+ordinary campaign menu. Check that the host joins automatically, can select
+and control a fighter, and returns to the campaign after the result. Keep the
+server open and repeat with another battle. Use the installed Native version
+recorded in this archive's `MANIFEST.json` on both PCs.
+
 Source update2026-10-31 (b34; two-PC acceptance still pending):
 a newly built candidate prepares server SandBox/SandBoxCore directory links to
 the HOST's running game before starting the dedicated process. No manual resource
@@ -53,9 +61,9 @@ version labels remain v0.3.2; identify this exact preview by MANIFEST.json and
 its SHA-256 hashes. All roles must use this same archive. Do not mix public
 v0.3.2, an older preview, or individual DLLs from different packages.
 
-Built against the locally tested Bannerlord Native v1.4.8 installation. Use the
-same game version on both PCs and a compatible, already working dedicated-server
-installation. Other game versions and other mods are not validated by this archive.
+Use the same game version on both PCs and a compatible, already working
+dedicated-server installation. Other game versions and other mods are outside
+the scope of this preview.
 
 ## Install with campaign, dedicated server and multiplayer closed
 
@@ -77,22 +85,19 @@ base game's Native, SandBoxCore, SandBox or Multiplayer folders.
 
 ## Normal startup — no console command or environment setup required
 
-1. On the HOST PC, launch Bannerlord campaign with CoopSpectator enabled and
-   load a TEST save with the intended base/War Sails content. Enable official
-   NavalDLC in the campaign for a War Sails test. Dismiss the shader notice if shown. Choose No if asked to
-   enter Safe Mode, so the mod remains enabled.
+1. On the HOST PC, run the supplied `Client/Launch-CoopCampaign.cmd` and choose
+   **B** for the base game or **N** for War Sails. Load a test save made with
+   that profile. Choose No if asked to enter Safe Mode, so the mod remains enabled.
 2. Start the dedicated server using the campaign's Coop Dedicated Server menu.
    Leave the campaign open. Once the server is ready and the host is on the
    global map, the server automatically starts the map-replica mission.
-3. Start modded multiplayer using the supplied BAT on BOTH PCs. Steam must be
-   running normally under the same Windows user as the game. The same-PC host
-   launcher can detect its running campaign profile. On the REMOTE PC, choose
-   the SAME profile when prompted:1=Base,2=War Sails. The BAT also accepts
-   --base or --naval. A content-profile mismatch is a failed setup; correct it
-   before testing battles. Never suppress the mismatch or mix individual files.
-4. Complete the game's Login screen and connect BOTH multiplayer clients to the
-   same server (for example AC_COOP). The HOST must join in multiplayer too:
-   the campaign window is not the host's multiplayer participant.
+3. On the GUEST PC, start modded multiplayer using the supplied BAT in the
+   game root. Steam must be running under the same Windows user as the game.
+   Pass `--base` or `--naval` to match the host's campaign profile. A profile
+   mismatch must be corrected before testing battles.
+4. The guest completes login and joins the host's server. Keep the host in its
+   existing campaign window. That window joins automatically when the host
+   starts a supported battle from the campaign encounter menu.
 5. The map replica should appear without coop.map_prototype_start. It follows
    the host camera by default. WASD/arrows, wheel or right-mouse camera movement
    temporarily detaches it; Return to host camera resumes following.
@@ -126,18 +131,19 @@ Standalone servers started outside the campaign are not adopted automatically.
   remain controlled by the host; voting is not included.
 - Send troops: compare changing auto-battle counts, result and rewards. Check
   plain column hints locally. Client controls must not advance the simulation.
-- Manual battle: start a small field encounter in the campaign. In the HOST
-  MULTIPLAYER window select the commander/host role and finish deployment, then
-  unpause the pre-battle hold. The H shortcut advances the applicable stage;
-  check the stage after each press. Pressing H in campaign does not start the
-  multiplayer armies. Other players select their own troops in multiplayer.
+- Manual battle: start a small field encounter from the campaign. After
+  automatic entry, select the commander in the host's existing window and
+  complete deployment. Use H at the applicable mission stage. The guest picks
+  a side and fighter independently in their connected multiplayer window.
 - Finish the multiplayer battle and let the campaign apply its results. The
   server should return automatically to the replica, including prisoners and
   loot where applicable. Players inspect independently and see host changes.
   On BOTH clients, inspect prisoners and equipment, then loot including shields
   and modified items; check appearance, counts and tooltips. Complete the host's
   screens and verify camera movement/detach/return after the map comes back.
-- Repeat a second battle without restarting. Then test village, siege assault,
+- Repeat a second battle without restarting or asking the guest to rejoin.
+  Confirm the guest follows the campaign replica between the two encounters.
+  Then test village, siege assault,
   citadel (selected cohort only), siege ambush withdrawal and save reload while
   server/clients remain connected. Report exactly which scenario failed.
 - For the reported siege freeze, use khuzait_city_b if available, approximately
@@ -157,8 +163,8 @@ irreplaceable campaign saves for the first tests.
 
 Do not continue fighting a separate campaign copy while multiplayer is waiting.
 Record the time, map/encounter, visible phase and actions on each PC. Retain logs
-from the same attempt: HOST campaign + dedicated server + HOST multiplayer, and
-REMOTE multiplayer. Include rgl_log, rgl_log_errors and watchdog logs and a
+from the same attempt: host campaign window, dedicated server and guest
+multiplayer window. Include rgl_log, rgl_log_errors and watchdog logs and a
 screenshot of the symptom. Include the preview name/hash; v0.3.2 alone is ambiguous.
 Do not send authentication tokens, server passwords or private configuration files.
 

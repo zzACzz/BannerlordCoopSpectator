@@ -2042,6 +2042,7 @@ namespace CoopSpectator.Infrastructure
             }
 
             BattleSideEnum payloadSide = ResolveCreateAgentPayloadBattleSide(createAgent.TeamIndex);
+            bool requireExactPayloadSide = CoopMissionSpawnLogic.IsClientRaidSideReversed(Mission.Current);
             bool payloadMounted = createAgent.MountAgentIndex >= 0 || HasMountEquipment(createAgent.SpawnEquipment);
             string payloadCharacterId = createAgent.Character?.StringId;
             string payloadMissionWeaponLayout = ExactCreateAgentPayloadDiagnostics.BuildMissionEquipmentWeaponLayoutSummary(createAgent.MissionEquipment);
@@ -2049,7 +2050,7 @@ namespace CoopSpectator.Infrastructure
             List<RosterEntryState> sideEntries = runtimeState.EntriesById.Values
                 .Where(entryState =>
                     entryState != null &&
-                    (payloadSide == BattleSideEnum.None || DoesEntryMatchSide(entryState, payloadSide)))
+                    ((!requireExactPayloadSide && payloadSide == BattleSideEnum.None) || DoesEntryMatchSide(entryState, payloadSide)))
                 .ToList();
             if (sideEntries.Count == 0)
             {
@@ -2225,19 +2226,7 @@ namespace CoopSpectator.Infrastructure
         }
 
         private static BattleSideEnum ResolveCreateAgentPayloadBattleSide(int teamIndex)
-        {
-            Team missionTeam = Mission.MissionNetworkHelper.GetTeamFromTeamIndex(teamIndex);
-            if (missionTeam != null && missionTeam.Side != BattleSideEnum.None)
-                return missionTeam.Side;
-
-            if (teamIndex == 0)
-                return BattleSideEnum.Attacker;
-
-            if (teamIndex == 1)
-                return BattleSideEnum.Defender;
-
-            return BattleSideEnum.None;
-        }
+            => CoopMissionSpawnLogic.ResolveCreateAgentPayloadBattleSide(teamIndex);
 
         private static bool DoesEntryMatchSide(RosterEntryState entryState, BattleSideEnum side)
         {

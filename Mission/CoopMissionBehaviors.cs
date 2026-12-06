@@ -3660,7 +3660,7 @@ namespace CoopSpectator.MissionBehaviors
     /// <summary>
     /// Серверна логіка: заглушка для майбутнього спавну гравців (етап 3.4), логування peer/spawn для Етапу 3.3. Варіант A: читає battle_roster.json.
     /// </summary>
-    public sealed class CoopMissionSpawnLogic : MissionLogic
+    public sealed partial class CoopMissionSpawnLogic : MissionLogic
     {
         // Direct/manual SpawnAgent-based player spawn is intentionally retired.
         // Proven-good path is coop authority + vanilla TDM/SpawningBehaviorBase spawn.
@@ -4431,7 +4431,7 @@ namespace CoopSpectator.MissionBehaviors
             public Dictionary<DrivenProperty, float> MountDrivenPropertyAccumulatedScales { get; } = new Dictionary<DrivenProperty, float>();
         }
 
-        private sealed class MaterializedBattleResultEntryRuntimeState
+        private sealed class MaterializedBattleResultEntryRuntimeState : ICoopBattleResultEntryIdentity
         {
             public string EntryId { get; set; }
             public string SideId { get; set; }
@@ -9019,14 +9019,14 @@ namespace CoopSpectator.MissionBehaviors
             else if (string.Equals(entryState.SideId, "defender", StringComparison.OrdinalIgnoreCase))
                 entrySide = BattleSideEnum.Defender;
 
+            BattleSideEnum campaignSide = ResolveClientCampaignSide(agent);
             if (entrySide != BattleSideEnum.None &&
-                agent.Team != null &&
-                agent.Team.Side != BattleSideEnum.None &&
-                agent.Team.Side != entrySide)
+                campaignSide != BattleSideEnum.None &&
+                campaignSide != entrySide)
             {
                 rejectionReason = ExperimentalFeatures.EnableExactBattleAgentContractDiagnostics
                     ? "current-agent-side-mismatch" +
-                      "|AgentSide=" + agent.Team.Side +
+                      "|AgentCampaignSide=" + campaignSide +
                       "|EntrySide=" + entrySide
                     : "current-agent-side-mismatch";
                 return false;
@@ -14186,14 +14186,16 @@ namespace CoopSpectator.MissionBehaviors
             if (_exactNativeClientVisualOverlayEntryIdByAgentIndex.TryGetValue(agent.Index, out string cachedEntryId) &&
                 !string.IsNullOrWhiteSpace(cachedEntryId))
             {
-                if (BattleSnapshotRuntimeState.GetEntryState(cachedEntryId) != null)
+                var cachedEntry = BattleSnapshotRuntimeState.GetEntryState(cachedEntryId);
+                if (cachedEntry != null && DoesFlippedRaidEntryMatchAgent(agent, cachedEntry))
                     return cachedEntryId;
 
                 _exactNativeClientVisualOverlayEntryIdByAgentIndex.Remove(agent.Index);
             }
 
             if (ExactCampaignArmyBootstrap.TryGetEntryId(agent, out string originEntryId) &&
-                !string.IsNullOrWhiteSpace(originEntryId))
+                !string.IsNullOrWhiteSpace(originEntryId) &&
+                DoesFlippedRaidEntryMatchAgent(agent, BattleSnapshotRuntimeState.GetEntryState(originEntryId)))
             {
                 _exactNativeClientVisualOverlayEntryIdByAgentIndex[agent.Index] = originEntryId;
                 _materializedArmyEntryIdByAgentIndex[agent.Index] = originEntryId;
@@ -14202,7 +14204,8 @@ namespace CoopSpectator.MissionBehaviors
 
             if (_materializedArmyEntryIdByAgentIndex.TryGetValue(agent.Index, out string trackedEntryId) &&
                 !string.IsNullOrWhiteSpace(trackedEntryId) &&
-                BattleSnapshotRuntimeState.GetEntryState(trackedEntryId) != null)
+                BattleSnapshotRuntimeState.GetEntryState(trackedEntryId) is RosterEntryState trackedEntry &&
+                DoesFlippedRaidEntryMatchAgent(agent, trackedEntry))
             {
                 _exactNativeClientVisualOverlayEntryIdByAgentIndex[agent.Index] = trackedEntryId;
                 _materializedArmyEntryIdByAgentIndex[agent.Index] = trackedEntryId;
@@ -14216,7 +14219,8 @@ namespace CoopSpectator.MissionBehaviors
                 return uniqueHeroEntryId;
             }
 
-            if (TryResolveLocalPeerAuthoritativeEntryIdForClientVisualOverlay(agent, out string localAuthoritativeEntryId))
+            if (TryResolveLocalPeerAuthoritativeEntryIdForClientVisualOverlay(agent, out string localAuthoritativeEntryId) &&
+                DoesFlippedRaidEntryMatchAgent(agent, BattleSnapshotRuntimeState.GetEntryState(localAuthoritativeEntryId)))
             {
                 _exactNativeClientVisualOverlayEntryIdByAgentIndex[agent.Index] = localAuthoritativeEntryId;
                 _materializedArmyEntryIdByAgentIndex[agent.Index] = localAuthoritativeEntryId;
@@ -14275,7 +14279,7 @@ namespace CoopSpectator.MissionBehaviors
 
             EnsureClientExactCampaignVisualOverlayQueuesBuilt();
             return _exactNativeClientVisualOverlayEntryQueuesByAssignmentKey.ContainsKey(
-                BuildClientExactCampaignVisualOverlayAssignmentKey(agent.Team.Side, troopId));
+                BuildClientExactCampaignVisualOverlayAssignmentKey(ResolveClientCampaignSide(agent), troopId));
         }
 
         private static bool TryResolveQueuedClientExactCampaignVisualOverlayEntryId(Agent agent, out string entryId)
@@ -14295,7 +14299,7 @@ namespace CoopSpectator.MissionBehaviors
                 return false;
 
             EnsureClientExactCampaignVisualOverlayQueuesBuilt();
-            string assignmentKey = BuildClientExactCampaignVisualOverlayAssignmentKey(agent.Team.Side, troopId);
+            string assignmentKey = BuildClientExactCampaignVisualOverlayAssignmentKey(ResolveClientCampaignSide(agent), troopId);
             if (!_exactNativeClientVisualOverlayEntryQueuesByAssignmentKey.TryGetValue(assignmentKey, out Queue<string> entryQueue) ||
                 entryQueue == null)
             {
@@ -16872,7 +16876,7 @@ namespace CoopSpectator.MissionBehaviors
                 if (ExactCampaignCommanderDeploymentRuntime.IsDeploymentPhaseBlockingBattleStart(mission))
                 {
                     HashSet<BattleSideEnum> activeCommanderDeploymentSides =
-                        CollectActiveSiegeAmbushCommanderDeploymentSides(mission);
+                        CollectActiveSiegeCommanderDeploymentSides(mission);
                     bool forcedAutoDeploy =
                         ExactCampaignCommanderDeploymentRuntime.TryForceFinishForBattleStartRequest(
                             mission,
@@ -16991,6 +16995,8 @@ namespace CoopSpectator.MissionBehaviors
                 "bridge-file start battle request from " + (requestSource ?? "unknown"),
                 mission,
                 allowRegression: false);
+            if (ExactCampaignSiegeAssaultWithDeploymentRuntime.ShouldUseDedicatedWallDeployment(mission))
+                ExactSiegeAmbushDeploymentControllerPatch.ReleaseBattleAgentHold(mission, requestSource);
             mission
                 .GetMissionBehavior<CoopExactCampaignSiegeAmbushMissionController>()
                 ?.EnsureBattleLifecycleActivated(
@@ -17003,7 +17009,7 @@ namespace CoopSpectator.MissionBehaviors
                     (requestSource ?? "unknown"));
         }
 
-        private static HashSet<BattleSideEnum> CollectActiveSiegeAmbushCommanderDeploymentSides(
+        private static HashSet<BattleSideEnum> CollectActiveSiegeCommanderDeploymentSides(
             Mission mission)
         {
             var activeSides = new HashSet<BattleSideEnum>();
@@ -17014,7 +17020,8 @@ namespace CoopSpectator.MissionBehaviors
                 BattleSnapshotRuntimeState.GetScenarioContext() ??
                 BattleSnapshotRuntimeState.GetCurrent()?.ScenarioContext ??
                 BattleSnapshotRuntimeState.GetState()?.ScenarioContext;
-            if (!SiegeAmbushScenarioContract.IsSiegeAmbushScenario(scenarioContext))
+            if (!SiegeAmbushScenarioContract.IsSiegeAmbushScenario(scenarioContext) &&
+                !ExactCampaignSiegeAssaultWithDeploymentRuntime.ShouldUseDedicatedWallDeployment(mission))
                 return activeSides;
 
             foreach (NetworkCommunicator peer in GameNetwork.NetworkPeers)
@@ -20538,10 +20545,15 @@ namespace CoopSpectator.MissionBehaviors
 
             if (useFullNativeSiegeArmySpawnRuntime)
             {
-                if (!ExactCampaignArmyBootstrap.TryStartNativeInitialSpawners(
+                bool nativeInitialSpawnStarted =
+                    ExactCampaignSiegeAssaultWithDeploymentRuntime.ShouldUseDedicatedWallDeployment(mission)
+                    ? ExactCampaignSiegeAssaultWithDeploymentRuntime.TryAuthorizeNativeWallDeployment(
+                        mission, out string nativeStartDiagnostics)
+                    : ExactCampaignArmyBootstrap.TryStartNativeInitialSpawners(
                         mission,
                         source + " full-native-initial-armies",
-                        out string nativeStartDiagnostics))
+                        out nativeStartDiagnostics);
+                if (!nativeInitialSpawnStarted)
                 {
                     DateTime nowUtc = DateTime.UtcNow;
                     if (nowUtc >= _nextExactSceneMaterializationDeferLogUtc)
@@ -25989,61 +26001,12 @@ namespace CoopSpectator.MissionBehaviors
                 return;
             }
 
-            string weaponItemId = ResolveCombatEventWeaponItemId(normalizedAffectorAgent, attackerWeapon);
-            string campaignWeaponItemId = ResolveCombatEventCampaignWeaponItemId(weaponItemId);
-            ResolveCombatEventCaptainIdentity(
-                normalizedAffectorAgent,
-                attackerEntry,
-                out string captainHeroId,
-                out string captainCharacterId,
-                out string captainOriginalCharacterId);
-            string commanderHeroId = ResolveCombatEventCommanderHeroId(normalizedAffectorAgent, attackerEntry);
-            string attackerCharacterId;
-            string attackerOriginalCharacterId;
-            ResolveBattleResultCharacterIds(normalizedAffectorAgent, attackerEntry, out attackerCharacterId, out attackerOriginalCharacterId);
-            string victimCharacterId;
-            string victimOriginalCharacterId;
-            ResolveBattleResultCharacterIds(affectedAgent, victimEntry, out victimCharacterId, out victimOriginalCharacterId);
-            float hitPointRatio = affectedAgent.HealthLimit > 0f
-                ? Math.Max(0f, Math.Min(Math.Max(0f, damagedHp), affectedAgent.HealthLimit) / Math.Max(1f, affectedAgent.HealthLimit))
-                : 0f;
-
-            _materializedBattleResultCombatEvents.Add(new CoopBattleResultBridgeFile.BattleResultCombatEventSnapshot
-            {
-                AttackerEntryId = attackerEntryId,
-                AttackerSideId = attackerEntry?.SideId,
-                AttackerPartyId = attackerEntry?.PartyId,
-                AttackerCharacterId = attackerCharacterId,
-                AttackerOriginalCharacterId = attackerOriginalCharacterId,
-                WeaponItemId = weaponItemId,
-                CampaignWeaponItemId = campaignWeaponItemId,
-                CaptainHeroId = captainHeroId,
-                CaptainCharacterId = captainCharacterId,
-                CaptainOriginalCharacterId = captainOriginalCharacterId,
-                CommanderHeroId = commanderHeroId,
-                VictimEntryId = victimEntryId,
-                VictimSideId = victimEntry?.SideId,
-                VictimPartyId = victimEntry?.PartyId,
-                VictimCharacterId = victimCharacterId,
-                VictimOriginalCharacterId = victimOriginalCharacterId,
-                WeaponSkillHint = ResolveCombatEventSkillHint(attackerWeapon, affectorAgent, isSiegeEngineHit),
-                WeaponClassHint = ResolveCombatEventWeaponClassHint(attackerWeapon),
-                IsBlocked = isBlocked,
-                IsSiegeEngineHit = isSiegeEngineHit,
-                IsTeamKill = normalizedAffectorAgent.Team != null && normalizedAffectorAgent.Team == affectedAgent.Team,
-                IsFatal = false,
-                IsAttackerMounted = normalizedAffectorAgent.MountAgent != null,
-                IsAttackerUnderCommand = ResolveCombatEventIsAttackerUnderCommand(normalizedAffectorAgent, attackerEntry, commanderHeroId),
-                IsHorseCharge = collisionData.IsHorseCharge,
-                IsSneakAttack = collisionData.IsSneakAttack,
-                Damage = Math.Max(0f, damagedHp),
-                HitDistance = Math.Max(0f, hitDistance),
-                MovementSpeedBonus = Math.Max(0f, collisionData.MovementSpeedDamageModifier),
-                HitPointRatio = hitPointRatio,
-                ShotDifficulty = Math.Max(0f, shotDifficulty),
-                MissionTime = normalizedAffectorAgent.Mission.CurrentTime
-            });
+            _materializedBattleResultCombatEvents.Add(CaptureBattleResultCombatEvent(
+                affectedAgent, affectorAgent, attackerWeapon, isBlocked, isSiegeEngineHit,
+                in blow, in collisionData, damagedHp, hitDistance, shotDifficulty,
+                attackerEntry, attackerEntryId, victimEntry, victimEntryId));
         }
+
 
         private static void TryTrackMaterializedBattleResultRemoval(Agent affectedAgent, Agent affectorAgent, AgentState agentState)
         {
@@ -26491,7 +26454,7 @@ namespace CoopSpectator.MissionBehaviors
             return state;
         }
 
-        private static Agent NormalizeBattleResultCombatAffectorAgent(Agent affectorAgent)
+        internal static Agent NormalizeBattleResultCombatAffectorAgent(Agent affectorAgent)
         {
             if (affectorAgent == null)
                 return null;
@@ -26510,7 +26473,7 @@ namespace CoopSpectator.MissionBehaviors
 
         private static void ResolveBattleResultCharacterIds(
             Agent agent,
-            MaterializedBattleResultEntryRuntimeState entryState,
+            ICoopBattleResultEntryIdentity entryState,
             out string characterId,
             out string originalCharacterId)
         {
@@ -26557,10 +26520,11 @@ namespace CoopSpectator.MissionBehaviors
 
         private static void ResolveCombatEventCaptainIdentity(
             Agent affectorAgent,
-            MaterializedBattleResultEntryRuntimeState attackerEntry,
+            ICoopBattleResultEntryIdentity attackerEntry,
             out string captainHeroId,
             out string captainCharacterId,
-            out string captainOriginalCharacterId)
+            out string captainOriginalCharacterId,
+            Func<Agent, ICoopBattleResultEntryIdentity> resolveEntry = null)
         {
             captainHeroId = string.Empty;
             captainCharacterId = string.Empty;
@@ -26579,7 +26543,9 @@ namespace CoopSpectator.MissionBehaviors
             captainAgent = NormalizeBattleResultCombatAffectorAgent(captainAgent);
             if (captainAgent != null && !ReferenceEquals(captainAgent, affectorAgent))
             {
-                MaterializedBattleResultEntryRuntimeState captainEntry = TryGetMaterializedBattleResultEntryByAgent(captainAgent, out _);
+                ICoopBattleResultEntryIdentity captainEntry = resolveEntry == null
+                    ? TryGetMaterializedBattleResultEntryByAgent(captainAgent, out _)
+                    : resolveEntry(captainAgent);
                 captainHeroId = captainEntry?.HeroId ?? string.Empty;
                 ResolveBattleResultCharacterIds(captainAgent, captainEntry, out captainCharacterId, out captainOriginalCharacterId);
                 if (!string.IsNullOrWhiteSpace(captainHeroId) || !string.IsNullOrWhiteSpace(captainCharacterId))
@@ -26603,7 +26569,8 @@ namespace CoopSpectator.MissionBehaviors
 
         private static string ResolveCombatEventCommanderHeroId(
             Agent affectorAgent,
-            MaterializedBattleResultEntryRuntimeState attackerEntry)
+            ICoopBattleResultEntryIdentity attackerEntry,
+            Func<Agent, ICoopBattleResultEntryIdentity> resolveEntry = null)
         {
             Agent commanderAgent = null;
             try
@@ -26618,7 +26585,9 @@ namespace CoopSpectator.MissionBehaviors
             commanderAgent = NormalizeBattleResultCombatAffectorAgent(commanderAgent);
             if (commanderAgent != null)
             {
-                MaterializedBattleResultEntryRuntimeState commanderEntry = TryGetMaterializedBattleResultEntryByAgent(commanderAgent, out _);
+                ICoopBattleResultEntryIdentity commanderEntry = resolveEntry == null
+                    ? TryGetMaterializedBattleResultEntryByAgent(commanderAgent, out _)
+                    : resolveEntry(commanderAgent);
                 if (!string.IsNullOrWhiteSpace(commanderEntry?.HeroId))
                     return commanderEntry.HeroId;
             }
@@ -26632,7 +26601,7 @@ namespace CoopSpectator.MissionBehaviors
 
         private static bool ResolveCombatEventIsAttackerUnderCommand(
             Agent affectorAgent,
-            MaterializedBattleResultEntryRuntimeState attackerEntry,
+            ICoopBattleResultEntryIdentity attackerEntry,
             string commanderHeroId)
         {
             if (affectorAgent == null || string.IsNullOrWhiteSpace(commanderHeroId))
@@ -40942,6 +40911,15 @@ namespace CoopSpectator.MissionBehaviors
             if (mission == null || missionPeer == null || !GameNetwork.IsServer)
                 return false;
 
+            bool isWallDeployment =
+                ExactCampaignSiegeAssaultWithDeploymentRuntime.ShouldUseDedicatedWallDeployment(mission);
+            if (isWallDeployment &&
+                (!TryResolveCommanderDeploymentOrderLease(missionPeer.GetNetworkPeer(), out Team deploymentTeam, out _, out _) ||
+                 (requestedSide != BattleSideEnum.None && requestedSide != deploymentTeam.Side)))
+            {
+                return false;
+            }
+
             CoopBattlePhase currentPhase = CoopBattlePhaseRuntimeState.GetPhase();
             bool selectionApplied = false;
             if (requestedSide != BattleSideEnum.None || !string.IsNullOrWhiteSpace(troopOrEntryId))
@@ -40997,6 +40975,15 @@ namespace CoopSpectator.MissionBehaviors
                     authoritativeSide,
                     out deploymentLifecycleFinished,
                     out deploymentDiagnostics);
+            }
+
+            if (isWallDeployment && deploymentCompletionAccepted && !deploymentLifecycleFinished)
+            {
+                // A side that has claimed its deployment must confirm its own layout.
+                // For a solo commander Ready can finalize the unclaimed army as AI.
+                deploymentLifecycleFinished = ExactCampaignCommanderDeploymentRuntime.TryForceFinishForBattleStartRequest(
+                    mission, CollectActiveSiegeCommanderDeploymentSides(mission), out string wallFinishDiagnostics);
+                deploymentDiagnostics += " WallFinish={" + wallFinishDiagnostics + "}";
             }
 
             bool stillBlockingDeployment = ExactCampaignCommanderDeploymentRuntime.IsDeploymentPhaseBlockingBattleStart(mission);
@@ -41563,11 +41550,12 @@ namespace CoopSpectator.MissionBehaviors
             if (isLocalPeerAgent)
                 return false;
 
+            BattleSideEnum campaignSide = ResolveClientCampaignSide(agent);
             List<RosterEntryState> heroCandidates = runtimeState.EntriesById.Values
                 .Where(entryState =>
                     entryState != null &&
                     IsHeroEntryEligibleForExactPersonalPerks(entryState) &&
-                    DoesClientVisualOverlayEntryMatchAgentSide(entryState, agent.Team.Side) &&
+                    DoesClientVisualOverlayEntryMatchAgentSide(entryState, campaignSide) &&
                     DoesClientVisualOverlayEntryMatchAgentTroop(entryState, troopId))
                 .ToList();
             if (heroCandidates.Count == 0)
@@ -42038,11 +42026,39 @@ namespace CoopSpectator.MissionBehaviors
             }
         }
 
-        private static BattleSideEnum ResolveCreateAgentPayloadBattleSide(int teamIndex)
+        internal static bool IsClientRaidSideReversed(Mission mission)
+        {
+#if !COOPSPECTATOR_DEDICATED
+            return CoopOpenSeaDuelClient.ReversesSides(mission);
+#else
+            return false;
+#endif
+        }
+
+        private static BattleSideEnum ResolveClientCampaignSide(Agent agent)
+        {
+            BattleSideEnum side = agent?.Team?.Side ?? BattleSideEnum.None;
+#if !COOPSPECTATOR_DEDICATED
+            return CoopOpenSeaDuelClient.MapSelectionSide(agent?.Mission, side);
+#else
+            return side;
+#endif
+        }
+
+        internal static BattleSideEnum ResolveCreateAgentPayloadBattleSide(int teamIndex)
         {
             Team missionTeam = Mission.MissionNetworkHelper.GetTeamFromTeamIndex(teamIndex);
             if (missionTeam != null && missionTeam.Side != BattleSideEnum.None)
+            {
+#if !COOPSPECTATOR_DEDICATED
+                return CoopOpenSeaDuelClient.MapSelectionSide(missionTeam.Mission, missionTeam.Side);
+#else
                 return missionTeam.Side;
+#endif
+            }
+
+            if (IsClientRaidSideReversed(Mission.Current))
+                return BattleSideEnum.None;
 
             if (teamIndex == 0)
                 return BattleSideEnum.Attacker;
@@ -42067,6 +42083,10 @@ namespace CoopSpectator.MissionBehaviors
 
             return false;
         }
+
+        private static bool DoesFlippedRaidEntryMatchAgent(Agent agent, RosterEntryState entryState) =>
+            !IsClientRaidSideReversed(agent.Mission) ||
+            DoesClientVisualOverlayEntryMatchAgentSide(entryState, ResolveClientCampaignSide(agent));
 
         private static bool TryResolveKnownEntryIdForClientVisualOverlay(string candidateEntryId, out string entryId)
         {
@@ -42928,6 +42948,13 @@ namespace CoopSpectator.MissionBehaviors
                 return false;
             }
 
+            if (ExactCampaignSiegeAssaultWithDeploymentRuntime.ShouldUseDedicatedWallDeployment(mission) &&
+                !_hasMaterializedBattlefieldArmies)
+            {
+                diagnostics = "wall-deployment-armies-not-ready";
+                return false;
+            }
+
             BattleScenarioContextMessage scenarioContext =
                 BattleSnapshotRuntimeState.GetScenarioContext() ??
                 BattleSnapshotRuntimeState.GetCurrent()?.ScenarioContext ??
@@ -43136,6 +43163,9 @@ namespace CoopSpectator.MissionBehaviors
             if (agent == null || side == BattleSideEnum.None)
                 return false;
 
+            if (IsClientRaidSideReversed(agent.Mission))
+                return ResolveClientCampaignSide(agent) == side;
+
             if (_materializedArmySideByAgentIndex.TryGetValue(agent.Index, out BattleSideEnum trackedSide) &&
                 trackedSide == side)
             {
@@ -43228,13 +43258,24 @@ namespace CoopSpectator.MissionBehaviors
             if (agent == null)
                 return false;
 
-            if (TryResolveAuthoritativeTrackedEntryId(agent.Index, agent.Character?.StringId, out entryId))
+#if COOPSPECTATOR_DEDICATED
+            // Naval allocation is ship-local and does not follow the field
+            // assignment queue. Only its spawning owner knows this identity.
+            var naval = agent.Mission?.GetMissionBehavior<CoopSpectator.DedicatedServer.CoopOpenSeaDuelArena>();
+            if (GameNetwork.IsServer && naval != null)
+                return naval.TryResolveCrewEntry(agent, out entryId);
+#endif
+
+            BattleSideEnum expectedSide = IsClientRaidSideReversed(agent.Mission) ?
+                ResolveClientCampaignSide(agent) : BattleSideEnum.None;
+            if (TryResolveAuthoritativeTrackedEntryId(agent.Index, agent.Character?.StringId, expectedSide, out entryId))
             {
                 return true;
             }
 
             if (ExactCampaignArmyBootstrap.TryGetEntryId(agent, out string originEntryId) &&
-                !string.IsNullOrWhiteSpace(originEntryId))
+                !string.IsNullOrWhiteSpace(originEntryId) &&
+                DoesFlippedRaidEntryMatchAgent(agent, BattleSnapshotRuntimeState.GetEntryState(originEntryId)))
             {
                 entryId = originEntryId;
                 return true;
@@ -43248,11 +43289,14 @@ namespace CoopSpectator.MissionBehaviors
             if (TryResolveAuthoritativeTrackedEntryId(agent, out entryId))
                 return true;
 
+            if (agent == null)
+                return false;
+
             if (_exactNativeClientVisualOverlayEntryIdByAgentIndex.TryGetValue(agent.Index, out string clientOverlayEntryId) &&
                 !string.IsNullOrWhiteSpace(clientOverlayEntryId))
             {
                 RosterEntryState overlayEntryState = BattleSnapshotRuntimeState.GetEntryState(clientOverlayEntryId);
-                if (overlayEntryState != null &&
+                if (overlayEntryState != null && DoesFlippedRaidEntryMatchAgent(agent, overlayEntryState) &&
                     (DoesClientVisualOverlayEntryMatchAgentTroop(overlayEntryState, agent?.Character?.StringId) ||
                      ShouldPreserveStrictExactHeroEntryMapping(agent?.Index ?? -1, clientOverlayEntryId)))
                 {

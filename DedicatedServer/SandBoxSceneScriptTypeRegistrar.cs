@@ -162,7 +162,7 @@ namespace CoopSpectator.DedicatedServer
             }
         }
 
-        private static IDictionary<string, Type> GetRegisteredEngineTypesOrThrow()
+        internal static IDictionary<string, Type> GetRegisteredEngineTypesOrThrow()
         {
             PropertyInfo moduleTypesProperty = typeof(Managed).GetProperty(
                 "ModuleTypes",

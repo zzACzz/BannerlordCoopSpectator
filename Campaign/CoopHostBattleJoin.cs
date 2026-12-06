@@ -15,7 +15,7 @@ namespace CoopSpectator.Campaign
 #if HAS_GAMEMODE
     // Production ownership around the existing native lobby API adapter. Test
     // automation configuration/controllers are never enabled by this owner.
-    internal sealed class CoopHostBattleJoin
+    internal sealed partial class CoopHostBattleJoin
     {
         private readonly CoopCampaignMissionEnvelope _binding;
         private readonly string _password;
@@ -56,7 +56,11 @@ namespace CoopSpectator.Campaign
             _feedbackOwner = this;
         }
 
-        internal void Release() { _release = true; }
+        internal void Release()
+        {
+            _release = true;
+            RetireLobbyPresentation(_nativeLobby);
+        }
 
         internal void Tick(CoopHostBattleServerObservation server, double now)
         {
@@ -87,6 +91,8 @@ namespace CoopSpectator.Campaign
             _client = client;
             _nativeGame = Game.Current;
             _nativeLobby = activeLobby;
+            if (!TryInstallLobbyPresentationGuards())
+            { Failure = "native-lobby-presentation-type-unavailable"; return; }
             if (_login != null)
             {
                 if (!_login.IsCompleted || !_logins.Settled) return;

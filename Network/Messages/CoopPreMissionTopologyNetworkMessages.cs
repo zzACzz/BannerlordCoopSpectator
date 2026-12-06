@@ -9,6 +9,7 @@ namespace CoopSpectator.Network.Messages
     public sealed class CoopPreMissionTopologyContractMessage : GameNetworkMessage
     {
         public const int CurrentSchemaVersion = 3;
+        internal const int NavalSchemaVersion = 4;
         public const int MaxWallRatioCount = 16;
         public const int MaxSiegeEngineCountPerSide = 32;
 
@@ -50,7 +51,8 @@ namespace CoopSpectator.Network.Messages
             BattleScenarioContextMessage scenarioContext,
             string contractHash)
         {
-            SchemaVersion = CurrentSchemaVersion;
+            SchemaVersion = string.IsNullOrEmpty(scenarioContext?.NavalSceneBinding)
+                ? CurrentSchemaVersion : NavalSchemaVersion;
             BattleIndex = Clamp(battleIndex, -1, 15);
             BattleId = Normalize(battleId);
             RuntimeScene = Normalize(runtimeScene);
@@ -103,7 +105,8 @@ namespace CoopSpectator.Network.Messages
         {
             bool bufferReadValid = true;
             SchemaVersion = ReadIntFromPacket(SchemaVersionCompressionInfo, ref bufferReadValid);
-            if (!bufferReadValid || SchemaVersion != CurrentSchemaVersion) return false;
+            if (!bufferReadValid || (SchemaVersion != CurrentSchemaVersion && SchemaVersion != NavalSchemaVersion))
+                return false;
             BattleIndex = ReadIntFromPacket(BattleIndexCompressionInfo, ref bufferReadValid);
             BattleId = ReadStringFromPacket(ref bufferReadValid) ?? string.Empty;
             RuntimeScene = ReadStringFromPacket(ref bufferReadValid) ?? string.Empty;
@@ -129,6 +132,8 @@ namespace CoopSpectator.Network.Messages
                 ContentProfileId = ReadStringFromPacket(ref bufferReadValid) ?? string.Empty
             };
 
+            if (SchemaVersion == NavalSchemaVersion)
+                scenarioContext.NavalSceneBinding = ReadStringFromPacket(ref bufferReadValid);
             bool hasSiegeContext = ReadBoolFromPacket(ref bufferReadValid);
             if (hasSiegeContext)
             {
@@ -214,6 +219,8 @@ namespace CoopSpectator.Network.Messages
             WriteBoolToPacket(scenarioContext?.IsSiegeBattle == true);
             WriteStringToPacket(scenarioContext?.Source ?? string.Empty);
             WriteStringToPacket(scenarioContext?.ContentProfileId ?? string.Empty);
+            if (SchemaVersion == NavalSchemaVersion)
+                WriteStringToPacket(scenarioContext?.NavalSceneBinding ?? string.Empty);
 
             BattleSiegeContextMessage siegeContext = scenarioContext?.SiegeContext;
             WriteBoolToPacket(siegeContext != null);

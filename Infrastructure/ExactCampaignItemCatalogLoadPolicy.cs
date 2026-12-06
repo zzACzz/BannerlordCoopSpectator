@@ -1,5 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using System.Security.Cryptography;
+using System.Text;
 using System.Xml;
 
 namespace CoopSpectator.Infrastructure
@@ -68,7 +71,8 @@ namespace CoopSpectator.Infrastructure
             int selectedCount,
             int skippedExistingCount,
             int skippedDuplicateCount,
-            int skippedInvalidCount)
+            int skippedInvalidCount,
+            int skippedCampaignStoryBannerCount)
         {
             Document = document;
             CandidateCount = candidateCount;
@@ -76,6 +80,7 @@ namespace CoopSpectator.Infrastructure
             SkippedExistingCount = skippedExistingCount;
             SkippedDuplicateCount = skippedDuplicateCount;
             SkippedInvalidCount = skippedInvalidCount;
+            SkippedCampaignStoryBannerCount = skippedCampaignStoryBannerCount;
         }
 
         public XmlDocument Document { get; }
@@ -89,13 +94,24 @@ namespace CoopSpectator.Infrastructure
         public int SkippedDuplicateCount { get; }
 
         public int SkippedInvalidCount { get; }
+        public int SkippedCampaignStoryBannerCount { get; }
     }
 
     public static class ExactCampaignItemCatalogLoadPolicy
     {
+        private static readonly HashSet<string> CampaignStoryBannerItemIds =
+            new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+            {
+                "dragon_banner",
+                "dragon_banner_center",
+                "dragon_banner_dragonhead",
+                "dragon_banner_handle"
+            };
+
         public static ExactCampaignItemCatalogSelection SelectMissingItems(
             XmlDocument mergedItemsDocument,
-            Func<string, bool> isItemAlreadyLoaded)
+            Func<string, bool> isItemAlreadyLoaded,
+            bool excludeCampaignStoryBannerItems = false)
         {
             var selectedDocument = new XmlDocument();
             XmlElement selectedRoot = selectedDocument.CreateElement("Items");
@@ -106,6 +122,7 @@ namespace CoopSpectator.Infrastructure
             int skippedExistingCount = 0;
             int skippedDuplicateCount = 0;
             int skippedInvalidCount = 0;
+            int skippedCampaignStoryBannerCount = 0;
             var observedIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
             XmlElement sourceRoot = mergedItemsDocument?.DocumentElement;
@@ -118,7 +135,8 @@ namespace CoopSpectator.Infrastructure
                     selectedCount,
                     skippedExistingCount,
                     skippedDuplicateCount,
-                    skippedInvalidCount);
+                    skippedInvalidCount,
+                    skippedCampaignStoryBannerCount);
             }
 
             foreach (XmlNode sourceNode in sourceRoot.ChildNodes)
@@ -144,6 +162,12 @@ namespace CoopSpectator.Infrastructure
                     continue;
                 }
 
+                if (excludeCampaignStoryBannerItems && CampaignStoryBannerItemIds.Contains(itemId))
+                {
+                    skippedCampaignStoryBannerCount++;
+                    continue;
+                }
+
                 if (isItemAlreadyLoaded != null && isItemAlreadyLoaded(itemId))
                 {
                     skippedExistingCount++;
@@ -160,7 +184,58 @@ namespace CoopSpectator.Infrastructure
                 selectedCount,
                 skippedExistingCount,
                 skippedDuplicateCount,
-                skippedInvalidCount);
+                skippedInvalidCount,
+                skippedCampaignStoryBannerCount);
+        }
+
+        public static bool TryComputeNetworkIdentityDigest(
+            IEnumerable<KeyValuePair<uint, string>> entries,
+            out string digest)
+        {
+            digest = null;
+            if (entries == null)
+                return false;
+
+            var names = new HashSet<string>(StringComparer.Ordinal);
+            var sorted = new SortedDictionary<uint, string>();
+            foreach (KeyValuePair<uint, string> entry in entries)
+            {
+                if (entry.Key == 0 || string.IsNullOrWhiteSpace(entry.Value) ||
+                    sorted.ContainsKey(entry.Key) || !names.Add(entry.Value))
+                    return false;
+
+                sorted.Add(entry.Key, entry.Value);
+            }
+
+            if (sorted.Count == 0)
+                return false;
+
+            try
+            {
+                // BinaryWriter writes fixed-width IDs and length-prefixed UTF-8 names.
+                using (var bytes = new MemoryStream())
+                {
+                    using (var writer = new BinaryWriter(bytes, new UTF8Encoding(false, true), leaveOpen: true))
+                    {
+                        writer.Write(sorted.Count);
+                        foreach (KeyValuePair<uint, string> entry in sorted)
+                        {
+                            writer.Write(entry.Key);
+                            writer.Write(entry.Value);
+                        }
+                    }
+
+                    bytes.Position = 0;
+                    using (SHA256 hash = SHA256.Create())
+                        digest = BitConverter.ToString(hash.ComputeHash(bytes)).Replace("-", "").ToLowerInvariant();
+                }
+
+                return true;
+            }
+            catch (EncoderFallbackException)
+            {
+                return false;
+            }
         }
     }
 }

@@ -34,6 +34,9 @@ namespace CoopSpectator.Infrastructure
         public static readonly bool EnableAutomaticCampaignMissions = EnableCampaignMapPrototype &&
             IsDefaultOnEnvironmentFlag("COOPSPECTATOR_AUTOMATIC_CAMPAIGN_MISSIONS");
 
+        public static readonly bool EnableHostBattleParticipation = EnableAutomaticCampaignMissions &&
+            IsDefaultOnEnvironmentFlag("COOPSPECTATOR_HOST_BATTLE_PARTICIPATION");
+
         // Functional projectile capture, not verbose diagnostics. Native call-site
         // validation and exact map-scene ownership remain mandatory before hooking.
         public static readonly bool EnableCampaignMapSiegeFlights = EnableCampaignMapPrototype &&

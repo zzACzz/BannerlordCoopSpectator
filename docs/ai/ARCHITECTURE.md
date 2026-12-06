@@ -1,5 +1,237 @@
 # Architecture
 
+2026-11-12 occupied-helm correction is local eligibility only: exact weak-keyed
+standing point, active current actor/friendly NPC, fresh actor/pilot identities and
+server permission. Original server reach/occupancy/OnUse own actual displacement.
+Keyboard menu adaptation reuses native visual orders and execution, without AI or
+rendering replacement. [Authority boundary and limits](../../artifacts/verification/coastal-order-helm-live-20261112/RESULT.md).
+
+## Original helm capture with remote possession — 2026-11-11
+
+Only owned ShipControllerMachine.OnTick resolves original Main/IsMainAgent queries
+to the authenticated selected peer actor. Canonical campaign PlayerTeam and global
+getters remain unchanged. Original vacancy/reserves/connection/timer/transfer own
+capture. Access may admit a connected vacant enemy hull; steering still requires
+current allied ownership. Format4 transfers original helm/rudder presentation and
+permission. Exact registered client machines cannot capture or auto-release; native
+occupancy/action transport remains authoritative. [Verified boundary and limits](../../artifacts/verification/coastal-helm-authority-20261111/RESULT.md).
+
+## Original oar presentation and occupancy — 2026-11-11
+
+Native UseObject remains the sole client occupancy owner. Visual format3 transmits
+original server machine sitting state without assigning agents. Exact registered
+oars wait for a fresh revision after a pilot-object change before mirroring original
+last-pilot/sitting fields. Original geometry/rowing actions remain; only audited
+local seating/automatic-release decisions are guarded. Server simulation and generic
+moving-standing-point updates remain unchanged. Both role updates are required;
+old format2 is rejected. [Contract and limits](../../artifacts/verification/coastal-oar-presentation-20261111/RESULT.md).
+
+## Original client naval agent presentation — 2026-11-11
+
+The owned naval client composes original AgentNavalComponent without authoritative
+NavalAgentsLogic/AgentNavalAIComponent. Exact component identity gates audited native
+calls for equipment, statistics, damage/transfer checks and physics weight. Original
+step/formation/jump/event behavior executes; foreign components retain original
+instructions. This is an explicit dependency boundary, not an empty agents-logic
+simulation or copied movement algorithm. Normal initialization remains engine-owned;
+assignment changes refresh original formation-ship identity. [Implementation and verification limits](../../artifacts/verification/coastal-agent-presentation-20261111/RESULT.md).
+
+
+## Naval logical characters and network identity — 2026-11-11
+
+Owned naval server crew now uses per-entry BasicCharacterObject projections to feed
+original hero/player predicates and captured statistics into the naval algorithms.
+These objects are never registered. Two exact native writer call sites replace only
+their character reference with the admitted registered template; all other native
+payload fields remain original. MP class queries map the same exact owned logical
+character to its template. This is an isolated naval exception to using the MP
+template directly as server Agent.Character; it does not enable the global runtime
+registry, change Game.PlayerTroop or alter other battle paths. Client identity and
+payload formats remain unchanged. Native server/client spawn and original sole-
+spawner/deployment acceptance remain required; current candidate is not installed.
+See [original contracts and verified limits](../../artifacts/verification/coastal-troop-identity-20261111/RESULT.md).
+
+## Naval selected-agent command authority — 2026-11-11
+
+The server derives command ownership from exact current peer possession, the naval
+crew ledger and the shared campaign commander/delegation resolver. A revisioned
+grant admits only living ships' authorized formations. Commands are independently
+revalidated. Death, disconnect, invalid phase, side/entry changes and mission result
+revoke ownership. Local role failure disables the receiver and sends revocation
+when no native packet write is in progress.
+
+During fleet deployment, the campaign commander can assign an already materialized
+hero to multiple hulls. The assignment belongs to the hull and is independent of
+the native on-deck captain and helm. In active combat a synchronized peer controlling
+the assigned hero receives the hull's order authority. The campaign commander keeps
+authority where there is no such peer. The naval receiver verifies possession again
+on each order. This extension applies only to the owned naval mission.
+
+The client binds only matching living local Agent identity and admitted replicas.
+It projects managed ownership into original naval controllers without client AI.
+An owned coordinator composes/retires the original order view as authority changes;
+selection overlays release it. Cleanup preserves replacement owners/controllers.
+Server original AI handover failures propagate after remaining managed cleanup.
+Canonical campaign team ownership remains unchanged. This source candidate is
+not installed; native UI/deployment/full-cycle acceptance remains open.
+See [verification and limits](../../artifacts/verification/coastal-order-lifecycle-20261111/RESULT.md).
+
+## Naval campaign-relative ownership and local viewing side — 2026-11-10
+
+The dedicated naval mission retains the captured campaign PlayerTeam throughout
+peer side/spectator changes. Selection changes MissionPeer.Team and helm access;
+original naval crew caches/ship assignments keep their startup TeamSide keys.
+On the client the stock peer-team message still updates local PlayerTeam for
+viewing and hostility. An exact current-owned naval Team.TeamSide prefix preserves
+the manifest-relative key for the two combat teams only, independently of that
+local view. Other teams/missions/roles use the stock getter. No static owner cache,
+client simulation or native calls are introduced by this compatibility boundary.
+See [server evidence](../../artifacts/verification/coastal-side-ownership-20261110/RESULT.md)
+and [client evidence and limits](../../artifacts/verification/coastal-client-side-20261110/RESULT.md).
+Native opposite-side/full-cycle verification remains pending.
+
+<!-- naval-object-identity-20261108 -->
+Runtime naval object identity: native creation maps root/direct children; the
+manifest maps all nested IDs after native initialization, then reindexes existing
+team detachments before bounds/ack. Preserve dictionary/data identities and native
+cleanup. Server-confirmed local pilot exposes stock UI with autoUpdate=false;
+client physics remains suppressed. D626's immediate sail action capture/authenticated
+full native input/control revision routing is retained unchanged.
+
+2026-11-09 installed6955A746/98F39BB6/private43B3FD49, native repeat pending.
+Exact owned server composition now restores original TeamAINavalComponent,
+NavalOrderControllers and offense/defense tactic options before fleet/crew spawn,
+query expiry/reset and stock deployment. Do not globally enable detachment ticks.
+Original scene wind/water helpers run once per owned role. All other battle
+factories, roster/side/crew/result identities remain unchanged.
+
+Server remains the sole simulation/crew/order authority. A separate bounded
+presentation contract transmits primitive authoritative body kinematics and sail
+state. Client uses only native render entities/cloth APIs, with no local actuator
+update or force application. This keeps the original cloth animation while avoiding
+duplicate simulation. Snapshot identity, strict ordered sail inventory, native
+force enum, finite bounds, complete fragment assembly and revisions guard every
+render transition. No campaign object or physics getter crosses JSON serialization.
+
+The private v6 delta relative to v5 suppresses only the dedicated render-only
+foam method and retains the other7355 predecessor bodies; earlier audited private
+projections remain. This candidate does not alter private/native/resource files. Server body-frame capture is required for authoritative pose, but the old
+global getter is not established as the movement root. Only bounded optional
+runtime comparison can resolve the actual no-motion state.
+
+2026-11-09 installed6955A746/98F39BB6/private43B3FD49; profiles/resources unchanged.
+Spectator ownership crash corrected by exact current-owned SideNone spectator zero
+power; retain foreign/noncanonical/null/noncurrent/wrong-side guards.104 actual
+stock/query/tactic assertions pass; predecessor5819 reproduces actual query failure.
+Compiled change ONLY GetTotalTeamPower;16365 server/22128 client methods unchanged.
+Dedicated build49 warnings0 errors/install pass, no new live diagnostic/probe.
+ACTUAL98F3 manual repeat: host110316/DS134384/session5f9901086f1e4085a58993f1ff7f9ce4,
+opening977c15f569264bbcb0ad8c42e3a2f90c, original1v4/61v62/coastal07. Native login,
+side/hero possession and fleet passed; user confirms movement/turning AND sail
+visual toggle. Existing bounded trace proves native AI/oar/sail force, translating
+and rotating physical body. ROWER RETURN FAILS; soldier drifts with jerks/off ship.
+Server body moves while GetGlobalFrame remains initial; exact causal bridge still
+under investigation (native deck/navmesh/standing-point and agent linkage). Do not
+claim global getter explains every symptom or add arbitrary synchronization.
+Normal exit restored campaign: fresh returned Map00:27:03Z matches both exact live
+roles; completed checkpointC728F7E2/serviceCC0866FF at00:27:20Z,70 other saves exact.
+Both roles then closed normally; authoritative CIM00:30:17Z proves zero roles. All older manifests,
+including currentD875/A2 launcher, consumed. New native research in
+coastal-crew-transform-20261109, no further production change/build yet. No auth
+automation or sky.launch_app. Physical Esc stopped CUA; user explicitly restored work/control on this continuation. Full naval cycles0;
+all22 original cases/gates retained, crew/boarding/combat/result/rewards/persistence
+and repeat acceptance remain open.
+Read [actual current native outcome](../../artifacts/verification/coastal-native-ai-visuals-20261109/team-power-contract/spectator-contract/NATIVE_RESULT.md).
+Earlier pending/live notes below are historical.
+
+<!-- naval-possession-20261108 -->
+Native reciprocal ownership: MissionPeer is the normal managed entry point.
+Any direct NetworkCommunicator.ControlledAgent fallback must guard reference
+equality; native same-agent assignment is destructive (Game.dll121200/220D0).
+Naval B64DE9EB corrects this without a new owner/state/protocol. Native remote
+movement/look and user attack/weapon switch now pass; focused helm F remains open.
+
+
+Naval selection/authority,2026-11-08: dedicated arena remains the sole crew and
+ship owner. Existing shared selection UI/protocol chooses side and an exact living
+entry,then possesses that existing agent. Health/equipment/casualty identity remain
+unchanged. Native Agent.MissionPeer establishes None controller for the remote DS
+agent and Player only on its owning client. Never follow it with local-SP takeover.
+Captured player leadership is explicit native formation/ship captain before naval
+deployment; surrogate MP character identity cannot supply campaign captainship.
+Replica installs stock helm/oar stop-use cleanup and stock culling cache maintenance,
+while physics ticks stay suppressed. Native6D/F0 proved94 identities/UI but failed
+control and disconnected for Inactivity. D2/D549 placed hero at helm but retained
+server station while client Player ownership detached it.72DAC710 always releases
+the AI station with auto-attach before remote ownership; native station release and weapon wield confirmed, but attack/F still fail. Full native cycles0.
+
+
+Native lobby death bookkeeping requires a respawn-period value even when the
+co-op mission deliberately owns spawning without stock SpawnComponent. The scoped
+guard provides bookkeeping period0 only for known owned server spawning and keeps
+the complete native death/casualty/scoreboard/network callback. It does not add a
+spawner or generate respawns. Actual naval server137992 crashed on this absent
+dependency during disconnect,after client153184 had already initiated restoration.
+Subsequent server122512 survived actual disconnect and fresh Map recovery. Its
+explicit phase trace proves server naval-duel-runtime-failed caused the return;
+the prior153184 initiating reason remains unproven.
+
+Dedicated water rendering is separated at one private derived method: v5 replaces
+ShipWaterEffects.PlaceParticles with ret because dedicated packages omit hull
+render MetaMesh. Every other7355 private CIL body remains identical,including
+floaters/water balance/naval physics and deployment caller/enabled state. Exact
+versioned predecessor provenance and transactional backups prevent takeover of
+foreign/modified scripts. Official client/native/resource payloads are untouched.
+Detached dependency/migration tests do not establish native combat acceptance.
+
+Naval boundary dependency, source/build/detached-verified2026-11-08: the original
+boundary view-model requires a stock MissionBoundaryCrossingHandler event source.
+Candidate99AFE9BC adds exactly one client-only handler, preserving default10s and
+server authority. Actual constructor negative/positive controls and isolated
+client init/tick/remove PASS; message dispatch/native lifetime acceptance remains
+open. Latest native6C/host154008 options dependency is present, boundary handler
+absent; user manually closed server151472. See the
+[boundary correction](../../artifacts/verification/coastal-boundary-20261107/RESULT.md).
+
+Naval client composition, source/build/detached-verified2026-11-07: the owned
+CoopOpenSeaDuel mission uses its own view key. Native shared defaults plus17 audited
+explicit client views preserve rendering/camera/status/markers and one MP escape/
+options pair. The server remains sole ship simulation/input authority; scoped native
+view prefixes prevent only the exact current replica's local SP movement/action
+mutations. Existing network helm/sail/boarding transport is unchanged. No fake SP
+team/campaign/naval-agents owner or single-callback null suppression. Native repeat
+remains required; see the coastal-client-views verification report.
+The client factory also owns the native mission options event component before its
+escape/options views; this does not add a simulation or campaign lifetime owner.
+
+The naval helper resolves types only from one exact already-loaded ordinary
+assembly. Native CLR4 module loading can leave that assembly outside short-name
+Type.GetType binding; no extra assembly is loaded by this resolver. Missing or
+ambiguous identities reject before factory/input construction. See the
+[loaded-view correction](../../artifacts/verification/coastal-loaded-views-20261107/RESULT.md).
+
+<!-- interrupted-recovery-20261107 -->
+Interrupted recovery, source/native-verified2026-11-07: default-off
+`COOPSPECTATOR_HOST_CHECKPOINT_RECOVERY=1` with an ordinary absolute owned root
+temporarily owns campaign lifetime only. It requires automatic capture/missions
+disabled, no network/other owner, exact incomplete request/service/native metadata,
+matching current progress/world/manager/original slot and no pending exact or
+ambiguous result. It never supplies a battle outcome or simulation owner. Existing
+public teardown/resume and durable abandonment/completion are reused once. Any
+failed/partial native action stops without retry or fabricated completion.
+Native host144788 passed; all71 saves exact. See the native recovery report.
+
+Naval module identity, source/build-verified2026-11-06: the dedicated resource-only
+adapter is now CoopNavalResources, replacing the longer CoopSpectatorNavalResources
+directory to fit the shipping native XML loader's raw relative path budget. The
+previous tree is preserved outside Modules by the controlled native-path staging.
+The canonical client still owns official NavalDLC plus its XML-only catalog; both
+dedicated alias IDs are rejected in the client startup layout. Naval identity
+covers the alias/projection version, while base identity is unchanged. No gameplay
+submodule, network authority, result owner or feature default changes. Native
+acceptance of this installed retry remains pending; see the current host guide.
+
+
 Host siege integration11/source-verified2026-11-03 extends the same transition owner
 with detached standard on-walls siege values. No Mission/SiegeEvent/weapon reference
 survives reservation release before campaign unload. Dedicated authority/spawner,

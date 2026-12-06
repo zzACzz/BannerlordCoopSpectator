@@ -120,6 +120,8 @@ namespace CoopSpectator // Ð’Ð¸ÐºÐ¾Ñ€Ð¸ÑÑ‚Ð¾Ð²ÑƒÑ”�
                 if (ExperimentalFeatures.EnableCampaignMapPrototype)
                     TryRegisterCoopCampaignMapPrototypeForClient();
                 TaleWorlds.MountAndBlade.Module.CurrentModule.AddMultiplayerGameMode(new CoopTournamentMode());
+                if (CoopOpenSeaOpening.DuelLaunchEnabled)
+                    TaleWorlds.MountAndBlade.Module.CurrentModule.AddMultiplayerGameMode(new CoopOpenSeaDuelMode());
                 if (ExperimentalFeatures.EnableTdmCloneExperiment)
                     TryRegisterTdmCloneForClient(); // Ð ÐµÑ”ÑÑ‚Ñ€ÑƒÑ”Ð¼Ð¾ TdmClone Ð»Ð¸ÑˆÐµ ÐºÐ¾Ð»Ð¸ ÐµÐºÑÐ¿ÐµÑ€Ð¸Ð¼ÐµÐ½Ñ‚Ð°Ð»ÑŒÐ½Ð¸Ð¹ path ÑÐ²Ð½Ð¾ ÑƒÐ²Ñ–Ð¼ÐºÐ½ÐµÐ½Ð¾.
                 else
@@ -528,6 +530,9 @@ namespace CoopSpectator // Ð’Ð¸ÐºÐ¾Ñ€Ð¸ÑÑ‚Ð¾Ð²ÑƒÑ”�
         { // ÐŸÐ¾Ñ‡Ð¸Ð½Ð°Ñ”Ð¼Ð¾ Ð±Ð»Ð¾Ðº Ð¼ÐµÑ‚Ð¾Ð´Ñƒ
             base.OnGameStart(game, gameStarterObject); // Ð’Ð¸ÐºÐ»Ð¸ÐºÐ°Ñ”Ð¼Ð¾ Ð±Ð°Ð·Ð¾Ð²Ñƒ Ñ€ÐµÐ°Ð»Ñ–Ð·Ð°Ñ†Ñ–ÑŽ, Ñ‰Ð¾Ð± Ð½Ðµ Ð»Ð°Ð¼Ð°Ñ‚Ð¸ Ñ–Ð½Ñ–Ñ†Ñ–Ð°Ð»Ñ–Ð·Ð°Ñ†Ñ–ÑŽ Ð³Ñ€Ð¸
 
+#if HAS_GAMEMODE
+            CoopHostNavalContentAdmission.Bind(game);
+#endif
             bool isCampaignGame = game != null && game.GameType is TaleWorlds.CampaignSystem.Campaign;
 
             if (isCampaignGame) // ÐŸÐµÑ€ÐµÐ²Ñ–Ñ€ÑÑ”Ð¼Ð¾ Ñ‰Ð¾ Ð³Ñ€Ð° ÑÑ‚Ð°Ñ€Ñ‚ÑƒÐ²Ð°Ð»Ð° ÑÐ°Ð¼Ðµ ÑÐº ÐºÐ°Ð¼Ð¿Ð°Ð½Ñ–Ñ (Ð½Ð°Ñˆ Ð¼Ð¾Ð´ Ð¿Ñ€Ð°Ñ†ÑŽÑ” Ð² ÐºÐ°Ð¼Ð¿Ð°Ð½Ñ–Ñ—)
@@ -809,6 +814,7 @@ namespace CoopSpectator // Ð’Ð¸ÐºÐ¾Ñ€Ð¸ÑÑ‚Ð¾Ð²ÑƒÑ”�
             base.OnApplicationTick(dt); // Ð’Ð¸ÐºÐ»Ð¸ÐºÐ°Ñ”Ð¼Ð¾ Ð±Ð°Ð·Ð¾Ð²Ñƒ Ñ€ÐµÐ°Ð»Ñ–Ð·Ð°Ñ†Ñ–ÑŽ
 
             CoopHostModeCycleProbe.Tick();
+            CoopHostCheckpointRecovery.Tick();
             CoopHostBattleParticipation.Tick(_battleDetector);
             CoopCampaignMapPrototypePublisherBehavior.PumpApplicationTick(dt);
             CoopCampaignMapTooltipHost.Tick();
@@ -819,7 +825,7 @@ namespace CoopSpectator // Ð’Ð¸ÐºÐ¾Ñ€Ð¸ÑÑ‚Ð¾Ð²ÑƒÑ”�
             {
                 PlayerHeroCreationCampaignBehavior.PumpApplicationTick();
                 MainThreadDispatcher.ExecutePending(); // Ð’Ð¸ÐºÐ¾Ð½ÑƒÑ”Ð¼Ð¾ Ð´Ñ–Ñ—, ÑÐºÑ– Ð±ÑƒÐ»Ð¸ Ð¿Ð¾ÑÑ‚Ð°Ð²Ð»ÐµÐ½Ñ– Ð² Ñ‡ÐµÑ€Ð³Ñƒ Ð· Ð¼ÐµÑ€ÐµÐ¶ÐµÐ²Ð¾Ð³Ð¾ Ð¿Ð¾Ñ‚Ð¾ÐºÑƒ
-                if (!CoopHostModeCycleProbe.OwnsContext && !CoopHostBattleParticipation.OwnsContext) _battleDetector?.Tick(); // ÐŸÐµÑ€ÐµÐ²Ñ–Ñ€ÑÑ”Ð¼Ð¾ Ñ‡Ð¸ ÑÑ‚Ð°Ñ€Ñ‚ÑƒÐ²Ð°Ð»Ð° Ð¼Ñ–ÑÑ–Ñ/Ð±Ð¸Ñ‚Ð²Ð° Ñ–, ÑÐºÑ‰Ð¾ Ð¼Ð¸ Ñ…Ð¾ÑÑ‚, ÑˆÐ»ÐµÐ¼Ð¾ BATTLE_START ÐºÐ»Ñ–Ñ”Ð½Ñ‚Ð°Ð¼
+                if (!CoopHostModeCycleProbe.OwnsContext && !CoopHostCheckpointRecovery.OwnsContext && !CoopHostBattleParticipation.OwnsContext) _battleDetector?.Tick(); // ÐŸÐµÑ€ÐµÐ²Ñ–Ñ€ÑÑ”Ð¼Ð¾ Ñ‡Ð¸ ÑÑ‚Ð°Ñ€Ñ‚ÑƒÐ²Ð°Ð»Ð° Ð¼Ñ–ÑÑ–Ñ/Ð±Ð¸Ñ‚Ð²Ð° Ñ–, ÑÐºÑ‰Ð¾ Ð¼Ð¸ Ñ…Ð¾ÑÑ‚, ÑˆÐ»ÐµÐ¼Ð¾ BATTLE_START ÐºÐ»Ñ–Ñ”Ð½Ñ‚Ð°Ð¼
             }
         } // Ð—Ð°Ð²ÐµÑ€ÑˆÑƒÑ”Ð¼Ð¾ Ð±Ð»Ð¾Ðº Ð¼ÐµÑ‚Ð¾Ð´Ñƒ
 

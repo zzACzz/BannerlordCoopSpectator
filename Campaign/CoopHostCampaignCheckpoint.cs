@@ -6,6 +6,7 @@ using System.Linq;
 using System.Reflection;
 using CoopSpectator.Infrastructure;
 using CoopSpectator.Infrastructure.Automation;
+using HarmonyLib;
 using Newtonsoft.Json;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.Core;
@@ -25,24 +26,42 @@ namespace CoopSpectator.Campaign
     // active slot, and SaveHandler.SaveAs redirects Ironman to the ordinary slot.
     internal sealed class CoopHostCampaignCheckpoint : IDisposable
     {
+        // Both owned restore paths run on the game thread. The arm is consumed
+        // by the first tick of the exact game returned by the native save loader.
+        private static CoopHostCampaignCheckpoint _captureOwner;
+        private static readonly bool TraceResumeProgress =
+            Environment.GetEnvironmentVariable("COOPSPECTATOR_HOST_RESUME_PROGRESS_TRACE") == "1";
+        private static readonly string[] ProgressKeys = {
+            "UniqueGameId", "MainHeroLevel", "MainHeroGold", "MainPartyFood", "ClanInfluence", "ClanFiefs",
+            "MainPartyShipCount", "MainPartyHealthyMemberCount", "MainPartyPrisonerMemberCount",
+            "MainPartyWoundedMemberCount", "CharacterName", "DayLong", "IronmanMode", "HealthPercentage"
+        };
         private readonly CoopHostBattleIdentity _identity;
         private readonly string _directory, _manifestPath;
         private readonly ConstructorInfo _managerConstructor;
         private readonly FileStream _lease;
         private readonly CoopHostCampaignCheckpointRecord _manifest;
+        private string _pendingResultPath;
+        private string PendingResultPrefix => "pending-result-" + _identity.BattleInstanceId + "-";
         private Game _game;
         private CampaignWorld _campaign;
         private GameStateManager _states;
         private TaleWorlds.Core.GameState _activeState;
         private CampaignTimeControlMode _timeMode;
         private Dictionary<string, string> _fingerprint;
+        private Game _resumingGame;
+        private MBGameManager _resumingManager;
+        private Dictionary<string, string> _preTickFingerprint;
+        private Exception _captureFailure;
         private bool _saving, _protected, _inputHeld, _disposed;
 
         internal bool IsProtected => _protected;
         internal string SaveName => _manifest.SaveName;
         internal string SaveSha256 => _manifest.SaveSha256;
 
-        internal CoopHostCampaignCheckpoint(CoopHostBattleIdentity identity)
+        internal CoopHostCampaignCheckpoint(CoopHostBattleIdentity identity) : this(identity, null) { }
+
+        private CoopHostCampaignCheckpoint(CoopHostBattleIdentity identity, CoopHostCampaignCheckpointRecord interrupted)
         {
             _identity = identity ?? throw new ArgumentNullException(nameof(identity));
             _game = Game.Current;
@@ -78,6 +97,26 @@ namespace CoopSpectator.Campaign
                         System.Text.Encoding.UTF8.GetString(CoopCampaignMissionChannel.ReadBounded(_manifestPath, 16384))) : null;
                 bool exists = new FileDriver().IsSaveGameFileExists(saveName);
                 string actualHash = exists ? ReadSaveHash(saveName) : null;
+                if (interrupted != null)
+                {
+                    // Only an explicit recovery owner may attach an unresolved record.
+                    // Re-read under the lease; no serialization, replacement or completion.
+                    if (!(_activeState is TaleWorlds.CampaignSystem.GameState.MapState) ||
+                        !CoopHostCampaignCheckpointContract.CanAdoptInterrupted(interrupted, prior, actualHash,
+                            uniqueGameId, _game.GameManager.GetType().AssemblyQualifiedName, MBSaveLoad.ActiveSaveSlotName))
+                        throw new InvalidOperationException("The interrupted native checkpoint does not own this idle campaign.");
+                    _manifest = prior;
+                    if (Directory.EnumerateFiles(_directory, PendingResultPrefix + "*.json").Any())
+                        throw new InvalidOperationException("A retained authoritative result prevents no-result checkpoint recovery.");
+                    MetaData saved = new FileDriver().LoadMetaData(saveName);
+                    ValidateMetadata(saved);
+                    _fingerprint = Fingerprint(saved);
+                    var current = Fingerprint(_campaign.SaveHandler.GetSaveMetaData());
+                    if (!CoopHostCampaignCheckpointContract.SameProgress(_fingerprint, current))
+                        throw new InvalidOperationException("The ordinary campaign differs from the protected native progress.");
+                    _protected = true;
+                    return;
+                }
                 if (manifestExists && prior == null || !CoopHostCampaignCheckpointContract.CanReplace(
                     uniqueGameId, exists, prior, actualHash))
                     throw new InvalidOperationException("The service checkpoint is unowned, changed or unresolved.");
@@ -93,6 +132,27 @@ namespace CoopSpectator.Campaign
         }
 
         internal void Save(Action<bool, string> completed) => SaveCore(completed, afterResult: false);
+
+        internal static CoopHostCampaignCheckpoint AdoptInterrupted(CoopHostCampaignCheckpointRecord request)
+        {
+            if (request == null) throw new ArgumentNullException(nameof(request));
+            var identity = new CoopHostBattleIdentity(request.Session, request.CampaignId, request.BattleId,
+                request.BattleInstanceId, request.RosterSha256);
+            return new CoopHostCampaignCheckpoint(identity, request);
+        }
+
+        internal void HoldInterruptedCampaign()
+        {
+            if (!_protected || _saving || _disposed || _inputHeld || !ReferenceEquals(Game.Current, _game) ||
+                !ReferenceEquals(CampaignWorld.Current, _campaign) ||
+                !ReferenceEquals(GameStateManager.Current?.ActiveState, _activeState))
+                throw new InvalidOperationException("The exact interrupted campaign owner changed before recovery.");
+            _timeMode = _campaign.TimeControlMode;
+            _campaign.TimeControlMode = CampaignTimeControlMode.Stop;
+            _states.RegisterActiveStateDisableRequest(this);
+            _inputHeld = true;
+            LoadingWindow.EnableGlobalLoadingWindow();
+        }
 
         internal void BeginTournamentResult(string resultId)
         {
@@ -186,7 +246,8 @@ namespace CoopSpectator.Campaign
 
         internal MBGameManager CreateResumeManager()
         {
-            if (!_protected || _disposed || Game.Current != null || MBGameManager.Current != null ||
+            if (!_protected || _disposed || _resumingGame != null || _captureOwner != null ||
+                Game.Current != null || MBGameManager.Current != null ||
                 Mission.Current != null || GameNetwork.IsSessionActive)
                 throw new InvalidOperationException("Native game/network teardown must precede checkpoint load.");
             string before = ReadSaveHash(_manifest.SaveName);
@@ -199,24 +260,123 @@ namespace CoopSpectator.Campaign
             ValidateMetadata(loaded.MetaData);
             // Public constructor of the exact original manager; no guessed
             // Game.Current, object-manager, campaign, or native-field writes.
-            return (MBGameManager)_managerConstructor.Invoke(new object[] { loaded });
+            _resumingManager = (MBGameManager)_managerConstructor.Invoke(new object[] { loaded });
+            _resumingGame = loadedGame;
+            _captureOwner = this;
+            return _resumingManager;
         }
 
-        internal void VerifyResumedCampaign()
+        internal bool TryVerifyResumedCampaign()
         {
-            if (!_protected || CampaignWorld.Current == null || Game.Current == null ||
+            if (!_protected || !OwnsResumingCampaign(CampaignWorld.Current) ||
                 Game.Current.GameManager.GetType().AssemblyQualifiedName != _manifest.ManagerType ||
                 CampaignWorld.Current.UniqueGameId != _manifest.UniqueGameId ||
-                !BattleResultWritebackJournalBehavior.TryGetActiveCampaignId(out string campaignId) ||
-                !CoopHostCampaignCheckpointContract.CanResume(_identity, _manifest,
-                    ReadSaveHash(_manifest.SaveName), CampaignWorld.Current.UniqueGameId, campaignId,
-                    new FileDriver().LoadMetaData(_manifest.SaveName)?["CoopHostBattleInstanceId"], true) ||
                 MBSaveLoad.ActiveSaveSlotName != _manifest.OriginalSaveSlot)
                 throw new InvalidOperationException("Resumed campaign does not match the protected current progress.");
-            var current = Fingerprint(CampaignWorld.Current.SaveHandler.GetSaveMetaData());
-            if (_fingerprint.Count != current.Count || _fingerprint.Any(pair =>
-                !current.TryGetValue(pair.Key, out string value) || value != pair.Value))
-                throw new InvalidOperationException("Campaign progress fingerprint changed across the mode cycle.");
+            if (_captureFailure != null)
+                throw new InvalidOperationException("The protected campaign could not be observed before its first update.", _captureFailure);
+            if (_preTickFingerprint == null)
+            {
+                if (CampaignWorld.Current.CurrentTickCount != 0)
+                    throw new InvalidOperationException("The campaign updated before protected progress was captured.");
+                return false; // The map can report ready before its first simulation tick.
+            }
+            if (!BattleResultWritebackJournalBehavior.TryGetActiveCampaignId(out string campaignId) ||
+                !CoopHostCampaignCheckpointContract.CanResume(_identity, _manifest,
+                    ReadSaveHash(_manifest.SaveName), CampaignWorld.Current.UniqueGameId, campaignId,
+                    new FileDriver().LoadMetaData(_manifest.SaveName)?["CoopHostBattleInstanceId"], true))
+                throw new InvalidOperationException("Resumed campaign does not match the protected current progress.");
+            if (!CoopHostCampaignCheckpointContract.SameProgress(_fingerprint, _preTickFingerprint))
+                throw new InvalidOperationException("Campaign progress changed before its first update (" +
+                    string.Join(", ", ProgressKeys.Where(key => ValueChanged(key, _fingerprint, _preTickFingerprint))) + ").");
+            DisarmResumeProgressCapture();
+            return true;
+        }
+
+        private bool OwnsResumingCampaign(CampaignWorld campaign) =>
+            !_disposed && campaign != null && ReferenceEquals(CampaignWorld.Current, campaign) &&
+            ReferenceEquals(Game.Current, _resumingGame) && ReferenceEquals(_resumingGame?.GameType, campaign) &&
+            ReferenceEquals(MBGameManager.Current, _resumingManager) &&
+            ReferenceEquals(_resumingGame.GameManager, _resumingManager);
+
+        internal void DisarmResumeProgressCapture()
+        {
+            if (ReferenceEquals(_captureOwner, this)) _captureOwner = null;
+            _resumingManager = null;
+            _resumingGame = null;
+        }
+
+        internal void RetainAuthoritativeResult(byte[] bytes, string verifiedDigest)
+        {
+            if (!_protected || _disposed || _saving || _manifest.Completed || bytes == null ||
+                bytes.Length == 0 || bytes.Length > CoopCampaignMissionChannel.MaxRosterBytes ||
+                CoopCampaignMissionChannel.Digest(bytes) != verifiedDigest)
+                throw new InvalidDataException("An exact protected checkpoint and verified authoritative result are required.");
+
+            string path = Path.Combine(_directory, PendingResultPrefix + verifiedDigest + ".json");
+            var existing = Directory.GetFiles(_directory, PendingResultPrefix + "*.json");
+            if (existing.Length == 0)
+                CoopCampaignMissionChannel.WriteAtomic(path, bytes);
+            else if (existing.Length != 1 || !string.Equals(existing[0], path, StringComparison.OrdinalIgnoreCase) ||
+                CoopCampaignMissionChannel.Digest(CoopCampaignMissionChannel.ReadBounded(path,
+                    CoopCampaignMissionChannel.MaxRosterBytes)) != verifiedDigest)
+                throw new InvalidDataException("An existing retained authoritative result has changed or conflicts.");
+
+            _pendingResultPath = path;
+        }
+
+        internal void VerifyRetainedResult(string expectedDigest)
+        {
+            if (_disposed || _pendingResultPath == null ||
+                CoopCampaignMissionChannel.Digest(CoopCampaignMissionChannel.ReadBounded(_pendingResultPath,
+                    CoopCampaignMissionChannel.MaxRosterBytes)) != expectedDigest)
+                throw new InvalidDataException("The retained authoritative result changed before application.");
+        }
+
+        private static bool ValueChanged(string key, Dictionary<string, string> before, Dictionary<string, string> after) =>
+            before.TryGetValue(key, out string previous) != after.TryGetValue(key, out string current) || previous != current;
+
+        // The native campaign can dispatch update callbacks even with dt=0 in
+        // its first ticks. Capture before dispatch, leaving the stock update and
+        // its ordinary derived-state recalculations in charge.
+        [HarmonyPatch(typeof(CampaignWorld), "Tick")]
+        private static class CaptureResumeProgressPatch
+        {
+            [HarmonyPriority(Priority.First)]
+            private static void Prefix(CampaignWorld __instance, out CoopHostCampaignCheckpoint __state)
+            {
+                __state = null;
+                CoopHostCampaignCheckpoint owner = _captureOwner;
+                if (owner == null || !owner.OwnsResumingCampaign(__instance)) return;
+                _captureOwner = null;
+                try
+                {
+                    if (__instance.CurrentTickCount != 0)
+                        throw new InvalidOperationException("The native campaign already updated.");
+                    owner._preTickFingerprint = Fingerprint(__instance.SaveHandler.GetSaveMetaData());
+                    if (TraceResumeProgress) __state = owner;
+                }
+                catch (Exception ex) { owner._captureFailure = ex; }
+            }
+
+            private static void Postfix(CampaignWorld __instance, CoopHostCampaignCheckpoint __state)
+            {
+                if (__state == null || !__state.OwnsResumingCampaign(__instance)) return;
+                try
+                {
+                    var after = Fingerprint(__instance.SaveHandler.GetSaveMetaData());
+                    var changes = ProgressKeys.Where(key => ValueChanged(key, __state._fingerprint, __state._preTickFingerprint) ||
+                        ValueChanged(key, __state._preTickFingerprint, after)).Select(key => new {
+                            Field = key,
+                            Saved = __state._fingerprint.TryGetValue(key, out string saved) ? saved : null,
+                            Before = __state._preTickFingerprint.TryGetValue(key, out string before) ? before : null,
+                            After = after.TryGetValue(key, out string value) ? value : null
+                        });
+                    ModLogger.Info("HostCampaignCheckpoint: first campaign update instance=" + __state._identity.BattleInstanceId +
+                        " progress=" + JsonConvert.SerializeObject(changes));
+                }
+                catch (Exception ex) { ModLogger.Info("HostCampaignCheckpoint: one-shot progress trace failed: " + ex.Message); }
+            }
         }
 
         internal void Complete()
@@ -224,6 +384,12 @@ namespace CoopSpectator.Campaign
             if (!_protected || _saving) throw new InvalidOperationException("Checkpoint is not protected.");
             _manifest.Completed = true;
             WriteManifest();
+            if (_pendingResultPath != null)
+            {
+                try { File.Delete(_pendingResultPath); }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+                { ModLogger.Info("HostCampaignCheckpoint: completed battle result copy retained: " + ex.Message); }
+            }
             Dispose();
         }
 
@@ -283,11 +449,16 @@ namespace CoopSpectator.Campaign
 
         private static Dictionary<string, string> Fingerprint(CampaignSaveMetaDataArgs args)
         {
-            var keys = new HashSet<string>(new[] { "UniqueGameId", "MainHeroLevel", "MainHeroGold", "MainPartyFood",
-                "ClanInfluence", "ClanFiefs", "MainPartyShipCount", "MainPartyHealthyMemberCount",
-                "MainPartyPrisonerMemberCount", "MainPartyWoundedMemberCount", "CharacterName", "DayLong",
-                "IronmanMode", "HealthPercentage" }, StringComparer.Ordinal);
-            return args.OtherData.Where(p => keys.Contains(p.Key)).ToDictionary(p => p.Key, p => p.Value, StringComparer.Ordinal);
+            return args.OtherData.Where(p => ProgressKeys.Contains(p.Key, StringComparer.Ordinal))
+                .ToDictionary(p => p.Key, p => p.Value, StringComparer.Ordinal);
+        }
+
+        private static Dictionary<string, string> Fingerprint(MetaData metadata)
+        {
+            var result = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (string key in ProgressKeys)
+                if (metadata[key] != null) result.Add(key, metadata[key]);
+            return result;
         }
 
         private static string ReadSaveHash(string saveName)
@@ -315,6 +486,7 @@ namespace CoopSpectator.Campaign
         {
             if (_disposed) return;
             if (_saving) throw new InvalidOperationException("A native save still owns the checkpoint lease.");
+            DisarmResumeProgressCapture();
             ReleaseInput(false);
             _lease.Dispose(); _disposed = true;
             _game = null; _campaign = null; _states = null; _activeState = null;

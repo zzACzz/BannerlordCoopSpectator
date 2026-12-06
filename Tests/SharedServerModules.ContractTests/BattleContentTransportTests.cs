@@ -29,6 +29,21 @@ internal static class BattleContentTransportTests
         Check(BattleSnapshotBinarySerializer.TryDeserialize(legacy, out var old) &&
             old.BattleId == "legacy19-fixture" && old.ScenarioContext.ScenarioKind == "Field" &&
             string.IsNullOrEmpty(old.ScenarioContext.ContentProfileId), "real schema19 fixture remains readable and explicitly unbound");
+        string navalBinding = "aabbccddeeff11223344556677889900|" + new string('D', 64) + "|base|0.5|1|-1|0|0|0";
+        var duel = new BattleSnapshotMessage
+        {
+            ScenarioContext = new BattleScenarioContextMessage
+            {
+                ScenarioKind = "OpenSeaDuel",
+                ContentProfileId = "naval-v1:" + new string('a', 64),
+                NavalSceneBinding = navalBinding
+            }
+        };
+        Check(BattleSnapshotBinarySerializer.TrySerialize(duel, out var duelBytes) &&
+            BitConverter.ToInt32(duelBytes, 4) == 21 &&
+            BattleSnapshotBinarySerializer.TryDeserialize(duelBytes, out var receivedDuel) &&
+            receivedDuel.ScenarioContext.NavalSceneBinding == navalBinding,
+            "The full duel roster must preserve its pre-mission scene binding.");
         Console.WriteLine("PASS content-aware binary battle snapshot transport: seven scenario shapes, schema20, exact Naval crafted dependency.");
     }
     private static void Check(bool value, string message) { if (!value) throw new InvalidOperationException(message); }

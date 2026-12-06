@@ -15,6 +15,7 @@ internal static class Program
             HostBattleParticipationTests.Run();
             HostSiegeContractTests.Run();
             TournamentOpeningTests.Run();
+            OpenSeaOpeningTests.Run();
             ValidateVillageSceneSuffixRouting();
             ValidateServerScoreboardDependencyDecision();
             ValidateServerScoreboardDependencySourceWiring();
@@ -86,6 +87,8 @@ internal static class Program
             ValidateMissingItemCatalogExcludesLoadedItems();
             ValidateMissingItemCatalogLoadsEachMissingIdOnce();
             ValidateMissingItemCatalogRejectsInvalidNodes();
+            ValidateMissingItemCatalogPreservesMultiplayerStoryBannerParity();
+            ValidateItemNetworkIdentityDigest();
             ValidateStandaloneCampaignSkipsCraftedMirrorMaterialization();
             ValidateNetworkRuntimeUsesOnlyReadyPreloadedCraftingCatalog();
             ValidateUnavailableCraftingCatalogIsRejected();
@@ -650,6 +653,76 @@ internal static class Program
             "The missing-item catalog must ignore non-item XML and reject item nodes without a valid id.");
         Assert(selection.SkippedInvalidCount == 2,
             "The missing-item catalog must report invalid item nodes without attempting deserialization.");
+    }
+
+    private static void ValidateMissingItemCatalogPreservesMultiplayerStoryBannerParity()
+    {
+        const string firstSharedItems =
+            "<Items><Item id='already_loaded' /><Item id='stock_before' />";
+        const string storyBannerItems =
+            "<Item id='dragon_banner' /><Item id='dragon_banner_center' />" +
+            "<Item id='dragon_banner_dragonhead' /><Item id='dragon_banner_handle' />";
+        const string lastSharedItems =
+            "<Item id='cs_mirror_dragon_banner_a60398b5' />" +
+            "<Item id='cs_mirror_dragon_banner_center_a116ad33' />" +
+            "<Item id='cs_mirror_dragon_banner_dragonhead_57179aef' />" +
+            "<Item id='cs_mirror_dragon_banner_handle_8d58eae8' />" +
+            "<Item id='dragon_banner_test_item' /><CraftedItem id='crafted_after' /></Items>";
+
+        XmlDocument hostItems = LoadXml(firstSharedItems + storyBannerItems + lastSharedItems);
+        XmlDocument dedicatedItems = LoadXml(firstSharedItems + lastSharedItems);
+        string originalHostXml = hostItems.OuterXml;
+        bool IsAlreadyLoaded(string itemId) => itemId == "already_loaded";
+
+        ExactCampaignItemCatalogSelection host = ExactCampaignItemCatalogLoadPolicy.SelectMissingItems(
+            hostItems, IsAlreadyLoaded, excludeCampaignStoryBannerItems: true);
+        ExactCampaignItemCatalogSelection dedicated = ExactCampaignItemCatalogLoadPolicy.SelectMissingItems(
+            dedicatedItems, IsAlreadyLoaded, excludeCampaignStoryBannerItems: true);
+
+        Assert(host.SkippedCampaignStoryBannerCount == 4 && dedicated.SkippedCampaignStoryBannerCount == 0,
+            "The multiplayer catalogs must skip exactly the four StoryMode originals on the host.");
+        Assert(host.SelectedCount == 7 && host.SkippedExistingCount == 1 &&
+               host.Document.OuterXml == dedicated.Document.OuterXml,
+            "Both multiplayer roles must retain the same ordered missing items, including the banner mirrors.");
+
+        ExactCampaignItemCatalogSelection campaign = ExactCampaignItemCatalogLoadPolicy.SelectMissingItems(
+            hostItems, IsAlreadyLoaded);
+        Assert(campaign.SkippedCampaignStoryBannerCount == 0 && campaign.SelectedCount == 11 &&
+               hostItems.OuterXml == originalHostXml,
+            "The campaign selection and source XML must retain all four StoryMode originals.");
+    }
+
+    private static void ValidateItemNetworkIdentityDigest()
+    {
+        var stock = new KeyValuePair<uint, string>(25, "stock_item");
+        var crafted = new KeyValuePair<uint, string>(29, "cs_crafted_item");
+        var shifted = new KeyValuePair<uint, string>(33, "cs_crafted_item");
+        var differentItem = new KeyValuePair<uint, string>(29, "dragon_banner");
+
+        Assert(ExactCampaignItemCatalogLoadPolicy.TryComputeNetworkIdentityDigest(
+                   new[] { stock, crafted }, out string digest) &&
+               digest?.Length == 64 &&
+               ExactCampaignItemCatalogLoadPolicy.TryComputeNetworkIdentityDigest(
+                   new[] { crafted, stock }, out string permutedDigest) &&
+               digest == permutedDigest,
+            "The same native item map must produce the same digest regardless of enumeration order.");
+        Assert(ExactCampaignItemCatalogLoadPolicy.TryComputeNetworkIdentityDigest(
+                   new[] { stock, shifted }, out string shiftedDigest) && shiftedDigest != digest &&
+               ExactCampaignItemCatalogLoadPolicy.TryComputeNetworkIdentityDigest(
+                   new[] { stock, differentItem }, out string differentItemDigest) && differentItemDigest != digest,
+            "An item ID offset or a different item at the same ID must change the native map digest.");
+        Assert(!ExactCampaignItemCatalogLoadPolicy.TryComputeNetworkIdentityDigest(
+                   new[] { crafted, differentItem }, out _) &&
+               !ExactCampaignItemCatalogLoadPolicy.TryComputeNetworkIdentityDigest(
+                   new[] { crafted, shifted }, out _),
+            "The native item map must reject duplicate numeric IDs and duplicate names.");
+        Assert(!ExactCampaignItemCatalogLoadPolicy.TryComputeNetworkIdentityDigest(
+                   Array.Empty<KeyValuePair<uint, string>>(), out _) &&
+               !ExactCampaignItemCatalogLoadPolicy.TryComputeNetworkIdentityDigest(
+                   new[] { new KeyValuePair<uint, string>(0, "stock_item") }, out _) &&
+               !ExactCampaignItemCatalogLoadPolicy.TryComputeNetworkIdentityDigest(
+                   new[] { new KeyValuePair<uint, string>(25, "") }, out _),
+            "The native item map must contain nonzero IDs and nonempty names.");
     }
 
     private static XmlDocument LoadXml(string xml)

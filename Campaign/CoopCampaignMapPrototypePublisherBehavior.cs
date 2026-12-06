@@ -633,7 +633,7 @@ namespace CoopSpectator.Campaign
                 if (!parties.TryGetValue(candidate.EntityId, out var party) || party == null ||
                     !CoopCampaignMapPrototypeVisibilityPolicy.ShouldReplicateMobileParty(
                         party == mainParty, party.IsActive, party.IsGarrison, party.IsMilitia,
-                        party.CurrentSettlement != null, party.IsSpotted())) continue;
+                        party.CurrentSettlement != null, party.IsVisible)) continue;
                 var visual = TryGetMobilePartyVisual(manager, party.Party);
                 // Catalog resources must still be the exact native instances sampled.
                 if (party.Party.IsVisualDirty || visual == null ||
@@ -702,7 +702,7 @@ namespace CoopSpectator.Campaign
                             isMilitia: party.IsMilitia,
                             hasCurrentSettlement:
                                 party.CurrentSettlement != null,
-                            isSpotted: party.IsSpotted()))
+                            isSpotted: party.IsVisible))
                 {
                     continue;
                 }
@@ -727,13 +727,12 @@ namespace CoopSpectator.Campaign
                 if (settlement == null)
                     continue;
 
-                ISpottable spottable =
-                    settlement.SettlementComponent as ISpottable;
+                // Since 1.5.7, hideouts share Settlement.IsVisible with other settlements.
                 if (!CoopCampaignMapPrototypeVisibilityPolicy
                         .ShouldReplicateSettlement(
                             settlement.IsVisible,
-                            spottable != null,
-                            spottable?.IsSpotted == true))
+                            isSpottable: false,
+                            isSpotted: false))
                 {
                     continue;
                 }
@@ -1624,7 +1623,7 @@ namespace CoopSpectator.Campaign
                 TaleWorlds.CampaignSystem.Campaign.Current.VisualTrackerManager
                     .CheckTracked(settlement);
             bool modelInRange = settlement.IsHideout
-                ? (settlement.SettlementComponent as ISpottable)?.IsSpotted == true
+                ? settlement.IsVisible
                 : settlement.IsInspected;
             SettlementNameplateVM nameplate = source?.GetNameplateOfSettlement(settlement);
             // Existing host presentation only; never populate, tick or register a VM.

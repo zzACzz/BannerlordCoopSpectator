@@ -34,6 +34,7 @@ namespace CoopSpectator.DedicatedServer
         private static double _lastFreshAt;
         private static CoopCampaignMissionOpening<Mission> _dispatchOpening;
         private static CoopTournamentOpening _dispatchTournament;
+        private static CoopOpenSeaDuelArena _dispatchOpenSeaDuel;
         private static Mission _closingMission;
         private static bool _dispatchClosing;
         private static readonly CoopCampaignMissionReload Reload = new CoopCampaignMissionReload();
@@ -44,12 +45,16 @@ namespace CoopSpectator.DedicatedServer
 
         internal static void InstallHostRegistrationIdentity()
         {
-            if (Environment.GetEnvironmentVariable("COOPSPECTATOR_HOST_BATTLE_PARTICIPATION") != "1" ||
+            if (!ExperimentalFeatures.EnableHostBattleParticipation ||
                 !Guid.TryParseExact(Environment.GetEnvironmentVariable(CoopCampaignMissionChannel.SessionEnvironment), "N", out _)) return;
             Type server = AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault(a =>
                 a.GetName().Name == "TaleWorlds.MountAndBlade.Diamond")?.GetType("TaleWorlds.MountAndBlade.Diamond.CustomBattleServer", true);
-            MethodInfo register = server?.GetMethods(BindingFlags.Instance | BindingFlags.Public).SingleOrDefault(m =>
-                m.Name == "RegisterGame" && m.GetParameters().Length == 13 && m.GetParameters()[0].ParameterType == typeof(int));
+            // The full 1.5.7 route adds streamer credentials/capacity. Keep the
+            // original registration payload intact; only tag its server name.
+            MethodInfo register = server?.GetMethod("RegisterGame", BindingFlags.Instance | BindingFlags.Public,
+                null, new[] { typeof(int), typeof(string), typeof(string), typeof(string), typeof(int),
+                    typeof(string), typeof(string), typeof(int), typeof(string), typeof(string),
+                    typeof(string), typeof(string), typeof(int), typeof(string), typeof(int) }, null);
             if (register == null) throw new InvalidOperationException("The exact native custom-server registration route is unavailable.");
             new Harmony("com.coopspectator.dedicated.host-registration").Patch(register,
                 prefix: new HarmonyMethod(typeof(CoopCampaignMissionServer), nameof(TagHostRegistration)));
@@ -64,6 +69,9 @@ namespace CoopSpectator.DedicatedServer
 
         private static bool IsOwnedBattle(Mission mission) => _lifecycle != null && !_ownedMap &&
             mission != null && ReferenceEquals(mission, _ownedMission);
+
+        internal static bool IsOwnedNavalBattle(Mission mission) => IsOwnedBattle(mission) &&
+            mission.GetMissionBehavior<CoopOpenSeaDuelArena>() != null;
 
         // Only this session's adapter can authorize a completed battle close.
         // Native warmup must not reset the scene while the host applies its result.
@@ -115,7 +123,7 @@ namespace CoopSpectator.DedicatedServer
                     _session = Environment.GetEnvironmentVariable(CoopCampaignMissionChannel.SessionEnvironment);
                     if (string.IsNullOrEmpty(_session)) return; // Manual server: no ownership to adopt.
                     InstallCloseGuards();
-                    _lifecycle = new CoopCampaignMissionLifecycle(_session, 120);
+                    _lifecycle = new CoopCampaignMissionLifecycle(_session, CoopCampaignMissionLifecycle.NativeTransitionTimeoutSeconds);
                     using (var process = Process.GetCurrentProcess()) _self = CoopMissionProcessIdentity.Capture(process);
                     _admission = new CoopCampaignMissionAdmission(_session, _self);
                     CoopCampaignMissionChannel.ResultPublished = OnResultPublished;
@@ -138,6 +146,8 @@ namespace CoopSpectator.DedicatedServer
                 if (envelope != null) { _lastFreshAt = Clock.Elapsed.TotalSeconds; _boundHost = envelope.Host; }
                 else if (Clock.Elapsed.TotalSeconds - _lastFreshAt > 300)
                 { Fail("host-session-expired"); return; }
+                if (owned && _ownedMap && !_opening)
+                    CoopOpenSeaServerCatalog.Observe(envelope);
                 bool readyObservation = !_opening || (owned && mission.CurrentState == Mission.State.Continuing);
                 if (_opening && readyObservation) _opening = false;
                 var observed = new CoopCampaignMissionObservation {
@@ -149,19 +159,23 @@ namespace CoopSpectator.DedicatedServer
                     CanStart = canStart, CanEnd = canEnd, CompletedBattleKey = _completedBattleKey };
                 if (envelope != null && _registeredHostServerName != null)
                 {
+                    var naval = owned ? mission.GetMissionBehavior<CoopOpenSeaDuelArena>() : null;
                     var acknowledgement = CoopCampaignMissionChannel.Decode(CoopCampaignMissionChannel.Encode(envelope));
                     acknowledgement.SentTimestamp = now;
                     acknowledgement.Pulse = _sequence;
                     new CoopHostBattleServerObservation {
                         Binding = acknowledgement, Sequence = _sequence,
-                        BattleReady = readyObservation && owned && !_ownedMap && !_opening &&
+                        BattleReady = (naval == null || (naval.ManifestBytes != null && naval.Failure == null)) &&
+                            readyObservation && owned && !_ownedMap && !_opening &&
                             mission.CurrentState == Mission.State.Continuing &&
                             _battle?.Intent.BattleKey == envelope.Intent.BattleKey &&
                             _battle?.BattleInstanceId == envelope.BattleInstanceId,
                         MissionInstance = owned ? _instance : null,
                         CompletedBattleKey = _completedBattleKey,
-                        Failure = owned && mission.GetMissionBehavior<CoopTournamentArena>()?.Failed == true
-                            ? "owned-tournament-arena-failed" : null,
+                        Failure = naval != null && readyObservation
+                            ? naval.Failure
+                            : owned && mission.GetMissionBehavior<CoopTournamentArena>()?.Failed == true
+                                ? "owned-tournament-arena-failed" : null,
                         LobbyServerName = _registeredHostServerName, Port = ReadLobbyPort(manager),
                         ResultSha256 = _hostResultSha256 }.Write();
                 }
@@ -186,7 +200,12 @@ namespace CoopSpectator.DedicatedServer
                 }
                 ModLogger.Info("CampaignMissionServer: dispatched " + decision.Action + " command=" + decision.Command);
             }
-            catch (Exception ex) { Fail("adapter-" + ex.GetType().Name); }
+            catch (Exception ex)
+            {
+                if (_failure == null)
+                    ModLogger.Error("CampaignMissionServer: automatic transition failed.", ex);
+                Fail("adapter-" + ex.GetType().Name);
+            }
         }
 
         private static CoopCampaignMissionEnvelope ReadAdmitted(long now)
@@ -241,7 +260,7 @@ namespace CoopSpectator.DedicatedServer
                 CoopCampaignMissionChannel.WriteAtomic(BattleRosterFileHelper.GetRosterFilePath(), System.Text.Encoding.UTF8.GetBytes("{}"));
                 _battle = null; _ownedMission = null; _ownedMap = false; _opening = false;
                 _completedBattleKey = null; _hostResultSha256 = null; _instance = null; _origin = _sequence = 0; _dispatchOpening = null;
-                _lifecycle = new CoopCampaignMissionLifecycle(_session, 120);
+                _lifecycle = new CoopCampaignMissionLifecycle(_session, CoopCampaignMissionLifecycle.NativeTransitionTimeoutSeconds);
                 _admission = new CoopCampaignMissionAdmission(_session, _self,
                     decision.Request.Epoch, decision.Request.CampaignId, _boundHost);
                 PublishReloadAcknowledgement(_reloadFrame, now);
@@ -265,7 +284,9 @@ namespace CoopSpectator.DedicatedServer
         {
             bool map = decision.Action == CoopCampaignMissionAction.StartMap;
             bool tournament = !map && value.GameType == CoopTournamentOpening.GameModeId;
+            bool naval = !map && value.GameType == CoopOpenSeaOpening.DuelGameModeId;
             CoopTournamentOpening tournamentOpening = null;
+            CoopOpenSeaDuelArena navalArena = null;
             string scene = CoopCampaignMapPrototypeContract.MissionBootstrapScene;
             string gameType = CoopCampaignMapPrototypeContract.GameModeId;
             if (tournament)
@@ -299,7 +320,15 @@ namespace CoopSpectator.DedicatedServer
                 scene = value.Scene; gameType = value.GameType;
                 bool day = CoopHideoutBossPhaseContract.IsHideoutScenario(battle.ScenarioContext?.ScenarioKind);
                 bool night = CoopHideoutAmbushContract.IsHideoutAmbushScenario(battle.ScenarioContext?.ScenarioKind);
-                if (day || night || gameType == CoopHideoutBossPhaseContract.GameModeId || gameType == CoopHideoutAmbushContract.GameModeId)
+                if (naval)
+                {
+                    var prepared = CoopOpenSeaServerCatalog.PrepareDuel(battle, _session);
+                    if (!CoopOpenSeaSceneBinding.TryDecodeForScenario(battle.ScenarioContext, out var binding))
+                        throw new InvalidDataException("The naval scene binding is missing.");
+                    navalArena = new CoopOpenSeaDuelArena(prepared.Opening, binding, prepared.Attacker, prepared.Defender,
+                        prepared.OpeningJson, battle);
+                }
+                else if (day || night || gameType == CoopHideoutBossPhaseContract.GameModeId || gameType == CoopHideoutAmbushContract.GameModeId)
                 {
                     if (!((day && gameType == CoopHideoutBossPhaseContract.GameModeId) ||
                         (night && gameType == CoopHideoutAmbushContract.GameModeId)) ||
@@ -348,19 +377,30 @@ namespace CoopSpectator.DedicatedServer
                 // (current mode/map/count plus native unique-map identifier) first.
                 _updateLobby.Invoke(GetManager(), null);
                 _dispatchTournament = tournamentOpening;
+                _dispatchOpenSeaDuel = navalArena;
                 _startMission.Invoke(GetManager(), null);
                 opened = capture.Complete(thread);
             }
-            finally { _dispatchOpening = null; _dispatchTournament = null; }
+            finally { _dispatchOpening = null; _dispatchTournament = null; _dispatchOpenSeaDuel = null; }
             if (opened == null || ReferenceEquals(opened, _ownedMission) || opened.SceneName != scene ||
                 (map != (opened.GetMissionBehavior<CoopCampaignMapPrototypeNetworkController>() != null)) ||
-                (tournament && opened.GetMissionBehavior<CoopTournamentArena>()?.OpeningId != value.BattleInstanceId))
+                (tournament && opened.GetMissionBehavior<CoopTournamentArena>()?.OpeningId != value.BattleInstanceId) ||
+                (naval && opened.GetMissionBehavior<CoopOpenSeaDuelArena>()?.Binding.OpeningId != value.BattleInstanceId))
                 throw new InvalidOperationException("Native opening origin not proven.");
             _ownedMission = opened; _ownedMap = map; _opening = true;
             _instance = Guid.NewGuid().ToString("N"); _origin = decision.Command;
             _battle = map ? null : value;
             if (tournament)
                 _completedBattleKey = _hostResultSha256 = null;
+        }
+
+        internal static CoopOpenSeaDuelArena TakeOpenSeaDuel(string scene)
+        {
+            var arena = _dispatchOpenSeaDuel;
+            if (_dispatchOpening == null || arena == null || arena.Scene != scene)
+                throw new InvalidOperationException("The naval duel must come from the owned campaign dispatcher.");
+            _dispatchOpenSeaDuel = null;
+            return arena;
         }
 
         internal static CoopTournamentOpening TakeTournamentOpening(string scene)

@@ -121,6 +121,15 @@ namespace CoopSpectator.Patches
         private static string _lastForcedCampaignCommanderOrderUiKey;
         private static string _lastExactCommanderOrderVmStateKey;
         private static string _lastRebuiltSingleplayerCommanderOrderUiKey;
+        private static readonly ConditionalWeakTable<object, object> AttemptedCommanderOrderSources =
+            new ConditionalWeakTable<object, object>();
+        private static readonly ConditionalWeakTable<object, object> FailedCommanderOrderMovies =
+            new ConditionalWeakTable<object, object>();
+        private static readonly ConditionalWeakTable<object, CommanderOrderDataSourceOwner> OwnedCommanderOrderSources =
+            new ConditionalWeakTable<object, CommanderOrderDataSourceOwner>();
+        private static readonly bool EnableCommanderOrderLifetimeAudit =
+            string.Equals(Environment.GetEnvironmentVariable("COOP_COMMANDER_ORDER_LIFETIME_AUDIT"), "1", StringComparison.Ordinal);
+        private static bool _commanderOrderFinalizeHookInstalled;
         private static string _lastExactCommanderOrderHotkeyFallbackKey;
         private static string _lastExactCommanderFormationHotkeyFallbackKey;
         private static string _lastExactCommanderOrderHotkeySuppressionKey;
@@ -793,6 +802,7 @@ namespace CoopSpectator.Patches
             TryApplyPatchStep(nameof(PatchMissionOrderVmOpenToggleOrder), () => PatchMissionOrderVmOpenToggleOrder(harmony));
             TryApplyPatchStep(nameof(PatchMissionOrderVmTryCloseToggleOrder), () => PatchMissionOrderVmTryCloseToggleOrder(harmony));
             TryApplyPatchStep(nameof(PatchMissionOrderVmOnOrderExecuted), () => PatchMissionOrderVmOnOrderExecuted(harmony));
+            TryApplyPatchStep(nameof(PatchOwnedCommanderOrderVmFinalize), () => PatchOwnedCommanderOrderVmFinalize(harmony));
             TryApplyPatchStep(nameof(PatchOrderItemVmOnExecuteAction), () => PatchOrderItemVmOnExecuteAction(harmony));
         }
 
@@ -2372,6 +2382,18 @@ namespace CoopSpectator.Patches
 
             harmony.Patch(target, prefix: new HarmonyMethod(prefix));
             ModLogger.Info("BattleMapSpawnHandoffPatch: prefix applied to OrderTroopPlacer.OnMissionScreenTick.");
+        }
+
+        private static void PatchOwnedCommanderOrderVmFinalize(Harmony harmony)
+        {
+            Type modelType = AccessTools.TypeByName("TaleWorlds.MountAndBlade.ViewModelCollection.Order.MissionOrderVM");
+            MethodInfo target = modelType?.GetMethod("OnFinalize", BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly);
+            if (target == null)
+                return;
+
+            harmony.Patch(target, prefix: new HarmonyMethod(
+                typeof(BattleMapSpawnHandoffPatch), nameof(MissionOrderVM_OwnedFinalize_Prefix)));
+            _commanderOrderFinalizeHookInstalled = true;
         }
 
         private static void PatchMissionOrderVmViewOrders(Harmony harmony)
@@ -4883,7 +4905,7 @@ namespace CoopSpectator.Patches
                     " Reason=" + (snapshotReadinessSummary ?? "unknown"));
         }
 
-        private static bool HasDeferredClientCreateAgentPayload(int agentIndex)
+        internal static bool HasDeferredClientCreateAgentPayload(int agentIndex)
         {
             if (agentIndex < 0)
                 return false;
@@ -21450,6 +21472,8 @@ namespace CoopSpectator.Patches
             try
             {
                 TryForceImmediateExactCommanderOrderMenuClose(__instance, orderItem, "OnOrderExecuted");
+                if (EnableCommanderOrderLifetimeAudit && ReferenceEquals(__instance, _activeExactCommanderMissionOrderVm))
+                    LogCommanderOrderLifetime("after-order", Mission.Current, Mission.Current?.PlayerTeam?.PlayerOrderController);
             }
             catch (Exception ex)
             {
@@ -24559,11 +24583,10 @@ namespace CoopSpectator.Patches
                 return false;
             }
 
-            object existingDataSource = dataSource ?? TryGetInstanceMemberValue(orderUiHandler, "_dataSource");
-            if (existingDataSource == null)
+            object existingDataSource = TryGetInstanceMemberValue(orderUiHandler, "_dataSource");
+            if (existingDataSource == null || (dataSource != null && !ReferenceEquals(dataSource, existingDataSource)))
                 return false;
 
-            int oldOrderSetCount = TryGetCollectionCount(TryGetInstanceMemberValue(existingDataSource, "OrderSets"));
             bool oldIsMultiplayer = TryGetInstanceBool(existingDataSource, "_isMultiplayer");
             bool desiredIsDeployment = ShouldUseExactCommanderDeploymentAwareOrderVm(mission);
             if (!oldIsMultiplayer)
@@ -24573,54 +24596,80 @@ namespace CoopSpectator.Patches
                 return false;
             }
 
+            if (AttemptedCommanderOrderSources.TryGetValue(existingDataSource, out _))
+                return false;
+
+            object gauntletLayer = TryGetInstanceMemberValue(orderUiHandler, "_gauntletLayer");
+            object existingMovie = TryGetInstanceMemberValue(orderUiHandler, "_movie");
+            object inputRestrictions = TryGetInstanceMemberValue(gauntletLayer, "InputRestrictions");
+            GameKeyContext missionOrderCategory = HotKeyManager.GetCategory("MissionOrderHotkeyCategory");
+            GameKeyContext genericPanelCategory = HotKeyManager.GetCategory("GenericPanelGameKeyCategory");
+            if (gauntletLayer == null || existingMovie == null || inputRestrictions == null ||
+                !ReferenceEquals(TryGetInstanceMemberValue(existingMovie, "DataSource"), existingDataSource) ||
+                missionOrderCategory == null || genericPanelCategory == null)
+                return false;
+
+            // A native model represents one UI lifetime. Refuse repeated staging against
+            // the same model after a compatibility or binding failure.
+            AttemptedCommanderOrderSources.Add(existingDataSource, new object());
             Type missionOrderVmType = AccessTools.TypeByName("TaleWorlds.MountAndBlade.ViewModelCollection.Order.MissionOrderVM");
             ConstructorInfo missionOrderVmCtor = missionOrderVmType?.GetConstructor(
                 BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
                 binder: null,
                 types: new[] { typeof(OrderController), typeof(bool), typeof(bool) },
                 modifiers: null);
-            if (missionOrderVmCtor == null)
+            if (!_commanderOrderFinalizeHookInstalled || missionOrderVmCtor == null ||
+                !TryPrepareExactCommanderOrderCallbacks(orderUiHandler, out object callbacks))
+            {
+                LogCommanderOrderLifetime("kept-native-incompatible-replacement", mission, playerOrderController);
                 return false;
+            }
 
-            object replacementDataSource;
+            int oldOrderSetCount = TryGetCollectionCount(TryGetInstanceMemberValue(existingDataSource, "OrderSets"));
+            object replacementDataSource = null;
+            var owner = new CommanderOrderDataSourceOwner(mission, team, playerOrderController);
+            bool installed = false;
             try
             {
                 replacementDataSource = missionOrderVmCtor.Invoke(new object[] { playerOrderController, desiredIsDeployment, false });
+                if (replacementDataSource == null ||
+                    !TryConfigureExactCommanderSingleplayerOrderDataSource(
+                        mission, orderUiHandler, replacementDataSource, callbacks, missionOrderCategory, genericPanelCategory))
+                    return false;
+
+                TrySetInstanceMemberValue(replacementDataSource, "InputRestrictions", inputRestrictions);
+                if (!ReferenceEquals(TryGetInstanceMemberValue(replacementDataSource, "InputRestrictions"), inputRestrictions) ||
+                    !TryInvokeParameterlessMethod(replacementDataSource, "AfterInitialize"))
+                    return false;
+
+                object replacementTroopController = TryGetInstanceMemberValue(replacementDataSource, "TroopController");
+                if (!TryInvokeParameterlessMethod(replacementTroopController, "UpdateTroops"))
+                    return false;
+
+                OwnedCommanderOrderSources.Add(replacementDataSource, owner);
+                if (!TryInstallExactCommanderOrderBarMovie(
+                    orderUiHandler, gauntletLayer, existingDataSource, existingMovie, replacementDataSource))
+                    return false;
+
+                installed = true;
+                dataSource = replacementDataSource;
+                if (ReferenceEquals(_activeExactCommanderMissionOrderVm, existingDataSource))
+                    _activeExactCommanderMissionOrderVm = replacementDataSource;
             }
             catch
             {
                 return false;
             }
-
-            if (replacementDataSource == null)
-                return false;
-
-            TrySetInstanceMemberValue(replacementDataSource, "_isMultiplayer", false);
-            bool callbacksConfigured = TryConfigureExactCommanderSingleplayerOrderDataSource(mission, orderUiHandler, replacementDataSource);
-            if (!callbacksConfigured)
-                return false;
-
-            TrySetInstanceMemberValue(orderUiHandler, "_dataSource", replacementDataSource);
-            bool orderBarMovieForced = TryForceExactCommanderOrderBarMovie(orderUiHandler, replacementDataSource);
-            if (!orderBarMovieForced)
+            finally
             {
-                TrySetInstanceMemberValue(orderUiHandler, "_dataSource", existingDataSource);
-                return false;
+                if (!installed && replacementDataSource != null)
+                    FinalizeExactCommanderOrderDataSource(replacementDataSource, owner);
             }
 
-            object inputRestrictions = TryGetInstanceMemberValue(TryGetInstanceMemberValue(orderUiHandler, "_gauntletLayer"), "InputRestrictions");
-            if (inputRestrictions != null)
-                TrySetInstanceMemberValue(replacementDataSource, "InputRestrictions", inputRestrictions);
-
-            TryRefreshExactCommanderSingleplayerOrderDataSourceDeploymentParameters(mission, orderUiHandler, replacementDataSource);
-            TryInvokeParameterlessMethod(replacementDataSource, "AfterInitialize");
-            object replacementTroopController = TryGetInstanceMemberValue(replacementDataSource, "TroopController");
-            TryInvokeParameterlessMethod(replacementTroopController, "UpdateTroops");
-            TryInvokeParameterlessMethod(existingDataSource, "OnFinalize");
-
+            FinalizeExactCommanderOrderDataSource(existingDataSource, owner);
+            LogCommanderOrderLifetime("installed-replacement", mission, playerOrderController);
             int newOrderSetCount = TryGetCollectionCount(TryGetInstanceMemberValue(replacementDataSource, "OrderSets"));
             bool newIsMultiplayer = TryGetInstanceBool(replacementDataSource, "_isMultiplayer");
-            dataSource = replacementDataSource;
 
             string logKey =
                 myPeer.Index + "|" +
@@ -24642,12 +24691,134 @@ namespace CoopSpectator.Patches
                     " NewDataSourceIsMultiplayer=" + newIsMultiplayer +
                     " OldOrderSetCount=" + oldOrderSetCount +
                     " NewOrderSetCount=" + newOrderSetCount +
-                    " CallbacksConfigured=" + callbacksConfigured +
-                    " OrderBarMovieForced=" + orderBarMovieForced +
                     " Mission=" + (mission.SceneName ?? "null"));
             }
 
             return true;
+        }
+
+        private static void LogCommanderOrderLifetime(string stage, Mission mission, OrderController controller)
+        {
+            if (!EnableCommanderOrderLifetimeAudit || mission == null || controller == null)
+                return;
+
+            try
+            {
+                Type troopItemType = AccessTools.TypeByName("TaleWorlds.MountAndBlade.ViewModelCollection.Order.OrderTroopItemVM");
+                ModLogger.Info("CoopCommanderOrderLifetimeAudit: Stage=" + stage +
+                    " Scene=" + mission.SceneName +
+                    " SelectionHandlers=" + ReadCommanderOrderSubscriberCount(troopItemType, "OnSelectionChange", null) +
+                    " OrderHandlers=" + ReadCommanderOrderSubscriberCount(controller.GetType(), "OnOrderIssued", controller) +
+                    " FormationHandlers=" + ReadCommanderOrderSubscriberCount(controller.GetType(), "OnSelectedFormationsChanged", controller));
+            }
+            catch (Exception ex)
+            {
+                ModLogger.Info("CoopCommanderOrderLifetimeAudit: counter unavailable. " + ex.GetType().Name);
+            }
+        }
+
+        private static int ReadCommanderOrderSubscriberCount(Type publisherType, string eventName, object publisher)
+        {
+            FieldInfo field = publisherType == null ? null : AccessTools.Field(publisherType, eventName);
+            if (field == null)
+                return -1;
+
+            return (field.GetValue(publisher) as Delegate)?.GetInvocationList().Length ?? 0;
+        }
+
+        private sealed class CommanderOrderDataSourceOwner
+        {
+            internal CommanderOrderDataSourceOwner(Mission mission, Team team, OrderController orderController)
+            {
+                Mission = mission;
+                Team = team;
+                OrderController = orderController;
+            }
+
+            internal readonly Mission Mission;
+            internal readonly Team Team;
+            internal readonly OrderController OrderController;
+        }
+
+        private static void MissionOrderVM_OwnedFinalize_Prefix(object __instance)
+        {
+            if (!OwnedCommanderOrderSources.TryGetValue(__instance, out CommanderOrderDataSourceOwner owner))
+                return;
+
+            OwnedCommanderOrderSources.Remove(__instance);
+            DetachExactCommanderOrderSubscriptions(__instance, owner);
+        }
+
+        private static void FinalizeExactCommanderOrderDataSource(object model, CommanderOrderDataSourceOwner owner)
+        {
+            OwnedCommanderOrderSources.Remove(model);
+            DetachExactCommanderOrderSubscriptions(model, owner);
+            TryInvokeParameterlessMethod(model, "OnFinalize");
+        }
+
+        private static void DetachExactCommanderOrderSubscriptions(object model, CommanderOrderDataSourceOwner owner)
+        {
+            // The stock finalizer can throw before reaching UnregisterEvents. Its
+            // Mission and Team getters also follow the current screen, not the old owner.
+            TryInvokeParameterlessMethod(model, "UnregisterEvents");
+            TryRemoveCommanderOrderSubscription(owner.Mission, "OnMainAgentChanged", model, "MissionOnMainAgentChanged");
+            TryRemoveCommanderOrderSubscription(owner.Team, "OnFormationAIActiveBehaviorChanged", model, "TeamOnFormationAIActiveBehaviorChanged");
+
+            object troopController = TryGetInstanceMemberValue(model, "TroopController");
+            TryRemoveCommanderOrderSubscription(owner.OrderController, "OnOrderIssued", troopController, "OrderController_OnTroopOrderIssued");
+            TryRemoveCommanderOrderSubscription(owner.OrderController, "OnSelectedFormationsChanged", troopController, "OrderController_OnSelectedFormationsChanged");
+            DetachCommanderOrderTroopRows(TryGetInstanceMemberValue(troopController, "TroopList") as IEnumerable);
+            DetachCommanderOrderTroopRows(TryGetInstanceMemberValue(troopController, "TransferTargetList") as IEnumerable);
+
+            object deployment = TryGetInstanceMemberValue(model, "DeploymentController");
+            TryRemoveCommanderOrderSubscription(TryGetInstanceMemberValue(deployment, "_deploymentHandler"),
+                "OnPlayerSideDeploymentReady", deployment, "ExecuteDeployPlayerSide");
+            TryRemoveCommanderOrderSubscription(TryGetInstanceMemberValue(deployment, "_siegeDeploymentHandler"),
+                "OnEnemySideDeploymentReady", deployment, "ExecuteDeployEnemySide");
+        }
+
+        private static void DetachCommanderOrderTroopRows(IEnumerable rows)
+        {
+            if (rows == null)
+                return;
+
+            foreach (object row in rows)
+            {
+                TryRemoveCommanderOrderSubscription(TryGetInstanceMemberValue(row, "Formation"),
+                    "OnUnitCountChanged", row, "FormationOnOnUnitCountChanged");
+            }
+        }
+
+        private static void TryRemoveCommanderOrderSubscription(
+            object publisher, string eventName, object subscriber, string methodName)
+        {
+            if (publisher == null || subscriber == null)
+                return;
+
+            try
+            {
+                EventInfo eventInfo = AccessTools.Event(publisher.GetType(), eventName);
+                Type delegateType = eventInfo?.EventHandlerType;
+                MethodInfo signature = delegateType?.GetMethod("Invoke");
+                MethodInfo remove = eventInfo?.GetRemoveMethod(nonPublic: true);
+                if (signature == null || remove == null)
+                    return;
+
+                Type[] parameterTypes = Array.ConvertAll(signature.GetParameters(), parameter => parameter.ParameterType);
+                MethodInfo method = FindInstanceMethod(subscriber.GetType(), methodName, parameterTypes);
+                if (method == null)
+                    return;
+
+                Delegate handler = Delegate.CreateDelegate(delegateType, subscriber, method, throwOnBindFailure: false);
+                if (handler != null)
+                    remove.Invoke(publisher, new object[] { handler });
+            }
+            catch (Exception ex)
+            {
+                if (ExperimentalFeatures.EnableVerboseDiagnostics)
+                    ModLogger.Info("BattleMapSpawnHandoffPatch: failed to detach owned commander order subscription. Event=" +
+                        eventName + " Error=" + ex.Message);
+            }
         }
 
         private static bool ShouldUseExactCommanderDeploymentAwareOrderVm(Mission mission)
@@ -24698,71 +24869,64 @@ namespace CoopSpectator.Patches
             TryInvokeMethod(dataSource, "SetDeploymentParemeters", combatCamera, deploymentPoints);
         }
 
-        private static bool TryConfigureExactCommanderSingleplayerOrderDataSource(
-            Mission mission,
-            object orderUiHandler,
-            object dataSource)
+        private static bool TryPrepareExactCommanderOrderCallbacks(object orderUiHandler, out object callbacks)
         {
-            if (orderUiHandler == null || dataSource == null)
+            Type callbacksType = AccessTools.TypeByName("TaleWorlds.MountAndBlade.ViewModelCollection.Order.MissionOrderCallbacks");
+            callbacks = null;
+            if (orderUiHandler == null || callbacksType == null)
                 return false;
 
-            Type callbacksType = AccessTools.TypeByName("TaleWorlds.MountAndBlade.ViewModelCollection.Order.MissionOrderCallbacks");
-            object callbacks = null;
             try
             {
-                callbacks = callbacksType != null ? Activator.CreateInstance(callbacksType) : null;
+                callbacks = Activator.CreateInstance(callbacksType);
             }
             catch
             {
-                callbacks = null;
+                return false;
             }
 
-            if (callbacks == null)
-                return false;
-
-            bool callbacksConfigured =
-                TrySetDelegateProperty(callbacks, "ToggleMissionInputs", orderUiHandler, "ToggleScreenRotation") &&
+            return
                 TrySetDelegateProperty(callbacks, "RefreshVisuals", orderUiHandler, "RefreshVisuals") &&
+                TrySetDelegateProperty(callbacks, "ToggleMissionInputs", orderUiHandler, "ToggleScreenRotation") &&
                 TrySetDelegateProperty(callbacks, "GetVisualOrderExecutionParameters", orderUiHandler, "GetVisualOrderExecutionParameters") &&
                 TrySetDelegateProperty(callbacks, "SetSuspendTroopPlacer", orderUiHandler, "SetSuspendTroopPlacer") &&
                 TrySetDelegateProperty(callbacks, "OnActivateToggleOrder", orderUiHandler, "OnActivateToggleOrder") &&
                 TrySetDelegateProperty(callbacks, "OnDeactivateToggleOrder", orderUiHandler, "OnDeactivateToggleOrder") &&
                 TrySetDelegateProperty(callbacks, "OnTransferTroopsFinished", orderUiHandler, "OnTransferFinished") &&
                 TrySetDelegateProperty(callbacks, "OnBeforeOrder", orderUiHandler, "OnBeforeOrder");
-            if (!callbacksConfigured)
-                return false;
+        }
 
+        private static bool TryConfigureExactCommanderSingleplayerOrderDataSource(
+            Mission mission,
+            object orderUiHandler,
+            object dataSource,
+            object callbacks,
+            GameKeyContext missionOrderCategory,
+            GameKeyContext genericPanelCategory)
+        {
             if (!TryInvokeMethodSuccessfully(dataSource, "SetCallbacks", callbacks))
                 return false;
 
-            GameKeyContext missionOrderCategory = HotKeyManager.GetCategory("MissionOrderHotkeyCategory");
-            GameKeyContext genericPanelCategory = HotKeyManager.GetCategory("GenericPanelGameKeyCategory");
             object missionScreen = TryGetInstanceMemberValue(orderUiHandler, "MissionScreen");
             object sceneLayer = TryGetInstanceMemberValue(missionScreen, "SceneLayer");
             object sceneInput = TryGetInstanceMemberValue(sceneLayer, "Input");
             object gauntletLayer = TryGetInstanceMemberValue(orderUiHandler, "_gauntletLayer");
             object gauntletInput = TryGetInstanceMemberValue(gauntletLayer, "Input");
-            if (missionOrderCategory != null && sceneInput != null)
+            if (sceneInput != null)
                 TryInvokeMethod(sceneInput, "RegisterHotKeyCategory", missionOrderCategory);
-            if (genericPanelCategory != null && gauntletInput != null)
+            if (gauntletInput != null)
                 TryInvokeMethod(gauntletInput, "RegisterHotKeyCategory", genericPanelCategory);
 
-            if (genericPanelCategory != null)
-            {
-                TryInvokeMethod(dataSource, "SetCancelInputKey", genericPanelCategory.GetHotKey("ToggleEscapeMenu"));
-                object troopController = TryGetInstanceMemberValue(dataSource, "TroopController");
-                TryInvokeMethod(troopController, "SetDoneInputKey", genericPanelCategory.GetHotKey("Confirm"));
-                TryInvokeMethod(troopController, "SetCancelInputKey", genericPanelCategory.GetHotKey("Exit"));
-                TryInvokeMethod(troopController, "SetResetInputKey", genericPanelCategory.GetHotKey("Reset"));
-            }
+            TryInvokeMethod(dataSource, "SetCancelInputKey", genericPanelCategory.GetHotKey("ToggleEscapeMenu"));
+            object troopController = TryGetInstanceMemberValue(dataSource, "TroopController");
+            TryInvokeMethod(troopController, "SetDoneInputKey", genericPanelCategory.GetHotKey("Confirm"));
+            TryInvokeMethod(troopController, "SetCancelInputKey", genericPanelCategory.GetHotKey("Exit"));
+            TryInvokeMethod(troopController, "SetResetInputKey", genericPanelCategory.GetHotKey("Reset"));
 
-            if (missionOrderCategory != null)
-            {
-                for (int orderIndex = 0; orderIndex < 9; orderIndex++)
-                    TryInvokeMethod(dataSource, "SetOrderIndexKey", orderIndex, missionOrderCategory.GetGameKey(69 + orderIndex));
+            for (int orderIndex = 0; orderIndex < 9; orderIndex++)
+                TryInvokeMethod(dataSource, "SetOrderIndexKey", orderIndex, missionOrderCategory.GetGameKey(69 + orderIndex));
 
-                TryInvokeMethod(dataSource, "SetReturnKey", missionOrderCategory.GetGameKey(77));
-            }
+            TryInvokeMethod(dataSource, "SetReturnKey", missionOrderCategory.GetGameKey(77));
 
             TryRefreshExactCommanderSingleplayerOrderDataSourceDeploymentParameters(mission, orderUiHandler, dataSource);
             return true;
@@ -24910,51 +25074,82 @@ namespace CoopSpectator.Patches
                 return false;
 
             object gauntletLayer = TryGetInstanceMemberValue(orderUiHandler, "_gauntletLayer");
-            if (gauntletLayer == null)
+            object currentMovie = TryGetInstanceMemberValue(orderUiHandler, "_movie");
+            if (gauntletLayer == null || currentMovie == null ||
+                !ReferenceEquals(TryGetInstanceMemberValue(orderUiHandler, "_dataSource"), dataSource) ||
+                FailedCommanderOrderMovies.TryGetValue(currentMovie, out _))
                 return false;
 
+            string currentBindingKey = BuildExactCommanderOrderBarMovieBindingKey(orderUiHandler, dataSource, currentMovie);
+            if (string.Equals(_lastExactCommanderOrderBarMovieBindingKey, currentBindingKey, StringComparison.Ordinal))
+                return false;
+
+            if (TryInstallExactCommanderOrderBarMovie(orderUiHandler, gauntletLayer, dataSource, currentMovie, dataSource))
+                return true;
+
+            FailedCommanderOrderMovies.Add(currentMovie, new object());
+            return false;
+        }
+
+        private static bool TryInstallExactCommanderOrderBarMovie(
+            object orderUiHandler,
+            object gauntletLayer,
+            object currentDataSource,
+            object currentMovie,
+            object dataSource)
+        {
             string barOrderMovieName = TryGetInstanceMemberValue(orderUiHandler, "_barOrderMovieName") as string;
             if (string.IsNullOrWhiteSpace(barOrderMovieName))
                 barOrderMovieName = "OrderBar";
 
-            object currentMovie = TryGetInstanceMemberValue(orderUiHandler, "_movie");
-            string currentBindingKey = BuildExactCommanderOrderBarMovieBindingKey(orderUiHandler, dataSource, currentMovie);
-            if (currentMovie != null &&
-                !string.IsNullOrWhiteSpace(currentBindingKey) &&
-                string.Equals(_lastExactCommanderOrderBarMovieBindingKey, currentBindingKey, StringComparison.Ordinal))
-            {
+            object stagedMovie = TryInvokeTwoParameterMethod(gauntletLayer, "LoadMovie", barOrderMovieName, dataSource);
+            if (stagedMovie == null || ReferenceEquals(stagedMovie, currentMovie))
                 return false;
-            }
 
-            bool releaseInvoked = false;
-            if (currentMovie != null)
-                releaseInvoked = TryInvokeSingleParameterMethod(gauntletLayer, "ReleaseMovie", currentMovie);
-
-            object newMovie = TryInvokeTwoParameterMethod(gauntletLayer, "LoadMovie", barOrderMovieName, dataSource);
-            if (newMovie == null)
+            bool publishing = false;
+            bool installed = false;
+            try
             {
-                if (currentMovie != null && releaseInvoked)
+                object stagedView = TryGetInstanceMemberValue(stagedMovie, "Movie");
+                if (!TryGetInstanceBool(stagedView, "IsLoaded") ||
+                    TryGetInstanceBool(stagedView, "IsReleased") ||
+                    !ReferenceEquals(TryGetInstanceMemberValue(stagedMovie, "DataSource"), dataSource) ||
+                    !ReferenceEquals(TryGetInstanceMemberValue(orderUiHandler, "_gauntletLayer"), gauntletLayer) ||
+                    !ReferenceEquals(TryGetInstanceMemberValue(orderUiHandler, "_dataSource"), currentDataSource) ||
+                    !ReferenceEquals(TryGetInstanceMemberValue(orderUiHandler, "_movie"), currentMovie))
+                    return false;
+
+                publishing = true;
+                TrySetInstanceMemberValue(orderUiHandler, "_dataSource", dataSource);
+                TrySetInstanceMemberValue(orderUiHandler, "_movie", stagedMovie);
+                if (!ReferenceEquals(TryGetInstanceMemberValue(orderUiHandler, "_dataSource"), dataSource) ||
+                    !ReferenceEquals(TryGetInstanceMemberValue(orderUiHandler, "_movie"), stagedMovie))
+                    return false;
+
+                bool released = TryInvokeSingleParameterMethod(gauntletLayer, "ReleaseMovie", currentMovie);
+                // The native release can already have released the old widgets before a late exception.
+                // In that case the staged movie is the only usable one.
+                if (!released && !TryGetInstanceBool(TryGetInstanceMemberValue(currentMovie, "Movie"), "IsReleased"))
+                    return false;
+
+                installed = true;
+                _lastExactCommanderOrderBarMovieBindingKey =
+                    BuildExactCommanderOrderBarMovieBindingKey(orderUiHandler, dataSource, stagedMovie);
+                return true;
+            }
+            finally
+            {
+                if (!installed)
                 {
-                    object restoredMovie = TryInvokeTwoParameterMethod(
-                        gauntletLayer,
-                        "LoadMovie",
-                        TryGetInstanceMemberValue(orderUiHandler, "_radialOrderMovieName") as string ?? "OrderRadial",
-                        dataSource);
-                    if (restoredMovie != null)
+                    if (publishing)
                     {
-                        TrySetInstanceMemberValue(orderUiHandler, "_movie", restoredMovie);
-                        _lastExactCommanderOrderBarMovieBindingKey =
-                            BuildExactCommanderOrderBarMovieBindingKey(orderUiHandler, dataSource, restoredMovie);
+                        TrySetInstanceMemberValue(orderUiHandler, "_dataSource", currentDataSource);
+                        TrySetInstanceMemberValue(orderUiHandler, "_movie", currentMovie);
                     }
+
+                    TryInvokeSingleParameterMethod(gauntletLayer, "ReleaseMovie", stagedMovie);
                 }
-
-                return false;
             }
-
-            TrySetInstanceMemberValue(orderUiHandler, "_movie", newMovie);
-            _lastExactCommanderOrderBarMovieBindingKey =
-                BuildExactCommanderOrderBarMovieBindingKey(orderUiHandler, dataSource, newMovie);
-            return true;
         }
 
         private static string BuildExactCommanderOrderBarMovieBindingKey(object orderUiHandler, object dataSource, object movie)

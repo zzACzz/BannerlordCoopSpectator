@@ -1371,7 +1371,7 @@ namespace CoopSpectator.UI
             if (mission == null)
                 return null;
 
-            switch (side)
+            switch (CoopOpenSeaDuelClient.MapSelectionSide(mission, side))
             {
                 case BattleSideEnum.Attacker:
                     return mission.AttackerTeam;

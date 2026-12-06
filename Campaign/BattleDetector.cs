@@ -358,6 +358,7 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
             public EncounterPartyWritebackState PartyState { get; set; }
             public CharacterObject Character { get; set; }
             public int RawXp { get; set; }
+            public int? CalculatedBattleXp { get; set; }
         }
 
         private sealed class HeroXpAuditSnapshot
@@ -616,7 +617,7 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
 
         private void TryStartMissionForCurrentRole()
         {
-            if (_hasSentBattleStartForThisMission)
+            if (_hasSentBattleStartForThisMission || CoopHostOpenSeaOpening.IsNativeCaptureMission(Mission.Current))
                 return;
 
             // Check the owned session before scene validation and expensive
@@ -1025,6 +1026,7 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
             _battleResultApplicationLeaseIsLegacy = false;
             _preExitBattleResultWritebackAppliedKey = null;
             _preExitBattleResultWritebackSummary = null;
+            _navalProgressionStartedKey = null;
             _lastConsumedBattleResultKey = null;
             _activeBattleInstanceId = null;
             _wasInMissionLastTick = false;
@@ -1375,7 +1377,8 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
 
         private static void TryRegisterEncounterPartyWritebackState(
             IDictionary<string, EncounterPartyWritebackState> states,
-            object partyBaseLike)
+            object partyBaseLike,
+            PartyBase raidSettlementParty = null)
         {
             if (states == null || partyBaseLike == null)
                 return;
@@ -1390,6 +1393,8 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
                 TryGetStringId(unwrapped) ??
                 TryGetStringId(partyBase) ??
                 TryGetStringId(mobileParty);
+            if (string.IsNullOrWhiteSpace(partyId) && partyBase != null && ReferenceEquals(partyBase, raidSettlementParty))
+                partyId = partyBase.Id;
             if (string.IsNullOrWhiteSpace(partyId))
                 return;
 
@@ -1756,6 +1761,10 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
 
             if (result.CombatEvents == null || result.CombatEvents.Count == 0)
             {
+                // An observed battle with no attributed hits (for example,
+                // drowning) must not manufacture casualty-pool combat XP.
+                if (result.CombatEventCaptureComplete)
+                    return;
                 foreach (EncounterPartyWritebackState partyState in encounterParties.Values.Where(state => state?.MemberRoster != null && state.PartyBase != null))
                     TryApplyPartyFallbackCombatXpWriteback(result, partyState, combatXpModel, summary);
                 return;
@@ -1816,7 +1825,8 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
                 if (damage <= 0)
                     continue;
 
-                TryReplayCombatEventHeroXp(attackerCharacter, attackedCharacter, partyState, combatEvent, summary);
+                TryReplayCombatEventHeroXp(attackerCharacter, attackedCharacter, partyState, combatEvent, summary,
+                    result.OpenSeaFleet != null);
                 if (attackerHero != null)
                     continue;
 
@@ -2037,7 +2047,8 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
             CharacterObject attackedCharacter,
             EncounterPartyWritebackState partyState,
             CoopBattleResultBridgeFile.BattleResultCombatEventSnapshot combatEvent,
-            BattleResultWritebackSummary summary)
+            BattleResultWritebackSummary summary,
+            bool isNavalBattle)
         {
             Hero attackerHero = attackerCharacter?.HeroObject;
             Hero commanderHero = ResolveCombatEventCommanderHero(combatEvent, partyState);
@@ -2045,12 +2056,13 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
                 return;
 
             CharacterObject captainCharacter = ResolveCombatEventCaptainCharacter(combatEvent, partyState);
-            WeaponComponentData attackerWeapon = ResolveCombatEventWeaponData(combatEvent, attackerCharacter);
+            bool needsWeapon = !isNavalBattle || attackerHero != null;
+            WeaponComponentData attackerWeapon = needsWeapon ? ResolveCombatEventWeaponData(combatEvent, attackerCharacter) : null;
             bool expectedWeapon = !string.IsNullOrWhiteSpace(combatEvent?.CampaignWeaponItemId) ||
                                   !string.IsNullOrWhiteSpace(combatEvent?.WeaponItemId) ||
                                   !string.IsNullOrWhiteSpace(combatEvent?.WeaponSkillHint) ||
                                   !string.IsNullOrWhiteSpace(combatEvent?.WeaponClassHint);
-            if (attackerWeapon == null && expectedWeapon && combatEvent?.IsHorseCharge != true)
+            if (needsWeapon && attackerWeapon == null && expectedWeapon && combatEvent?.IsHorseCharge != true)
             {
                 summary.UnresolvedCombatEvents++;
                 AddWritebackSample(
@@ -2065,24 +2077,27 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
 
             try
             {
-                SkillLevelingManager.OnCombatHit(
-                    attackerCharacter,
-                    attackedCharacter,
-                    captainCharacter,
-                    commanderHero,
-                    Math.Max(0f, combatEvent.MovementSpeedBonus),
-                    Math.Max(0f, combatEvent.ShotDifficulty),
-                    attackerWeapon,
-                    Math.Max(0f, Math.Min(1f, combatEvent.HitPointRatio)),
-                    CombatXpModel.MissionTypeEnum.Battle,
-                    combatEvent.IsAttackerMounted,
-                    combatEvent.IsTeamKill,
-                    combatEvent.IsAttackerUnderCommand,
-                    Math.Max(0f, combatEvent.Damage),
-                    combatEvent.IsFatal,
-                    combatEvent.IsSiegeEngineHit,
-                    combatEvent.IsHorseCharge,
-                    combatEvent.IsSneakAttack);
+                using (CoopCombatXpReplayScope.Enter(isNavalBattle))
+                {
+                    SkillLevelingManager.OnCombatHit(
+                        attackerCharacter,
+                        attackedCharacter,
+                        captainCharacter,
+                        commanderHero,
+                        Math.Max(0f, combatEvent.MovementSpeedBonus),
+                        Math.Max(0f, combatEvent.ShotDifficulty),
+                        attackerWeapon,
+                        Math.Max(0f, Math.Min(1f, combatEvent.HitPointRatio)),
+                        CombatXpModel.MissionTypeEnum.Battle,
+                        combatEvent.IsAttackerMounted,
+                        combatEvent.IsTeamKill,
+                        combatEvent.IsAttackerUnderCommand,
+                        Math.Max(0f, combatEvent.Damage),
+                        combatEvent.IsFatal,
+                        combatEvent.IsSiegeEngineHit,
+                        combatEvent.IsHorseCharge,
+                        combatEvent.IsSneakAttack);
+                }
 
                 ApplyHeroXpAuditDeltas(beforeSnapshots, summary);
             }
@@ -2142,7 +2157,8 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
             }
 
             foreach (IGrouping<string, TroopCombatXpAccumulator> partyGroup in accumulators.Values
-                         .Where(bucket => bucket?.PartyState?.PartyBase != null && bucket.Character != null && bucket.RawXp > 0)
+                         .Where(bucket => bucket?.PartyState?.PartyBase != null && bucket.Character != null &&
+                             bucket.CalculatedBattleXp.GetValueOrDefault(bucket.RawXp) > 0)
                          .GroupBy(bucket => bucket.PartyState.PartyId ?? string.Empty, StringComparer.OrdinalIgnoreCase))
             {
                 EncounterPartyWritebackState partyState = partyGroup.FirstOrDefault()?.PartyState;
@@ -2162,7 +2178,7 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
                     int battleXp;
                     try
                     {
-                        battleXp = Math.Max(
+                        battleXp = bucket.CalculatedBattleXp ?? Math.Max(
                             0,
                             (int)Math.Round(
                                 Math.Max(0f, partyTrainingModel.CalculateXpGainFromBattles(rosterElement, partyState.PartyBase).ResultNumber),
@@ -2224,7 +2240,8 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
                         }
                     }
 
-                    if (excessXp > 0)
+                    if (excessXp > 0 && (!bucket.CalculatedBattleXp.HasValue ||
+                        ((partyState.PartyBase.LeaderHero ?? partyState.PartyBase.Owner)?.IsAlive ?? false)))
                     {
                         List<HeroXpAuditSnapshot> beforeSnapshots = CaptureHeroXpAuditSnapshots(
                             partyState.PartyBase.LeaderHero,
@@ -2492,7 +2509,8 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
                 DefaultSkills.Trade,
                 DefaultSkills.Steward,
                 DefaultSkills.Medicine,
-                DefaultSkills.Engineering
+                DefaultSkills.Engineering,
+                TryResolveSkillObject("Mariner")
             };
             foreach (SkillObject skill in auditedSkills)
             {
@@ -3957,11 +3975,18 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
             }
             if (!useNativeSiegeAmbushAftermath)
             {
-                if (!suppressNightHideoutAftermath)
-                    TryInjectMainPartyBattleResultPreviewIntoLiveEncounter(result, resultKey);
+                if (result.OpenSeaFleet != null && ReferenceEquals(result, _hostRestoredResult))
+                {
+                    ApplyRestoredNavalProgression(currentBattle, _hostRestoredSnapshot, result, resultKey);
+                }
+                else
+                {
+                    if (!suppressNightHideoutAftermath)
+                        TryInjectMainPartyBattleResultPreviewIntoLiveEncounter(result, resultKey);
 
-                TryInjectFinalSiegeDefenderBattleResultPreviewIntoLiveEncounter(result, resultKey);
-                TryInjectFinalLandBattleDefeatedSideBattleResultPreviewIntoLiveEncounter(result, resultKey);
+                    TryInjectFinalSiegeDefenderBattleResultPreviewIntoLiveEncounter(result, resultKey);
+                    TryInjectFinalLandBattleDefeatedSideBattleResultPreviewIntoLiveEncounter(result, resultKey);
+                }
             }
             bool finalSiegeDefenderPreviewApplied = string.Equals(
                 _cachedHostAftermathFinalSiegeDefenderPreviewResultKey,
@@ -4005,6 +4030,10 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
                         finalDefeatedUnconsciousHeroes,
                         out finalLandBattleCompletionDiagnostics);
             }
+            if (result.OpenSeaFleet != null && ReferenceEquals(result, _hostRestoredResult) &&
+                !finalLandBattleCompletionArmed)
+                throw new InvalidOperationException("The restored naval result could not prepare its original encounter continuation.");
+
             bool finalSiegeHeroCaptureArmed = false;
             string finalSiegeHeroCaptureDiagnostics = "not-requested";
             if (encounterPrepared && ShouldArmFinalSiegeHeroCapture(result))
@@ -4743,6 +4772,13 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
                 }
 
                 bool enemyRetreated = !result.DefenderPushedBack && result.RoutedDefenderCount > 0;
+                if (result.OpenSeaFleet != null)
+                {
+                    if (result.OpenSeaFleet.Outcome?.Matches(result.WinnerSide, result.PlayerSide) != true ||
+                        result.PlayerSide != PlayerEncounter.Battle.PlayerSide.ToString())
+                        throw new InvalidOperationException("The naval encounter has no validated native retreat outcome.");
+                    enemyRetreated = result.OpenSeaFleet.Outcome.EnemyRetreated;
+                }
                 CampaignBattleResult campaignBattleResult = CampaignBattleResult.GetResult(
                     winnerBattleState,
                     enemyRetreated: enemyRetreated);
@@ -4940,6 +4976,12 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
             bool requireModernBattleInstanceMatch,
             bool allowReservedLegacyContinuation)
         {
+            if (result?.OpenSeaFleet != null && !ReferenceEquals(result, _hostRestoredResult))
+                return new CoopBattleResultCampaignEvaluation
+                {
+                    Decision = CoopBattleResultCampaignDecision.RejectBattleInstanceMismatch
+                };
+
             bool hasActiveCampaign =
                 BattleResultWritebackJournalBehavior.TryGetActiveCampaignId(
                     out string activeCampaignId);
@@ -5039,6 +5081,7 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
             {
                 _preExitBattleResultWritebackAppliedKey = null;
                 _preExitBattleResultWritebackSummary = null;
+                _navalProgressionStartedKey = null;
             }
         }
 
@@ -6348,7 +6391,7 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
                    atmosphere.AmbientInfo.EnvironmentMultiplier > 0f;
         }
 
-        private static CampaignAtmosphereSnapshotMessage CreateCampaignAtmosphereSnapshot(
+        internal static CampaignAtmosphereSnapshotMessage CreateCampaignAtmosphereSnapshot(
             AtmosphereInfo atmosphere,
             string source)
         {
@@ -10243,6 +10286,14 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
                 return _hostCaptureHideout.BuildEntryOrder(sideId, sideSnapshot);
             if (_hostCaptureHall != null)
                 return _hostCaptureHall.BuildEntryOrder(sideId, sideSnapshot);
+            if (_hostCaptureNaval?.IsRaid == true)
+            {
+                // The native raid selection already fixed the order. General
+                // mission preparation would mutate the campaign's live roster.
+                if (sideId != "attacker" && sideId != "defender")
+                    throw new InvalidOperationException("The raid troop order has no exact campaign side.");
+                return _hostCaptureNaval.BindRaidEntryOrder(sideId == "attacker", sideSnapshot.Troops).ToList();
+            }
 
             var orderedEntryIds = new List<string>();
             if (sideObject == null || sideSnapshot?.Troops == null || sideSnapshot.Troops.Count == 0)
@@ -13010,6 +13061,10 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
                 TryGetStringId(TryGetPropertyValue(partyBase, "MobileParty"));
             if (!string.IsNullOrWhiteSpace(partyId))
                 return partyId;
+
+            if (_hostCaptureNaval?.IsRaid == true && partyBase is PartyBase raidParty &&
+                raidParty.Settlement?.StringId == _hostCaptureNaval.RaidSettlementId)
+                return raidParty.Id;
 
             MapEvent battle = TryGetCurrentMapEventSafe();
             Settlement settlement =

@@ -45,7 +45,8 @@ namespace CoopSpectator.Patches
         {
             MethodInfo target = typeof(MissionScreen).GetMethod(
                 "GetSpectatingData",
-                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
+                null, new[] { typeof(Vec3), typeof(bool) }, null);
             MethodInfo prefix = typeof(MissionScreenCameraPreviewPatch).GetMethod(
                 nameof(MissionScreen_GetSpectatingData_Prefix),
                 BindingFlags.Static | BindingFlags.NonPublic);

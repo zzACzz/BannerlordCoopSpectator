@@ -299,9 +299,9 @@ namespace CoopSpectator.MissionModels
             return _baseModel.CalculateAlternativeAttackDamage(attackInformation, collisionData, weapon);
         }
 
-        public override float CalculatePassiveAttackDamage(BasicCharacterObject attackerCharacter, in AttackCollisionData collisionData, float baseDamage)
+        public override float CalculatePassiveAttackDamage(in AttackInformation attackInformation, in AttackCollisionData collisionData, float baseDamage)
         {
-            return _baseModel.CalculatePassiveAttackDamage(attackerCharacter, collisionData, baseDamage);
+            return _baseModel.CalculatePassiveAttackDamage(attackInformation, collisionData, baseDamage);
         }
 
         public override MeleeCollisionReaction DecidePassiveAttackCollisionReaction(Agent attacker, Agent defender, bool isFatalHit)
@@ -352,11 +352,17 @@ namespace CoopSpectator.MissionModels
 
         public override float CalculateSailFireDamage(Agent attackerAgent, IShipOrigin shipOrigin, float baseDamage, bool damageFromShipMachine)
         {
+            // The stock multiplayer model has no naval fire rules. Only
+            // campaign-backed ships in our naval mission use this origin.
+            if (shipOrigin is CoopNavalShipOrigin navalShip)
+                return navalShip.CalculateFireDamage(baseDamage);
             return _baseModel.CalculateSailFireDamage(attackerAgent, shipOrigin, baseDamage, damageFromShipMachine);
         }
 
         public override float CalculateHullFireDamage(float baseFireDamage, IShipOrigin shipOrigin)
         {
+            if (shipOrigin is CoopNavalShipOrigin navalShip)
+                return navalShip.CalculateFireDamage(baseFireDamage);
             return _baseModel.CalculateHullFireDamage(baseFireDamage, shipOrigin);
         }
 

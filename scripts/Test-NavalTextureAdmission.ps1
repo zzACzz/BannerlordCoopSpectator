@@ -5,6 +5,7 @@ $ErrorActionPreference='Stop'
 try {
     $flags=[Reflection.BindingFlags]'NonPublic,Instance'
     $type=$assembly.GetType('CoopSpectator.Infrastructure.CoopNavalTextureAdmission',$true)
+    $adapterId=[string]$assembly.GetType('CoopSpectator.Infrastructure.CoopCampaignContentProfile',$true).GetField('NavalAdapterId').GetRawConstantValue()
     $ensure=$type.GetMethod('Ensure',$flags)
     foreach($dedicated in @($false,$true)) {
         foreach($campaign in @($false,$true)) {
@@ -13,10 +14,10 @@ try {
                     $gate=[Activator]::CreateInstance($type,$true)
                     $script:textureCalls=0
                     $loader=[Action[string]]{param($name)
-                        if($name -cne 'CoopSpectatorNavalResources'){throw 'Unexpected texture module'}
+                        if($name -cne $adapterId){throw 'Unexpected texture module'}
                         $script:textureCalls++
                     }
-                    $modules=[string[]]@('Native',$(if($alias){'CoopSpectatorNavalResources'}else{'Multiplayer'}),$(if($official){'NavalDLC'}else{'Sandbox'}))
+                    $modules=[string[]]@('Native',$(if($alias){$adapterId}else{'Multiplayer'}),$(if($official){'NavalDLC'}else{'Sandbox'}))
                     $expected=-not $dedicated -and -not $campaign -and $alias -and -not $official
                     $arguments=[object[]]@($dedicated,$campaign,$modules,$loader)
                     if([bool]$ensure.Invoke($gate,$arguments) -ne $expected){throw 'Compiled texture admission role mismatch'}

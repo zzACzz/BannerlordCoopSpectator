@@ -29,10 +29,13 @@ namespace CoopSpectator.UI
             ReplacesNativeBattleHeader = replaceNativeBattleHeader;
         }
 
-        internal bool ReplacesNativeBattleHeader { get; }
+        internal bool ReplacesNativeBattleHeader { get; private set; }
+
+        internal void EnableNativeBattleHeaderReplacement() => ReplacesNativeBattleHeader = true;
 
         internal void BindNativeBattleHeader(Action<bool> setReplaced)
         {
+            RestoreNativeBattleHeader();
             _setNativeBattleHeaderReplaced = setReplaced;
         }
 
@@ -67,10 +70,17 @@ namespace CoopSpectator.UI
 
         public override void OnMissionScreenFinalize()
         {
-            _setNativeBattleHeaderReplaced = null;
-            _nativeBattleHeaderReplaced = false;
+            RestoreNativeBattleHeader();
             ReleaseLayer();
             base.OnMissionScreenFinalize();
+        }
+
+        private void RestoreNativeBattleHeader()
+        {
+            if (_nativeBattleHeaderReplaced)
+                _setNativeBattleHeaderReplaced?.Invoke(false);
+            _setNativeBattleHeaderReplaced = null;
+            _nativeBattleHeaderReplaced = false;
         }
 
         public override void OnPhotoModeActivated()

@@ -65,16 +65,15 @@ namespace CoopSpectator.Campaign
                     if (target.IsSettlement)
                     {
                         var s = target.Settlement;
-                        ISpottable spottable = s.SettlementComponent as ISpottable;
                         if (!CoopCampaignMapPrototypeVisibilityPolicy.ShouldReplicateSettlement(
-                            s.IsVisible, spottable != null, spottable?.IsSpotted == true)) return string.Empty;
+                            s.IsVisible, isSpottable: false, isSpotted: false)) return string.Empty;
                         visual = SettlementVisualManager.Current?.GetSettlementVisual(s);
                     }
                     else
                     {
                         MobileParty p = target.MobileParty;
                         if (p == null || !p.IsVisible || !CoopCampaignMapPrototypeVisibilityPolicy.ShouldReplicateMobileParty(
-                            p == main, p.IsActive, p.IsGarrison, p.IsMilitia, p.CurrentSettlement != null, p.IsSpotted())) return string.Empty;
+                            p == main, p.IsActive, p.IsGarrison, p.IsMilitia, p.CurrentSettlement != null, p.IsVisible)) return string.Empty;
                         visual = TryGetMobilePartyVisual(MobilePartyVisualManager.Current, target);
                         recipe.AtSea = p.IsCurrentlyAtSea;
                         if (TargetCircleStartField == null) return string.Empty;

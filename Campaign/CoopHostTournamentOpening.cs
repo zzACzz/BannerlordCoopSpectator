@@ -82,6 +82,8 @@ namespace CoopSpectator.Campaign
                 var game = TaleWorlds.CampaignSystem.Campaign.Current.TournamentManager.GetTournamentGame(settlement.Town) as FightTournamentGame;
                 if (game == null)
                     return true;
+                if (!CoopHostBattleParticipation.TryRequireNativeLobby())
+                    return false;
                 if (!CoopCampaignMissionHost.CanAttemptBattleStart || Mission.Current != null ||
                     !(GameStateManager.Current?.ActiveState is TaleWorlds.CampaignSystem.GameState.MapState))
                     throw new InvalidOperationException("The owned campaign cannot start the tournament yet.");
@@ -163,7 +165,7 @@ namespace CoopSpectator.Campaign
                 CultureId = settlement.Culture.StringId,
                 PrizeId = game.Prize?.StringId,
                 CreationTicks = CreationTicks(game),
-                HostSteamId = platformId.Id1
+                HostSteamId = platformId.Id2
             };
             CopyBracket(rounds, settlement.Culture, opening);
             if (!opening.CanOpenArena())

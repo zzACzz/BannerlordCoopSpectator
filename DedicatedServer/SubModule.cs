@@ -88,6 +88,13 @@ namespace CoopSpectator
                     return;
                 }
 
+                if (currentMission.GetMissionBehavior<CoopOpenSeaDuelArena>() != null)
+                {
+                    ResetDedicatedObserverMissionActivationState("coop-open-sea-mission");
+                    DedicatedKnockoutOutcomeModelOverride.RestoreIfNeeded();
+                    return;
+                }
+
                 CoopMissionSpawnLogic.TryRunDedicatedMissionNetworkBootstrap(currentMission);
 
                 if (ShouldDelayDedicatedMissionObserverActivation(currentMission))
@@ -438,6 +445,7 @@ namespace CoopSpectator
                         automationFailureCode + ": " + automationFailureMessage);
                 }
                 SandBoxSceneScriptTypeRegistrar.RegisterOrThrow();
+                CoopSpectator.DedicatedServer.CoopOpenSeaServerScripts.RegisterIfRequested();
                 CoopSpectator.DedicatedServer.CoopCampaignMissionServer.InstallHostRegistrationIdentity();
                 CoopBattlePeerReconnectState.EnsureHooksInstalled();
                 LogDedicatedStartupInfo();
@@ -563,6 +571,12 @@ namespace CoopSpectator
             TryRegisterCoopCampaignDerivedAgentApplyDamageModel(game, gameStarterObject, "dedicated");
             TryRegisterCoopCampaignDerivedMissionDifficultyModel(game, gameStarterObject, "dedicated");
             TryRegisterCoopCampaignDerivedBattleMoraleModel(game, gameStarterObject, "dedicated");
+        }
+
+        public override void OnGameEnd(Game game)
+        {
+            CoopOpenSeaPhysicsModels.Release(game);
+            base.OnGameEnd(game);
         }
 
         public override void InitializeSubModuleGameObjects(Game game)
@@ -1161,6 +1175,8 @@ namespace CoopSpectator
                 ModLogger.Info("[GameModeReg] add CoopTdm id=" + MissionMultiplayerCoopTdmMode.GameModeId);
                 TaleWorlds.MountAndBlade.Module.CurrentModule.AddMultiplayerGameMode(new MissionMultiplayerCoopTdmMode(MissionMultiplayerCoopTdmMode.GameModeId));
                 TaleWorlds.MountAndBlade.Module.CurrentModule.AddMultiplayerGameMode(new CoopTournamentMode());
+                if (CoopOpenSeaOpening.DuelLaunchEnabled)
+                    TaleWorlds.MountAndBlade.Module.CurrentModule.AddMultiplayerGameMode(new CoopOpenSeaDuelMode());
                 ModLogger.Info("[GameModeReg] add CoopHeroCreator id=" + MissionMultiplayerCoopHeroCreatorMode.GameModeId);
                 TaleWorlds.MountAndBlade.Module.CurrentModule.AddMultiplayerGameMode(
                     new MissionMultiplayerCoopHeroCreatorMode(CoopGameModeIds.CoopHeroCreator));

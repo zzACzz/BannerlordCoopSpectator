@@ -761,13 +761,27 @@ namespace CoopSpectator.DedicatedHelper // Запуск Dedicated Helper (офі
             {
                 string serverRoot = GetDedicatedServerRootFromExe(exePath);
                 bool naval = CoopCampaignContentRuntime.UsesNavalResources;
+                var preparation = Stopwatch.StartNew();
                 CoopCampaignContentRuntime.RememberLocalHost();
+                long hostProfileMilliseconds = preparation.ElapsedMilliseconds;
                 sharedModules = SharedServerModules.Prepare(TryGetGameRootFromProcess(), serverRoot,
                     () => HasDedicatedProcessUsingInstallation(serverRoot));
                 try
                 {
                     CoopMapVisualResourceAdapter.Prepare(TryGetGameRootFromProcess(), serverRoot);
-                    if (naval) CoopNavalResourceAdapter.Prepare(TryGetGameRootFromProcess(), serverRoot);
+                    if (naval)
+                    {
+                        string gameRoot = TryGetGameRootFromProcess();
+                        long resourcePreparationStarted = preparation.ElapsedMilliseconds;
+                        string profile = CoopNavalResourceAdapter.Prepare(gameRoot, serverRoot);
+                        long resourcePreparationFinished = preparation.ElapsedMilliseconds;
+                        if (CoopOpenSeaOpening.CaptureEnabled)
+                            CoopNavalScriptProjection.PrepareWithVerifiedResources(gameRoot, serverRoot, profile);
+                        ModLogger.Info("DedicatedHelper [naval preparation] host-profile-ms=" + hostProfileMilliseconds +
+                            " shared-and-map-ms=" + (resourcePreparationStarted - hostProfileMilliseconds) +
+                            " resources-ms=" + (resourcePreparationFinished - resourcePreparationStarted) +
+                            " scripts-ms=" + (preparation.ElapsedMilliseconds - resourcePreparationFinished) + ".");
+                    }
                 }
                 catch { sharedModules.Dispose(); throw; }
             }
@@ -1100,7 +1114,8 @@ namespace CoopSpectator.DedicatedHelper // Запуск Dedicated Helper (офі
                 return;
             if (CoopCampaignContentRuntime.UsesNavalResources)
                 startInfo.Arguments = startInfo.Arguments.Replace(ExactCampaignSceneModulesArg,
-                    "_MODULES_*Native*SandBoxCore*Sandbox*Multiplayer*CoopSpectatorNavalResources*CoopSpectatorMapResources*CoopSpectatorDedicated*_MODULES_");
+                    "_MODULES_*Native*SandBoxCore*Sandbox*Multiplayer*" + CoopCampaignContentProfile.NavalAdapterId +
+                    "*CoopSpectatorMapResources*CoopSpectatorDedicated*_MODULES_");
 
             // Only the supported campaign-owned launch path may establish a fresh session.
             startInfo.EnvironmentVariables.Remove(CoopCampaignMissionChannel.SessionEnvironment);

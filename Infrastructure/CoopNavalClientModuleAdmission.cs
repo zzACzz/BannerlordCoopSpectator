@@ -23,7 +23,8 @@ namespace CoopSpectator.Infrastructure
             var paths = ModulePathHelper.GetActiveModulePaths();
             bool canonical = paths.Any(p => p.Key == "NavalDLC");
             bool catalog = paths.Any(p => p.Key == CoopCampaignContentProfile.NavalClientCatalogId);
-            bool legacy = paths.Any(p => p.Key == CoopCampaignContentProfile.NavalAdapterId);
+            bool legacy = paths.Any(p => p.Key == CoopCampaignContentProfile.NavalAdapterId ||
+                p.Key == CoopCampaignContentProfile.LegacyNavalAdapterId);
             if (!canonical && !catalog && !legacy) return;
             if (IsPrepared) throw new IOException("Duplicate Naval client submodule construction.");
             CoopNavalClientModulePolicy.RequireLayout(paths.Select(p => p.Key).ToArray());

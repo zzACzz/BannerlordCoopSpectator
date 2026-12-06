@@ -434,6 +434,19 @@ namespace CoopSpectator.Infrastructure
                     BattleSnapshotRuntimeState.GetScenarioContext() ??
                     BattleSnapshotRuntimeState.GetCurrent()?.ScenarioContext ??
                     BattleSnapshotRuntimeState.GetState()?.ScenarioContext;
+                bool isDedicatedWallDeployment =
+                    ExactCampaignSiegeAssaultWithDeploymentRuntime.ShouldUseDedicatedWallDeployment(mission);
+                if (isDedicatedWallDeployment && activeCommanderSides != null)
+                {
+                    foreach (BattleSideEnum side in activeCommanderSides)
+                    {
+                        if (side != BattleSideEnum.None && !preservedSides.Contains(side))
+                        {
+                            diagnostics = "wall-deployment-awaiting-commander-ready Side=" + side;
+                            return false;
+                        }
+                    }
+                }
                 if (SiegeAmbushScenarioContract.IsSiegeAmbushScenario(scenarioContext) &&
                     activeCommanderSides != null)
                 {
