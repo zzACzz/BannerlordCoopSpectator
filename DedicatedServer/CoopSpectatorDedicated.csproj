@@ -6,10 +6,10 @@
     <DefineConstants>$(DefineConstants);COOPSPECTATOR_DEDICATED</DefineConstants>
     <AssemblyName>CoopSpectator</AssemblyName>
     <RootNamespace>CoopSpectator</RootNamespace>
-    <Version>0.3.2</Version>
-    <AssemblyVersion>0.3.2.0</AssemblyVersion>
-    <FileVersion>0.3.2.0</FileVersion>
-    <InformationalVersion>0.3.2</InformationalVersion>
+    <Version>0.5.0</Version>
+    <AssemblyVersion>0.5.0.0</AssemblyVersion>
+    <FileVersion>0.5.0.0</FileVersion>
+    <InformationalVersion>0.5.0</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <DebugSymbols>false</DebugSymbols>
     <DebugType>none</DebugType>
@@ -153,6 +153,9 @@
     <Compile Include="..\Network\Messages\CoopCampaignMapBattleMarkerNetworkMessages.cs" Link="Network\Messages\CoopCampaignMapBattleMarkerNetworkMessages.cs" />
     <Compile Include="..\Network\Messages\CoopCampaignMapMenuNetworkMessages.cs" Link="Network\Messages\CoopCampaignMapMenuNetworkMessages.cs" />
     <Compile Include="..\Mission\CoopCampaignMapPrototypeNetworkController.Tooltips.cs" Link="Mission\CoopCampaignMapPrototypeNetworkController.Tooltips.cs" />
+    <Compile Include="..\Mission\CoopCampaignMapPrototypeNetworkController.Feed.cs" Link="Mission\CoopCampaignMapPrototypeNetworkController.Feed.cs" />
+    <Compile Include="..\Network\Messages\CoopCampaignMapFeedMessage.cs" Link="Network\Messages\CoopCampaignMapFeedMessage.cs" />
+    <Compile Include="..\Infrastructure\CoopCampaignMapFeed.cs" Link="Infrastructure\CoopCampaignMapFeed.cs" />
     <Compile Include="..\Mission\CoopCampaignMapPrototypeNetworkController.PartyPoses.cs" Link="Mission\CoopCampaignMapPrototypeNetworkController.PartyPoses.cs" />
     <Compile Include="..\Mission\CoopSiegeAssaultFormationOrderRuntime.cs" Link="Mission\CoopSiegeAssaultFormationOrderRuntime.cs" />
     <Compile Include="..\MissionModels\CoopCampaignDerivedAgentStatCalculateModel.cs" Link="MissionModels\CoopCampaignDerivedAgentStatCalculateModel.cs" />

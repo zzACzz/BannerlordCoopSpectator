@@ -182,11 +182,15 @@ namespace CoopSpectator.DedicatedHelper
             {
                 if (currentImageHash != null)
                 {
+                    // The image embeds this mod's assembly version, so a mod update
+                    // changes its hash. Ownership is proven by the file matching its
+                    // own receipt, not the image this build would produce; a stale
+                    // owned image is then replaced (and backed up) by PrepareCore.
                     string[] parts = receipt.Split('\n');
                     if (parts.Length != 7 || parts[1] != Path.GetFullPath(migratingGameRoot).TrimEnd('\\', '/') ||
                         !CoopCampaignContentProfile.IsNaval(parts[2]) || parts[3] != OfficialHash || parts[4] != EngineHash ||
-                        parts[5] != currentImageHash || parts[6] != string.Empty ||
-                        Hash(File.ReadAllBytes(Path.Combine(directory, "NavalDLC.dll"))) != currentImageHash)
+                        parts[5].Length != 64 || parts[6] != string.Empty ||
+                        Hash(File.ReadAllBytes(Path.Combine(directory, "NavalDLC.dll"))) != parts[5])
                         throw new IOException("Modified current private naval scripts are preserved.");
                 }
                 return;

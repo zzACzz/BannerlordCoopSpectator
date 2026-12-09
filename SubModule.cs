@@ -68,6 +68,8 @@ namespace CoopSpectator // Ð’Ð¸ÐºÐ¾Ñ€Ð¸ÑÑ‚Ð¾Ð²ÑƒÑ”�
         { // ÐŸÐ¾Ñ‡Ð¸Ð½Ð°Ñ”Ð¼Ð¾ Ð±Ð»Ð¾Ðº Ð¼ÐµÑ‚Ð¾Ð´Ñƒ
             base.OnSubModuleLoad(); // Ð’Ð¸ÐºÐ»Ð¸ÐºÐ°Ñ”Ð¼Ð¾ Ð±Ð°Ð·Ð¾Ð²Ñƒ Ñ€ÐµÐ°Ð»Ñ–Ð·Ð°Ñ†Ñ–ÑŽ, Ñ‰Ð¾Ð± Ð½Ðµ Ð»Ð°Ð¼Ð°Ñ‚Ð¸ Ð²Ð½ÑƒÑ‚Ñ€Ñ–ÑˆÐ½ÑŽ Ð»Ð¾Ð³Ñ–ÐºÑƒ Ð³Ñ€Ð¸
 
+            CoopStockLauncherRelaunch.RelaunchIfMultiplayerModuleMissing();
+
             // Runtime diagnostics: assembly paths/versions (to detect build mismatch vs dedicated).
             try { AssemblyDiagnostics.LogRuntimeLoadPaths(); AssemblyDiagnostics.WarnIfAssemblyPathUnexpected(); } catch (Exception ex) { ModLogger.Info("AssemblyDiagnostics failed: " + ex.Message); }
             if (!CoopAutomationRuntimeBridge.TryInitializeRole(
@@ -576,7 +578,14 @@ namespace CoopSpectator // Ð’Ð¸ÐºÐ¾Ñ€Ð¸ÑÑ‚Ð¾Ð²ÑƒÑ”�
             } // Ð—Ð°Ð²ÐµÑ€ÑˆÑƒÑ”Ð¼Ð¾ Ð±Ð»Ð¾Ðº if
 
             _hasShownLoadedMessage = true; // Ð’ÑÑ‚Ð°Ð½Ð¾Ð²Ð»ÑŽÑ”Ð¼Ð¾ Ð¿Ñ€Ð°Ð¿Ð¾Ñ€ÐµÑ†ÑŒ, Ñ‰Ð¾Ð± Ð¿Ð¾Ð²Ñ‚Ð¾Ñ€Ð½Ð¸Ð¹ OnGameStart Ð½Ðµ ÑÐ¿Ð°Ð¼Ð¸Ð² Ð¿Ð¾Ð²Ñ–Ð´Ð¾Ð¼Ð»ÐµÐ½Ð½ÑÐ¼Ð¸
-            ShowMessage("Bannerlord Coop Campaign mod loaded! (v0.3.1)"); // Version marker to confirm the client runs the latest build
+            ShowMessage("Bannerlord Coop Campaign mod loaded! (v0.5.0)"); // Version marker to confirm the client runs the latest build
+            if (CoopStockLauncherRelaunch.MultiplayerModuleMissing)
+            {
+                InformationManager.ShowInquiry(new InquiryData("Warhost",
+                    "The game was started without the official Multiplayer module, so co-op battles cannot start. " +
+                    "Close the game and start it with Warhost.cmd from the game folder.",
+                    true, false, "OK", string.Empty, null, null));
+            }
         } // Ð—Ð°Ð²ÐµÑ€ÑˆÑƒÑ”Ð¼Ð¾ Ð±Ð»Ð¾Ðº Ð¼ÐµÑ‚Ð¾Ð´Ñƒ
 
         public override void InitializeSubModuleGameObjects(Game game)

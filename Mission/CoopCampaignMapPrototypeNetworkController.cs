@@ -228,6 +228,7 @@ namespace CoopSpectator.MissionBehaviors
                     HandleServerConversationChunk);
                 registerer.RegisterBaseHandler<CoopCampaignMapConversationPoseMessage>(HandleServerConversationPose);
                 registerer.RegisterBaseHandler<CoopCampaignMapPartyPoseMessage>(HandleServerPartyPose);
+                registerer.RegisterBaseHandler<CoopCampaignMapFeedMessage>(HandleServerFeed);
                 registerer.RegisterBaseHandler<CoopCampaignMapTooltipControlMessage>(HandleTooltipControl);
                 registerer.RegisterBaseHandler<CoopCampaignMapTooltipChunkMessage>(HandleTooltipChunk);
                 registerer.RegisterBaseHandler<CoopCampaignMapMenuChunkMessage>(HandleMenuChunk);
@@ -451,6 +452,7 @@ namespace CoopSpectator.MissionBehaviors
             if (conversationChanged)
                 BroadcastConversation(_serverConversation);
             BroadcastPartyPoses(snapshot);
+            BroadcastFeed(snapshot);
             // Motion never supersedes or restarts the reliable text/descriptor
             // transfer. One bounded latest sample per accepted host publication.
             if (snapshot.ConversationPose != null && _serverConversation.IsActive &&

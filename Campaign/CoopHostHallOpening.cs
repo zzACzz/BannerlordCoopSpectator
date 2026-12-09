@@ -37,7 +37,10 @@ namespace CoopSpectator.Campaign
             _defenders = CoopHostHideoutOpening.ReadOrigins(defenders
                 .Where(origin => !origin.Troop.IsRanged || archerSlots-- > 0)
                 .Take(model.MaxDefenderSideTroopCount));
-            _attackers = CoopHostHideoutOpening.ReadOrigins(battle, BattleSideEnum.Attacker, selected)
+            // The ready roster lists the whole side, selected troops first.
+            int selectedCount = selected.Count();
+            _attackers = Infrastructure.Hideout.CoopHideoutBossPhaseContract.TakeSelectedParticipants(
+                    CoopHostHideoutOpening.ReadOrigins(battle, BattleSideEnum.Attacker, selected), selectedCount)
                 .Take(model.MaxAttackerSideTroopCount).ToArray();
             if (_defenders.Length == 0 || _attackers.Length == 0)
                 throw new InvalidOperationException("The native hall roster has an empty side.");

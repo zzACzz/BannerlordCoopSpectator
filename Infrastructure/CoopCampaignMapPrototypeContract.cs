@@ -1631,6 +1631,7 @@ namespace CoopSpectator.Infrastructure
 
         public CoopCampaignMapConversationPose ConversationPose { get; set; }
         public CoopCampaignMapPartyPoseEnvelope[] PartyPoses { get; set; } = Array.Empty<CoopCampaignMapPartyPoseEnvelope>();
+        public CoopCampaignMapFeedEntry[] Feed { get; set; } = Array.Empty<CoopCampaignMapFeedEntry>();
 
         public CoopCampaignMapMenuPresentation Menu { get; set; }
         public CoopCampaignMapBarPresentation MapBar { get; set; }
@@ -1665,6 +1666,7 @@ namespace CoopSpectator.Infrastructure
                 Conversation = Conversation?.Clone(),
                 ConversationPose = ConversationPose?.Clone(),
                 PartyPoses = CoopCampaignMapPartyPoseBatchCodec.Clone(PartyPoses),
+                Feed = CoopCampaignMapFeedCodec.Clone(Feed),
                 Menu = Menu?.Clone(),
                 MapBar = MapBar?.Clone(),
                 BattleMarkers = BattleMarkers == null ? null : (CoopCampaignMapBattleMarker[])BattleMarkers.Clone(),
@@ -2263,7 +2265,8 @@ namespace CoopSpectator.Infrastructure
                 snapshot.CatalogRevision < 0 ||
                 snapshot.DynamicRevision < 0 ||
                 !IsValidCameraState(snapshot.Camera) ||
-                !CoopCampaignMapMovementTargetCodec.TryDecode(snapshot.MovementTarget, out _))
+                !CoopCampaignMapMovementTargetCodec.TryDecode(snapshot.MovementTarget, out _) ||
+                !CoopCampaignMapFeedCodec.TryEncodeBatch(snapshot.Feed, out _))
             {
                 return Fail("payload", out reason);
             }

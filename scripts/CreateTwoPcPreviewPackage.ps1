@@ -79,7 +79,7 @@ $files = @(Get-ChildItem -LiteralPath $output -Recurse -File | ForEach-Object {
     [pscustomobject]@{ Path = $_.FullName.Substring($output.Length + 1).Replace('\','/'); Length = $_.Length; SHA256 = (Get-FileHash -LiteralPath $_.FullName).Hash }
 })
 [xml]$nativeXml=Get-Content -LiteralPath (Join-Path $game 'Modules/Native/SubModule.xml')
-[pscustomobject]@{ Package=$PackageName; Kind='Development preview, not public v0.3.2 release';
+[pscustomobject]@{ Package=$PackageName; Kind='Development preview, not public v0.5.0 release';
     BuildRun=$build.RunId; ContractRun=$contracts.RunId; NativeVersion=$nativeXml.Module.Version.value;
     SourceRevision=(& git -C $repo rev-parse HEAD); WorkingTreeSnapshot=$true;
     ReplicaEnabledByDefault=$true; AutomaticMissionsEnabledByDefault=$true; SiegeFlightsEnabledByDefault=$true;

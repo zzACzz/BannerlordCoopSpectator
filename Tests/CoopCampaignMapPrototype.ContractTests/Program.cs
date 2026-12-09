@@ -65,6 +65,7 @@ internal static class Program
             SettlementEventDisclosureTests.Run();
             SettlementMarkerOrderTests.Run();
             SettlementMarkerTransportTests.Run();
+            FeedTransportTests.Run();
             SettlementGeometryTests.Run();
             CustomSettlementTests.Run();
             SettlementPartyBadgeTests.Run();

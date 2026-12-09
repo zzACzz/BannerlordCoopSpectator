@@ -20,6 +20,7 @@ internal static class Program
             ValidateServerScoreboardDependencyDecision();
             ValidateServerScoreboardDependencySourceWiring();
             ValidateLordsHallCampaignPowerHeader();
+            ValidateStockLauncherRelaunchArguments();
             ValidateExactReliefUniqueSettlementResolution();
             ValidateExactReliefResolutionIsSideOrderIndependent();
             ValidateExactReliefAttachedPartyMatchesArmyLeader();
@@ -136,6 +137,30 @@ internal static class Program
                 hasScoreboard: true,
                 hasGameModeClient: false),
             "A non-server scoreboard must remain outside the server dependency contract.");
+    }
+
+    private static void ValidateStockLauncherRelaunchArguments()
+    {
+        bool Build(string line, out string result) =>
+            CoopSpectator.Infrastructure.CoopStockLauncherRelaunchContract.TryBuildArguments(line, out result);
+
+        Assert(
+            Build("/singleplayer _MODULES_*Native*SandBoxCore*CustomBattle*Sandbox*StoryMode*NavalDLC*CoopSpectator*_MODULES_ /continuegame", out string naval) &&
+            naval == "/singleplayer _MODULES_*Native*SandBoxCore*CustomBattle*Sandbox*StoryMode*NavalDLC*Multiplayer*CoopSpectator*_MODULES_ /continuegame",
+            "A stock single-player launch must gain Multiplayer directly before the mod and keep every other argument.");
+        Assert(
+            Build("/singleplayer _MODULES_*Native*CoopSpectator*Sandbox*_MODULES_", out string early) &&
+            early == "/singleplayer _MODULES_*Native*Multiplayer*CoopSpectator*Sandbox*_MODULES_",
+            "Multiplayer must precede the mod wherever the launcher ordered it.");
+        Assert(
+            !Build("/singleplayer _MODULES_*Native*SandBoxCore*Sandbox*Multiplayer*CoopSpectator*_MODULES_", out _),
+            "A launch that already loads Multiplayer must not restart.");
+        Assert(
+            !Build("/singleplayer _MODULES_*Native*SandBoxCore*Sandbox*_MODULES_", out _),
+            "A launch without the mod must not restart.");
+        Assert(
+            !Build("/singleplayer _MODULES_*Native*CoopSpectator", out _) && !Build(string.Empty, out _) && !Build(null, out _),
+            "A malformed or empty command line must not restart.");
     }
 
     private static void ValidateLordsHallCampaignPowerHeader()

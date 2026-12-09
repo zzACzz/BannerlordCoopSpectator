@@ -27,6 +27,7 @@ internal static class Program
             ValidateDeferredBossPossessionPolicy();
             ValidateSceneManifestParsing();
             ValidateNightSceneManifestParsing();
+            ValidateSelectedRosterPrefixPolicy();
             ValidateTriggerPolicy();
             ValidateCooperativeMainHeroFallbackPolicy();
             ValidateMaterializationPolicy();
@@ -122,6 +123,23 @@ internal static class Program
                 "bandit_forest_sv",
                 "FieldBattle"),
             "A non-hideout scenario kind must be rejected.");
+    }
+
+    private static void ValidateSelectedRosterPrefixPolicy()
+    {
+        // A 109-man party with three selected troops: the native ready roster
+        // returns everyone, selected first.
+        string[] ready = { "hero", "troop_a", "troop_b", "other_1", "other_2" };
+        string[] taken = CoopHideoutBossPhaseContract.TakeSelectedParticipants(ready, 3);
+        Assert(taken.Length == 3 && taken[0] == "hero" && taken[1] == "troop_a" && taken[2] == "troop_b",
+            "Only the selected prefix of the native ready roster may enter the hideout.");
+        Assert(CoopHideoutBossPhaseContract.TakeSelectedParticipants(ready, 5).Length == 5,
+            "A fully selected party must keep every ready troop.");
+        Assert(CoopHideoutBossPhaseContract.TakeSelectedParticipants(ready, 9).Length == 5,
+            "A selection larger than the ready roster must not invent participants.");
+        Assert(CoopHideoutBossPhaseContract.TakeSelectedParticipants(ready, 0).Length == 0 &&
+               CoopHideoutBossPhaseContract.TakeSelectedParticipants<string>(null, 3).Length == 0,
+            "An empty selection or a missing ready roster yields no participants.");
     }
 
     private static void ValidateCampaignBridgePolicy()

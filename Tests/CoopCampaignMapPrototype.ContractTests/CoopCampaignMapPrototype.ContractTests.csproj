@@ -94,6 +94,7 @@
     <Compile Include="SettlementEventDisclosureTests.cs" />
     <Compile Include="SettlementMarkerOrderTests.cs" />
     <Compile Include="SettlementMarkerTransportTests.cs" />
+    <Compile Include="FeedTransportTests.cs" />
     <Compile Include="..\..\Infrastructure\CoopCampaignMapSettlementMarkerOrder.cs" Link="CoopCampaignMapSettlementMarkerOrder.cs" />
     <Compile Include="..\..\Infrastructure\CoopCampaignMapEscapeInputPolicy.cs" Link="CoopCampaignMapEscapeInputPolicy.cs" />
     <Compile Include="SettlementGeometryTests.cs" />
@@ -157,6 +158,7 @@
     <Compile Include="..\..\Infrastructure\CoopCampaignMapConversationVisualLifetime.cs" Link="CoopCampaignMapConversationVisualLifetime.cs" />
     <Compile Include="..\..\Infrastructure\CoopCampaignMapConversationPayloadCodec.cs" Link="CoopCampaignMapConversationPayloadCodec.cs" />
     <Compile Include="..\..\Infrastructure\CoopCampaignMapConversationTableauState.cs" Link="CoopCampaignMapConversationTableauState.cs" />
+    <Compile Include="..\..\Infrastructure\CoopCampaignMapFeed.cs" Link="CoopCampaignMapFeed.cs" />
     <Compile Include="..\..\Infrastructure\CoopCampaignMapPrototypeContract.cs" Link="CoopCampaignMapPrototypeContract.cs" />
     <Compile Include="..\..\Infrastructure\CoopCampaignMapPrototypeBridgeCodec.cs" Link="CoopCampaignMapPrototypeBridgeCodec.cs" />
     <Compile Include="..\..\Infrastructure\CoopCampaignMapPrototypeBridgeFile.cs" Link="CoopCampaignMapPrototypeBridgeFile.cs" />

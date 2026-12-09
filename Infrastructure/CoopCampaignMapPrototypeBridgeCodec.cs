@@ -189,6 +189,7 @@ namespace CoopSpectator.Infrastructure
                 "ConversationHud=" + EncodeHud(conversation.Hud),
                 "ConversationPose=" + EncodePose(snapshot.ConversationPose),
                 "PartyPoses=" + EncodePartyPoses(snapshot),
+                "Feed=" + (CoopCampaignMapFeedCodec.TryEncodeBatch(snapshot.Feed, out var feed) ? feed : string.Empty),
                 "MenuPresentation=" + EncodeMenu(snapshot),
                 "MapBarPresentation=" + EncodeMapBar(snapshot),
                 "BattleMarkers=" + EncodeBattleMarkers(snapshot)
@@ -582,6 +583,10 @@ namespace CoopSpectator.Infrastructure
                 BattleMarkers = battleMarkers,
                 ConversationPose = conversationPose,
                 PartyPoses = partyPoses,
+                // Optional: an unreadable feed never rejects the map publication.
+                Feed = values.TryGetValue("Feed", out var encodedFeed) &&
+                    CoopCampaignMapFeedCodec.TryDecodeBatch(encodedFeed, out var feed)
+                    ? feed : Array.Empty<CoopCampaignMapFeedEntry>(),
                 UpdatedUtc = updatedUtc
             };
             return true;

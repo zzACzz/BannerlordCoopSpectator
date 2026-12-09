@@ -86,7 +86,10 @@ namespace CoopSpectator.Campaign
 
             // The native supplier removes entries from its priority roster as
             // it queues them. Keep the player's selection for validation.
-            _attackers = ReadOrigins(battle, BattleSideEnum.Attacker, new FlattenedTroopRoster(selected));
+            // The ready roster holds every healthy troop of the side, selected
+            // ones first; the mission spawns only as many as were selected.
+            _attackers = CoopHideoutBossPhaseContract.TakeSelectedParticipants(
+                ReadOrigins(battle, BattleSideEnum.Attacker, new FlattenedTroopRoster(selected)), selected.Count());
             if (_attackers.Any(troop => troop.Party != PartyBase.MainParty.Id) ||
                 !_attackers.Select(troop => troop.Troop).OrderBy(id => id, StringComparer.Ordinal)
                     .SequenceEqual(selected.Select(troop => troop.Troop.StringId).OrderBy(id => id, StringComparer.Ordinal)))

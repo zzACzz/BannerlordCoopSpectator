@@ -752,6 +752,18 @@ namespace CoopSpectator.Infrastructure.Hideout
             return nativeFirstPhaseEnemyCount;
         }
 
+        // The native ready roster lists every healthy troop of the side with
+        // the selected ones first; the mission spawns only the selected count.
+        public static T[] TakeSelectedParticipants<T>(T[] readyOrder, int selectedCount)
+        {
+            if (readyOrder == null || selectedCount <= 0)
+                return new T[0];
+
+            var selected = new T[Math.Min(selectedCount, readyOrder.Length)];
+            Array.Copy(readyOrder, selected, selected.Length);
+            return selected;
+        }
+
         public static bool IsValidFirstPhaseParticipantCount(
             int totalTroopCount,
             int firstPhaseTroopCount)

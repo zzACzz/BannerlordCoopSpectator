@@ -1,5 +1,118 @@
 # AI Knowledge Base
 
+2026-12-09 (later): INSTALLED `work/claude-build/feed1` (client A9473268; dedicated 263D2814); 25/28 contract projects pass, the 3 failures are the known environment ones (AutomationRunner, AutomationSpawnSmoke, SharedServerModules). Live unverified. Contents: (a) `CoopHostHallOpening`
+caps attackers to `selected.Count()` via `TakeSelectedParticipants` before the hall
+limit (found by code reading, never seen live). (b) New replica channel for the
+host's left-side campaign messages: `Campaign/CoopCampaignMapFeedCapture.cs`
+(static `InformationManager.DisplayMessageInternal` hook, map only, not as network
+client) -> `CoopCampaignMapPrototypeHostSnapshot.Feed` -> bridge line `Feed=`
+(optional on read) -> `CoopCampaignMapPrototypeNetworkController.Feed.cs`
+(`BroadcastFeed`, once per sequence via `CoopCampaignMapFeedCursor`) ->
+`CoopCampaignMapFeedMessage` -> guest `InformationManager.DisplayMessage`. Pure
+logic and codec: `Infrastructure/CoopCampaignMapFeed.cs`; tests
+`FeedTransportTests.cs` pass. A new message type changes mod message indices:
+client and dedicated must ship together. `hideoutsel1` predates these edits.
+Leads, unproven: host-controlled agents never reload ranged weapons (no
+`SetWeaponReloadPhase`/`SetWeaponAmmoData` for the host's own agent 166 crossbow even
+in the guest log; AI agents reload); no `CoopCampaignMapPartyPose` messages at all
+during the raid (19:34-19:35) while catalog chunks were retransmitted continuously.
+
+2026-12-09: BUILT, NOT installed: `work/claude-build/hideoutsel1` (client D7ECA822;
+dedicated 67DFE77F). Two-PC run of archive 20261209_6F3B17C4 (host VVS, base game,
+guest AC): `Warhost.cmd` items 1 (host) and 3 (join) work live; map replica and one
+field battle completed, no crash. The day hideout was refused six times with "The
+native ready roster differs from the selected hideout roster". Decompiled v1.5.7:
+`MapEventSide.MakeReadyParty` ->
+`DefaultTroopSupplierProbabilityModel.EnqueueTroopSpawnProbabilitiesAccordingToUnitSpawnPrioritization`
+queues EVERY healthy troop of the party (selected heroes 3.x, selected troops 2.x,
+other heroes 1.x, rest 0.x; `sizeOfSide`/`forcePriorityTroops` are unused) and
+`MapEventSide.GetAllTroops` returns that whole sorted list, so the old comparison
+only passed when the whole healthy party was selected (host party: 109). Fix:
+`CoopHideoutBossPhaseContract.TakeSelectedParticipants` keeps the first
+`selected.Count()` origins before the comparison in `CoopHostHideoutOpening`; the
+snapshot was already narrowed to the selection in `BattleDetector` ("projected
+vanilla hideout selected roster"). Night hideout does not use the supplier for
+attackers. `CoopHostHallOpening` takes `MaxAttackerSideTroopCount` from the same
+list without capping at the selection size - left unchanged, unreviewed live.
+OPEN from the same run: host second fighter (mounted companion, agent 36) - every
+wield of the ranged weapon in Weapon1 is followed 0.6-0.7 s later by server
+`SetWieldedItemIndex None`, ammo 0, reload phase 0; cause unknown, host dedicated
+log not supplied. Replica gaps reported: no raid animation, part of raid loot
+missing, no left-side campaign log messages, no barter/peace offer window.
+
+2026-12-09: two-PC test archive `dist/previews/BannerlordCoop_TwoPC_20261209_6F3B17C4.zip`
+(12343564 bytes, SHA256 5B481A36A871E27C67E7F3AE0A6A79BC2332B19ABDAF99152B03D3D58CA8B058,
+56 entries, every entry hash verified). Client 6F3B17C4 (warhostcmd1), dedicated
+FC6FB774 (navalver1), mod version 0.5.0, source revision ea08d7b plus the
+uncommitted working tree. Assembled with the copy/verify logic of
+`CreateTwoPcPreviewPackage.ps1` (that script itself needs build-agent run roots
+and a fully green suite, which this machine cannot produce) plus `Client/Warhost.cmd`
+and a package-only `TEST_FOCUS_EN.md`. Contract suite 25 of 28: not passed are
+CoopAutomationRunner (needs pwsh.exe), CoopAutomationSpawnSmoke
+(ZeroClientClockInstallFailed) and SharedServerModules (loose NestedPrefabs
+directory gone) - the same three as for the 2026-12-06 preview.
+CoopCampaignMapPrototype needs `COOPSPECTATOR_REPOSITORY_ROOT` set. Not uploaded.
+
+2026-12-09: INSTALLED (plus `Warhost.cmd` in the game root), NOT live-tested: `work/claude-build/warhostcmd1` (client
+6F3B17C4; dedicated unchanged FC6FB774). New root `Warhost.cmd` is the supported
+start: menu 1/2 = host base/War Sails (same arguments as
+`scripts/Launch-CoopCampaign.cmd`, verified by `--verify-only`), 3/4 = join
+base/War Sails (same `CoopPrepareContentProfile.ps1` + shader-cache path as
+`run_mp_with_mod_from_game_root.bat`, minus its diagnostic file); also
+`Warhost.cmd <1-4> [--verify-only]`. The join branch was NOT run live. The old
+two scripts stay because packaging and automation reference them; packaging is
+not switched yet. The stock-launcher auto-restart is now OFF by default
+(`COOPSPECTATOR_STOCK_RELAUNCH=1` re-enables it; `COOPSPECTATOR_NO_RELAUNCH` is
+gone): after it the 18:00 lords-hall battle showed horse visuals inside
+dismounted troops on the host client while the dedicated log was identical to
+the good 16:38 run (`Mount=False`, no mount agents). The only client difference
+found was module order: launcher restart gave
+`...StoryMode*Multiplayer*CoopSpectator*NavalDLC`, the tested cmd order is
+`...StoryMode*NavalDLC*Multiplayer*CoopSpectator`. Order as the cause is a
+HYPOTHESIS; the mechanism was not found. When Multiplayer is missing the mod now
+only logs and shows a "start with Warhost.cmd" inquiry after the loaded message
+(unverified whether the mod loads far enough without Multiplayer to show it).
+
+2026-12-09: INSTALLED, NOT live-tested: `work/claude-build/navalver1` (client 019B7373;
+dedicated FC6FB774). v050 broke the War Sails dedicated start with "Modified
+current private naval scripts are preserved": the projected server
+`NavalDLC.dll` embeds an `AssemblyNameReference` to this mod with its assembly
+version (`CoopNavalScriptProjection.Il.cs` `RewritePlank`), so ANY version bump
+changes the image hash, and `ValidateInventory` compared the on-disk file with
+the image the new build would produce. It now proves ownership by the file
+matching its OWN receipt hash (`parts[5]`), same game root and official/engine
+hashes; `PrepareCore` then replaces the stale image and keeps the old one under
+`CoopSpectator.SharedModuleBackups`. Offline check on a scratch copy of the
+server folder: v050 throws, navalver1 replaces (C80A0E5F -> B7E2A16C), a repeat
+is a no-op, a tampered DLL still throws. Server-side `Verify` is unchanged and
+was not run offline (needs the server runtime); first live start confirms it.
+Stock launcher Multiplayer tab shows only Native and
+`Multiplayer`/`MultiplayerOptional` modules (`HasMultiplayerCategory`), so
+SandBoxCore, Sandbox and NavalDLC can never be ticked there.
+
+2026-12-09: INSTALLED (DLLs and both SubModule.xml), NOT live-tested: `work/claude-build/v050`
+(client 87A0CFD8; dedicated D4E1BF09). Mod version is 0.5.0 in both csproj
+files, both `Module/*/SubModule.xml` and the in-game loaded message.
+`Install-CoopVerifiedBuild.ps1` copies only the five DLLs: the two installed
+`SubModule.xml` files (game `Modules/CoopSpectator`, server
+`Modules/CoopSpectatorDedicated`) differ from the repo only by the version line
+and must be copied separately. New `CoopStockLauncherRelaunch` (first call in
+`SubModule.OnSubModuleLoad`): the stock launcher shows only
+`ModuleCategory.Singleplayer` modules in single-player mode (decompiled
+`LauncherModsVM.IsVisible`), so it never passes the official Multiplayer module
+although the mod depends on it. The launcher also hosts the game in its own
+process and passes one argument string to `TaleWorlds.Starter.Library`, so the
+rule reads `TaleWorlds.Engine.Utilities.GetFullCommandLineString()`, not
+`Environment.GetCommandLineArgs()`. When `CoopSpectator` is listed without
+`Multiplayer` it starts `Bannerlord.exe` once with `Multiplayer` inserted before
+the mod (guard env `COOPSPECTATOR_RELAUNCHED`, opt-out `COOPSPECTATOR_NO_RELAUNCH`)
+and hard-kills the current process. NATIVE-SENSITIVE and unverified live:
+watchdog/crash-uploader reaction, Steam overlay. Guests are meant to use the
+same launch and pick Multiplayer in the main menu; whether that menu entry
+exists in this profile is unverified, so `run_mp_with_mod_from_game_root.bat`
+stays. The module tags `SingleplayerModule`/`MultiplayerModule` in our manifest
+are ignored by this game version; only `ModuleCategory` is read.
+
 2026-12-09: INSTALLED, NOT live-tested: `work/claude-build/hallpower1`
 (client 37262621; dedicated A6D88BAF - the dedicated binary CHANGES, so the
 2026-12-06 two-PC preview no longer matches it). The lords-hall fight showed the

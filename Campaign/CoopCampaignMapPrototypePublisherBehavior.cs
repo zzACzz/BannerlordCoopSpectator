@@ -109,6 +109,7 @@ namespace CoopSpectator.Campaign
         {
             _applicationTickPublisher?._siegeProjectileCapture?.ReleaseFlights();
             _applicationTickPublisher = this;
+            CoopCampaignMapFeedCapture.EnsureHooked();
             CampaignEvents.OnSessionLaunchedEvent.AddNonSerializedListener(this, OnCampaignSessionLaunched);
         }
 
@@ -337,6 +338,7 @@ namespace CoopSpectator.Campaign
                     LogFailureRateLimited("capture:" + (reason ?? "unknown"));
                 return;
             }
+            snapshot.Feed = CoopCampaignMapFeedCapture.Capture();
 
             bool aftermathPublication = _aftermathPublicationCatalog != null;
             var publicationCatalog = _aftermathPublicationCatalog ?? _cachedCatalog;
