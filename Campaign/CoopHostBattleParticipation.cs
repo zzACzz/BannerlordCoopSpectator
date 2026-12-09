@@ -75,7 +75,7 @@ namespace CoopSpectator.Campaign
         internal static void RejectOpening(string reason)
         {
             ModLogger.Info("HostBattleParticipation: opening stopped: " + reason);
-            UiFeedback.ShowMessageDeferred("Coop: battle preparation stopped; the current campaign was retained.");
+            UiFeedback.ShowMessageDeferred("Coop: battle preparation stopped; the current campaign was retained. Reason: " + reason);
         }
 
         internal static void Tick(BattleDetector detector)

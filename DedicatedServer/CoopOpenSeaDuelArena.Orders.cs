@@ -234,6 +234,11 @@ namespace CoopSpectator.DedicatedServer
                     (command.Order == OrderType.FollowMe || command.Order == OrderType.Advance ||
                         command.Order == OrderType.Charge || command.Order == OrderType.Retreat)))) return false;
 
+            // Delegation is a property of the sender's own ship only.
+            bool delegation = command.Order == OrderType.AIControlOn || command.Order == OrderType.AIControlOff;
+            if (delegation && (!_battleStarted || command.Kind != CoopOpenSeaOrderKind.Simple || formations.Length != 1 ||
+                !ReferenceEquals(controlled.Formation, formations[0]))) return false;
+
             PrepareNavalOrderExecution();
             if (formations.Length > 1 && formations.Any(f => IsNavalCaptain(controlled, f))) return false;
             var selection = SelectedNavalFormations.GetValue(controller) as MBList<Formation>;
@@ -259,6 +264,7 @@ namespace CoopSpectator.DedicatedServer
                 _executingOrderArena = this;
                 _executingOrderController = controller;
                 ExecuteNavalOrder(controller, command, targetFormation, targetAgent);
+                if (command.Order == OrderType.AIControlOn) DelegatePlayerShip(ships[0], formations[0]);
                 return true;
             }
             catch (Exception ex)

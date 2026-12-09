@@ -50,23 +50,18 @@ namespace CoopSpectator.DedicatedHelper
                 if (WindowsDirectoryJunction.Exists(target))
                 {
                     string installedProfile = ValidateOwned(target, source, catalogOnly, reusingProfile: profile);
-                    if (installedProfile == profile)
-                    {
-                        if (!catalogOnly && !Directory.Exists(Path.Combine(target, "NestedPrefabs")))
-                            throw new IOException("The verified naval adapter is missing its nested prefab projection.");
-                        if (!catalogOnly) ValidateNativePrefabPaths(installationRoot, target);
-                        return profile;
-                    }
+                    if (installedProfile == profile) return profile;
                 }
+                RequireAdapterPathBudget(installationRoot, target, source, catalogOnly);
                 string backupRoot = Path.Combine(installationRoot, "CoopSpectator.SharedModuleBackups");
                 if (WindowsDirectoryJunction.Exists(backupRoot) && WindowsDirectoryJunction.IsReparsePoint(backupRoot))
                     throw new IOException("Adapter backups must not use an unknown link.");
                 Directory.CreateDirectory(backupRoot);
                 string transaction = Path.Combine(backupRoot, "Naval-" + DateTime.UtcNow.ToString("yyyyMMddTHHmmssfff") + "-" + Guid.NewGuid().ToString("N"));
                 Directory.CreateDirectory(transaction);
-                string staged = Path.Combine(transaction, adapterId + ".pending");
+                string staged = NewStage(installationRoot);
                 string prior = Path.Combine(transaction, "previous-adapter");
-                if (!IsChildPath(modules, target) || !IsChildPath(backupRoot, staged) || !IsChildPath(backupRoot, prior))
+                if (!IsChildPath(modules, target) || !IsChildPath(Path.Combine(installationRoot, StageDirectory), staged) || !IsChildPath(backupRoot, prior))
                     throw new IOException("Adapter transaction paths escape their installation boundary.");
                 Directory.CreateDirectory(staged);
                 bool moved = false, installed = false;
@@ -74,7 +69,6 @@ namespace CoopSpectator.DedicatedHelper
                 {
                     Build(staged, source, profile, catalogOnly);
                     ValidateOwned(staged, source, catalogOnly);
-                    if (!catalogOnly) ValidateNativePrefabPaths(installationRoot, staged);
                     if (Directory.Exists(target)) { Directory.Move(target, prior); moved = true; }
                     Directory.Move(staged, target);
                     installed = true;
@@ -105,7 +99,6 @@ namespace CoopSpectator.DedicatedHelper
             if (!catalogOnly)
                 CoopNavalAssetPackages.Build(Path.Combine(source, "AssetPackages"),
                     Path.Combine(staged, CoopCampaignContentProfile.NavalDedicatedPackagesDirectory), includePackedPrefabs: true);
-            if (!catalogOnly) WriteNestedPrefabs(staged, source);
             string sourceData = Path.Combine(source, "ModuleData"), localData = Path.Combine(staged, "ModuleData");
             Directory.CreateDirectory(localData);
             string[] metadata = Directory.GetFiles(sourceData, "*", SearchOption.TopDirectoryOnly);
@@ -157,8 +150,7 @@ namespace CoopSpectator.DedicatedHelper
             var lines = new List<string> { CoopCampaignContentProfile.AdapterFormat, source, profile };
             foreach (string file in new[] { Path.Combine(staged, "SubModule.xml") }.Concat(
                 Directory.GetFiles(localData, "*", SearchOption.TopDirectoryOnly)).Concat(
-                Directory.GetFiles(prepared, "*", SearchOption.AllDirectories)).Concat(
-                catalogOnly ? new string[0] : Directory.GetFiles(Path.Combine(staged, "NestedPrefabs"), "*.xml", SearchOption.AllDirectories))
+                Directory.GetFiles(prepared, "*", SearchOption.AllDirectories))
                 .OrderBy(p => p, StringComparer.Ordinal))
                 lines.Add(file.Substring(staged.Length + 1) + "|" + Hash(file));
             File.WriteAllLines(Path.Combine(staged, "warhost-resources.txt"), lines, new UTF8Encoding(false));
@@ -259,83 +251,52 @@ namespace CoopSpectator.DedicatedHelper
                 includePackedPrefabs: required || File.Exists(Path.Combine(packages, CoopNavalAssetPackages.PackedPrefabsFile)));
         }
 
-        private static void WriteNestedPrefabs(string staged, string source)
+        internal const string StageDirectory = "CoopStage";
+
+        // The dedicated packed reader serves every nested prefab from
+        // DsAssetPackages/nested_prefabs_packed.xml and never opens loose
+        // NestedPrefabs files once that directory exists, so none are written.
+        // Staging must never be deeper than the installed adapter: file calls in
+        // the game process reject paths of 260 characters or more.
+        internal static string NewStage(string installationRoot)
         {
-            string packed = Path.Combine(source, "AssetPackages", "nested_prefabs_packed.xml");
-            if (new FileInfo(packed).Length > 128L * 1024 * 1024)
-                throw new IOException("Packed naval prefabs exceed the supported input bound.");
-            string before = Hash(packed);
-            string output = Path.Combine(staged, "NestedPrefabs");
-            Directory.CreateDirectory(output);
-            var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var folders = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var containers = new HashSet<string>(StringComparer.Ordinal);
-            string container = null, folder = null;
-            // Shipping data is an XML fragment: prefab_files and prefab_folders
-            // are sibling roots. Each native loose file wraps its entity in
-            // prefab_definition; preserve the entity, links and scripts verbatim.
-            var settings = new XmlReaderSettings {
-                DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null,
-                ConformanceLevel = ConformanceLevel.Fragment,
-                MaxCharactersInDocument = 128L * 1024 * 1024 };
-            using (var reader = XmlReader.Create(packed, settings))
-            {
-                while (reader.Read())
-                {
-                    if (reader.NodeType == XmlNodeType.EndElement)
-                    {
-                        if (reader.Depth == 0) container = null;
-                        if (reader.LocalName == "prefab_folder") folder = null;
-                        continue;
-                    }
-                    if (reader.NodeType != XmlNodeType.Element) continue;
-                    if (reader.Depth == 0)
-                    {
-                        container = reader.LocalName;
-                        if ((container != "prefab_files" && container != "prefab_folders") || !containers.Add(container))
-                            throw new IOException("Unexpected packed naval prefab container.");
-                        continue;
-                    }
-                    if (reader.LocalName == "prefab_folder" && container == "prefab_folders" && reader.Depth == 1)
-                    {
-                        folder = SafePrefabName(reader.GetAttribute("name"));
-                        if (!folders.Add(folder)) throw new IOException("Duplicate naval prefab folder.");
-                        continue;
-                    }
-                    if (reader.LocalName != "prefab_file" ||
-                        !((container == "prefab_files" && reader.Depth == 1) ||
-                          (container == "prefab_folders" && reader.Depth == 2 && folder != null)))
-                        throw new IOException("Unexpected packed naval prefab node.");
-                    string name = SafePrefabName(reader.GetAttribute("name"));
-                    string relative = folder == null ? name + ".xml" : Path.Combine(folder, name + ".xml");
-                    if (!paths.Add(relative) || paths.Count > MaximumNestedFiles)
-                        throw new IOException("Duplicate or excessive naval prefab definitions.");
-                    var document = new XmlDocument { XmlResolver = null, PreserveWhitespace = true };
-                    using (var subtree = reader.ReadSubtree()) document.Load(subtree);
-                    XmlNode entity = document.SelectSingleNode("/prefab_file/entity");
-                    if (entity == null || document.DocumentElement.SelectNodes("*").Count != 1)
-                        throw new IOException("A packed naval prefab must contain exactly one entity.");
-                    string target = Path.Combine(output, relative);
-                    if (!IsChildPath(output, target)) throw new IOException("Invalid naval prefab output path.");
-                    Directory.CreateDirectory(Path.GetDirectoryName(target));
-                    using (var writer = XmlWriter.Create(target, new XmlWriterSettings {
-                        Encoding = new UTF8Encoding(false), NewLineHandling = NewLineHandling.None }))
-                    {
-                        writer.WriteStartElement("prefab_definition");
-                        entity.WriteTo(writer);
-                        writer.WriteEndElement();
-                    }
-                }
-            }
-            if (containers.Count != 2 || paths.Count == 0 ||
-                folders.Any(name => !paths.Contains(Path.Combine(name, name + ".xml"))) || Hash(packed) != before)
-                throw new IOException("Incomplete or changed packed naval prefab source.");
+            string root = Path.Combine(installationRoot, StageDirectory);
+            if (WindowsDirectoryJunction.Exists(root) && (!Directory.Exists(root) || WindowsDirectoryJunction.IsReparsePoint(root)))
+                throw new IOException("Adapter staging must be an ordinary directory: " + root);
+            string staged = Path.Combine(root, Guid.NewGuid().ToString("N").Substring(0, 8));
+            if (!IsChildPath(root, staged) || WindowsDirectoryJunction.Exists(staged))
+                throw new IOException("Adapter staging path is unavailable: " + staged);
+            return staged;
         }
 
-        private static void ValidateNativePrefabPaths(string installationRoot, string adapterRoot)
+        internal static void RequirePathBudget(string installationRoot, string root, IEnumerable<string> relatives)
         {
-            foreach (string file in Directory.GetFiles(Path.Combine(adapterRoot, "NestedPrefabs"), "*.xml", SearchOption.AllDirectories))
-                RequireNativeXmlPathBudget(installationRoot, file.Substring(adapterRoot.Length + 1));
+            foreach (string relative in relatives)
+            {
+                string file = Path.Combine(root, relative);
+                if (file.Length >= 260 || file.LastIndexOf(Path.DirectorySeparatorChar) >= 248)
+                    throw new IOException("The installation path is too long for the co-op resources. Move this installation to a shorter folder: " + installationRoot);
+            }
+        }
+
+        // Runs before any directory is created, moved or linked.
+        private static void RequireAdapterPathBudget(string installationRoot, string target, string source, bool catalogOnly)
+        {
+            var relatives = new List<string> { Path.Combine("ModuleData", "WarhostPrepared", "XSLT", "catalog-9999.xslt") };
+            if (!catalogOnly)
+            {
+                string packages = Path.Combine(source, "AssetPackages"), data = Path.Combine(source, "ModuleData");
+                if (!Directory.Exists(packages) || !Directory.Exists(data)) throw new IOException("Naval resources are incomplete.");
+                foreach (string file in Directory.GetFiles(packages, "*.tpac").Concat(new[] { CoopNavalAssetPackages.PackedPrefabsFile }))
+                {
+                    string relative = Path.Combine(CoopCampaignContentProfile.NavalDedicatedPackagesDirectory, Path.GetFileName(file));
+                    relatives.Add(relative);
+                    RequireNativeXmlPathBudget(installationRoot, relative);
+                }
+                foreach (string file in Directory.GetFiles(data, "*", SearchOption.TopDirectoryOnly))
+                    relatives.Add(Path.Combine("ModuleData", Path.GetFileName(file)));
+            }
+            RequirePathBudget(installationRoot, target, relatives);
         }
 
         internal static void RequireNativeXmlPathBudget(string installationRoot, string relative)
@@ -348,15 +309,6 @@ namespace CoopSpectator.DedicatedHelper
                 "..", "..", "Modules", CoopCampaignContentProfile.NavalAdapterId, relative);
             if (raw.Length >= 260)
                 throw new IOException("Native naval XML path exceeds the legacy loader capacity; use a shorter dedicated installation path: " + relative);
-        }
-
-        private static string SafePrefabName(string name)
-        {
-            if (string.IsNullOrWhiteSpace(name) || name.Length > 128 || name == "." || name == ".." ||
-                name.EndsWith(".", StringComparison.Ordinal) || name.EndsWith(" ", StringComparison.Ordinal) ||
-                name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
-                throw new IOException("Invalid packed naval prefab name.");
-            return name;
         }
 
         private static bool IsChildPath(string root, string path) => Path.GetFullPath(path).StartsWith(

@@ -42,7 +42,7 @@ namespace CoopSpectator.Campaign
         private readonly FileStream _lease;
         private readonly CoopHostCampaignCheckpointRecord _manifest;
         private string _pendingResultPath;
-        private string PendingResultPrefix => "pending-result-" + _identity.BattleInstanceId + "-";
+        private string PendingResultName => CoopHostCampaignCheckpointContract.ResultFileName(_identity.BattleInstanceId);
         private Game _game;
         private CampaignWorld _campaign;
         private GameStateManager _states;
@@ -106,7 +106,8 @@ namespace CoopSpectator.Campaign
                             uniqueGameId, _game.GameManager.GetType().AssemblyQualifiedName, MBSaveLoad.ActiveSaveSlotName))
                         throw new InvalidOperationException("The interrupted native checkpoint does not own this idle campaign.");
                     _manifest = prior;
-                    if (Directory.EnumerateFiles(_directory, PendingResultPrefix + "*.json").Any())
+                    if (File.Exists(Path.Combine(_directory, PendingResultName)) || Directory.EnumerateFiles(_directory,
+                        "pending-result-" + _identity.BattleInstanceId + "-*.json").Any())
                         throw new InvalidOperationException("A retained authoritative result prevents no-result checkpoint recovery.");
                     MetaData saved = new FileDriver().LoadMetaData(saveName);
                     ValidateMetadata(saved);
@@ -116,6 +117,12 @@ namespace CoopSpectator.Campaign
                         throw new InvalidOperationException("The ordinary campaign differs from the protected native progress.");
                     _protected = true;
                     return;
+                }
+                if (Environment.GetEnvironmentVariable("COOPSPECTATOR_HOST_CHECKPOINT_RECOVERY") != "1" &&
+                    CoopHostCampaignCheckpointContract.IsAbandoned(uniqueGameId, prior))
+                {
+                    RetireAbandoned(prior, saveName, exists, actualHash);
+                    if (!exists) { prior = null; manifestExists = false; }
                 }
                 if (manifestExists && prior == null || !CoopHostCampaignCheckpointContract.CanReplace(
                     uniqueGameId, exists, prior, actualHash))
@@ -129,6 +136,64 @@ namespace CoopSpectator.Campaign
                     OriginalSaveSlot = MBSaveLoad.ActiveSaveSlotName, UniqueGameId = uniqueGameId };
             }
             catch { _lease.Dispose(); throw; }
+        }
+
+        // Runs under the exclusive lease: the previous owner process is gone.
+        // Its battle is closed without a result and its pre-battle save is
+        // kept as an ordinary loadable copy for replay or a bug report.
+        private void RetireAbandoned(CoopHostCampaignCheckpointRecord prior, string saveName, bool saveExists, string actualHash)
+        {
+            string kept = null;
+            if (saveExists)
+            {
+                try
+                {
+                    string source = FileDriver.GetSaveFilePath(saveName + ".sav").FileFullPath;
+                    kept = CoopHostCampaignCheckpointContract.InterruptedSaveName(File.GetLastWriteTime(source));
+                    File.Copy(source, FileDriver.GetSaveFilePath(kept + ".sav").FileFullPath, true);
+                    foreach (string expired in CoopHostCampaignCheckpointContract.ExpiredInterruptedSaves(
+                        Directory.GetFiles(Path.GetDirectoryName(source), CoopHostCampaignCheckpointContract.InterruptedSavePrefix + "*.sav")
+                            .Select(Path.GetFileNameWithoutExtension)))
+                        File.Delete(FileDriver.GetSaveFilePath(expired + ".sav").FileFullPath);
+                }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+                {
+                    kept = null;
+                    ModLogger.Info("HostCampaignCheckpoint: interrupted pre-battle save was not copied: " + ex.Message);
+                }
+            }
+            foreach (string pending in Directory.GetFiles(_directory, CoopHostCampaignCheckpointContract.ResultFilePattern)
+                .Concat(Directory.GetFiles(_directory, CoopHostCampaignCheckpointContract.LegacyResultFilePattern)))
+            {
+                string retired = Path.Combine(_directory, "retired");
+                Directory.CreateDirectory(retired);
+                string target = Path.Combine(retired, Path.GetFileName(pending));
+                if (File.Exists(target)) File.Delete(target);
+                File.Move(pending, target);
+            }
+            bool quarantined = false;
+            try
+            {
+                var abandoned = new CoopHostBattleIdentity(prior.Session, prior.CampaignId, prior.BattleId,
+                    prior.BattleInstanceId, prior.RosterSha256);
+                CoopHostBattleAbandonmentJournal.Record(CoopAutomationRuntimeBridge.ResolveCoopFolderPath(), abandoned);
+                BattleResultWritebackJournalBehavior.TryAbandonHostBattle(abandoned);
+                quarantined = true;
+            }
+            catch (ArgumentException) { } // A malformed record names no battle whose result could arrive.
+            if (saveExists)
+            {
+                prior.Completed = true;
+                prior.SaveSha256 = actualHash;
+                CoopCampaignMissionChannel.WriteAtomic(_manifestPath,
+                    System.Text.Encoding.UTF8.GetBytes(JsonConvert.SerializeObject(prior)));
+            }
+            else File.Delete(_manifestPath);
+            ModLogger.Info("HostCampaignCheckpoint: abandoned battle retired instance=" + prior.BattleInstanceId +
+                " quarantined=" + quarantined + " keptSave=" + (kept ?? "none"));
+            UiFeedback.ShowMessageDeferred(kept == null
+                ? "Coop: the previous interrupted battle was closed without a result."
+                : "Coop: the previous interrupted battle was closed without a result. Its pre-battle save was kept as " + kept + ".");
         }
 
         internal void Save(Action<bool, string> completed) => SaveCore(completed, afterResult: false);
@@ -313,12 +378,10 @@ namespace CoopSpectator.Campaign
                 CoopCampaignMissionChannel.Digest(bytes) != verifiedDigest)
                 throw new InvalidDataException("An exact protected checkpoint and verified authoritative result are required.");
 
-            string path = Path.Combine(_directory, PendingResultPrefix + verifiedDigest + ".json");
-            var existing = Directory.GetFiles(_directory, PendingResultPrefix + "*.json");
-            if (existing.Length == 0)
+            string path = Path.Combine(_directory, PendingResultName);
+            if (!File.Exists(path))
                 CoopCampaignMissionChannel.WriteAtomic(path, bytes);
-            else if (existing.Length != 1 || !string.Equals(existing[0], path, StringComparison.OrdinalIgnoreCase) ||
-                CoopCampaignMissionChannel.Digest(CoopCampaignMissionChannel.ReadBounded(path,
+            else if (CoopCampaignMissionChannel.Digest(CoopCampaignMissionChannel.ReadBounded(path,
                     CoopCampaignMissionChannel.MaxRosterBytes)) != verifiedDigest)
                 throw new InvalidDataException("An existing retained authoritative result has changed or conflicts.");
 

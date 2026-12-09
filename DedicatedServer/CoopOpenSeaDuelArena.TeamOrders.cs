@@ -84,6 +84,31 @@ namespace CoopSpectator.DedicatedServer
             ship.AutonomousCommander = captain;
         }
 
+        // Stock "Delegate Command" for the captain's own ship. On the server
+        // every unpiloted hull already has an AI controller, so delegation is
+        // the formation's AI flag plus one stock ship order per handoff.
+        private void DelegatePlayerShip(FleetShip ship, Formation formation)
+        {
+            if (ship?.Root == null || !formation.IsAIControlled || HumanControlledCrew(_controls.Helm(ship.Root).PilotAgent)) return;
+            _controls.EngageClosestEnemy(ship.Root);
+            ship.PlayerDelegated = true;
+            ModLogger.Info("CoopOpenSea: own ship command delegated to AI, formation " + formation.Index + ".");
+        }
+
+        // Stock returns command when the player takes the helm or issues any
+        // other order to the formation; the ship then stops, as in campaign.
+        private void UpdateDelegatedPlayerShip(FleetShip ship)
+        {
+            if (!ship.PlayerDelegated) return;
+            var formation = CurrentShipFormation(ship);
+            bool piloted = ship.Root != null && HumanControlledCrew(_controls.Helm(ship.Root).PilotAgent);
+            if (!piloted && formation?.IsAIControlled == true && formation.CountOfUnits > 0) return;
+            ship.PlayerDelegated = false;
+            if (piloted && formation?.IsAIControlled == true) formation.SetControlledByAI(false);
+            else if (!piloted && ship.Root != null && IsLiveFleetShip(ship)) _controls.StopShip(ship.Root);
+            ModLogger.Info("CoopOpenSea: own ship command returned to the player" + (piloted ? " at the helm." : "."));
+        }
+
         private void UpdateNavalOrderAuthority()
         {
             if (Mission == null || !ReferenceEquals(Mission.Current, Mission) || !GameNetwork.IsServer || _orderAuthorityTransportFailed ||

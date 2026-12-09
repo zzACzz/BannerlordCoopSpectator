@@ -73,6 +73,23 @@ namespace CoopSpectator.Campaign
             _hostCheckpoint = null;
             _holdHostBattle = false;
             _nextPulse = 0;
+            RefreshWoundedHostMenu();
+        }
+
+        // Stock menus evaluate option conditions only on Refresh. The wounded-host
+        // attack condition depends on CanAttemptBattleStart, which turns true after
+        // the menu of a loaded or restored world is already open.
+        private static void RefreshWoundedHostMenu()
+        {
+            try
+            {
+                if (TaleWorlds.CampaignSystem.Hero.MainHero?.IsWounded == true && CanAttemptBattleStart)
+                    TaleWorlds.CampaignSystem.Campaign.Current?.CurrentMenuContext?.Refresh();
+            }
+            catch (Exception ex)
+            {
+                ModLogger.Error("CampaignMissionHost: could not refresh the wounded host menu.", ex);
+            }
         }
 
         internal static void AbandonHostCheckpoint(CoopHostBattleIdentity identity)
@@ -99,6 +116,7 @@ namespace CoopSpectator.Campaign
             _state.Intent = new CoopCampaignMissionIntent { Session = _state.Intent.Session };
             _appliedBattleKey = ""; _finalApplied = true; _holdHostBattle = false;
             _nextPulse = 0;
+            RefreshWoundedHostMenu();
         }
 
         internal static void ObserveCampaignLoaded()
@@ -141,7 +159,9 @@ namespace CoopSpectator.Campaign
         {
             if (_state == null) return;
             try { _state.Dedicated = CoopMissionProcessIdentity.Capture(dedicated); }
-            catch { Fail("dedicated-identity-unavailable"); }
+            catch { Fail("dedicated-identity-unavailable"); return; }
+            // The server may be started while the encounter menu is already open.
+            RefreshWoundedHostMenu();
         }
 
         public static void Reset()
@@ -262,6 +282,7 @@ namespace CoopSpectator.Campaign
                     _state.Intent = new CoopCampaignMissionIntent { Session = _state.Intent.Session };
                     _appliedBattleKey = ""; _finalApplied = true; _lastIntent = null; _reload = null;
                     ModLogger.Info("CampaignMissionHost: owned-session reset acknowledged; loaded world active.");
+                    RefreshWoundedHostMenu();
                 }
                 if (_hostCheckpoint == null && (!BattleResultWritebackJournalBehavior.TryGetActiveCampaignId(out string campaignId) || campaignId != _state.CampaignId))
                 { Fail("loaded-campaign-binding-unavailable"); return; }

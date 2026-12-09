@@ -43,6 +43,31 @@ namespace CoopSpectator.Campaign
                 throw new InvalidOperationException("The native hall roster has an empty side.");
         }
 
+        // Same route conditions as the stock opener prefix: a wounded host may only
+        // attack when the protected network battle will replace the stock hall
+        // mission, whose priority roster requires the player's own fighter.
+        internal static bool CanOwnWoundedHostOpening(MapEvent battle) =>
+            DescribeWoundedHostRefusal(battle) == null;
+
+        // Null when the network battle will own the opening; otherwise the first
+        // route condition that does not hold.
+        internal static string DescribeWoundedHostRefusal(MapEvent battle)
+        {
+            if (!CoopHostBattleParticipation.Enabled) return "participation-disabled";
+            if (!CoopCampaignMissionHost.OwnsCommands) return "no-owned-server";
+            if (!CoopCampaignMissionHost.CanAttemptBattleStart) return "server-not-ready";
+            if (TaleWorlds.CampaignSystem.Campaign.Current == null || TaleWorlds.MountAndBlade.GameNetwork.IsClient ||
+                TaleWorlds.MountAndBlade.Mission.Current != null) return "not-on-campaign-map";
+            if (battle?.IsPlayerMapEvent != true ||
+                !ReferenceEquals(TaleWorlds.CampaignSystem.Party.MobileParty.MainParty?.MapEvent, battle))
+                return "not-main-party-battle";
+            if (battle.PlayerSide != BattleSideEnum.Attacker) return "not-attacker";
+            if (!LordsHallCampaignBattleAdapter.IsCampaignStage(battle, battle.MapEventSettlement)) return "not-hall-stage";
+            if (!Infrastructure.CoopCampaignContentProfile.IsValid(Infrastructure.CoopCampaignContentRuntime.GetLocalId()))
+                return "content-profile-invalid";
+            return null;
+        }
+
         internal List<string> BuildEntryOrder(string sideId, BattleSideSnapshotMessage side)
         {
             if (sideId == "attacker") return CoopHostHideoutOpening.MatchEntryOrder(_attackers, side);

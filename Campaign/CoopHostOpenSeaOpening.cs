@@ -97,6 +97,14 @@ namespace CoopSpectator.Campaign
                 battle.IsNavalMapEvent, settlement != null, settlement?.HasPort == true);
         }
 
+        // Same route conditions as the stock opener prefix: a wounded host may only
+        // attack when the protected network battle will replace the stock mission.
+        internal static bool CanOwnWoundedHostOpening(MapEvent battle) =>
+            CoopOpenSeaOpening.DuelLaunchEnabled && CoopHostBattleParticipation.Enabled &&
+            CoopCampaignMissionHost.OwnsCommands && CoopCampaignMissionHost.CanAttemptBattleStart &&
+            battle?.IsPlayerMapEvent == true && ReferenceEquals(MobileParty.MainParty?.MapEvent, battle) &&
+            SupportsFleetEncounter(battle);
+
         internal static bool ObserveRaid(MapEvent battle, TroopRoster troops, BattleSideEnum navalSide, List<Ship> ships,
             out MissionInitializerRecord record, out CoopOpenSeaOpening captured)
         {

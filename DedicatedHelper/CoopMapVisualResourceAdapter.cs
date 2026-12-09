@@ -36,12 +36,14 @@ namespace CoopSpectator.DedicatedHelper
                 if (WindowsDirectoryJunction.Exists(backups) && WindowsDirectoryJunction.IsReparsePoint(backups))
                     throw new IOException("Map visual backups cannot use an unknown link.");
                 string transaction = Path.Combine(backups, "MapVisuals-" + DateTime.UtcNow.ToString("yyyyMMddTHHmmssfff") + "-" + Guid.NewGuid().ToString("N"));
-                string staged = Path.Combine(transaction, CoopCampaignContentProfile.MapVisualAdapterId + ".pending");
+                string staged = CoopNavalResourceAdapter.NewStage(installationRoot);
                 string prior = Path.Combine(transaction, "previous-adapter");
                 // Verify the absolute move boundaries before touching either tree.
                 if (!Path.GetFullPath(target).StartsWith(Path.GetFullPath(modules) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) ||
-                    !Path.GetFullPath(staged).StartsWith(Path.GetFullPath(backups) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+                    !Path.GetFullPath(prior).StartsWith(Path.GetFullPath(backups) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
                     throw new IOException("Invalid map visual transaction boundary.");
+                CoopNavalResourceAdapter.RequirePathBudget(installationRoot, target, new[] { Path.Combine("Prefabs", PrefabFile), Marker });
+                Directory.CreateDirectory(transaction);
                 Directory.CreateDirectory(staged);
                 bool moved = false, installed = false;
                 try

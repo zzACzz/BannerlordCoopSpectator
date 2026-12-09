@@ -40,6 +40,7 @@ namespace CoopSpectator.Infrastructure
         private readonly MethodInfo _setPlayerInput;
         private readonly MethodInfo _setShipInput;
         private readonly MethodInfo _engageClosestEnemy;
+        private readonly MethodInfo _stopShip;
         private readonly ConstructorInfo _makeInput;
         private readonly object _rowerLateralNone, _rowerStop, _rowerForward, _rowerBackward, _rowerNoDoubleTap;
         private readonly object _sailsRaised, _sailsFull;
@@ -94,6 +95,8 @@ namespace CoopSpectator.Infrastructure
             _shipOrder = ShipType.GetProperty("ShipOrder") ?? throw new MissingMemberException("MissionShip.ShipOrder");
             _engageClosestEnemy = _shipOrder.PropertyType.GetMethod("SetShipEngageOrder", new[] { typeof(bool) }) ??
                 throw new MissingMethodException(_shipOrder.PropertyType.FullName, "SetShipEngageOrder(bool)");
+            _stopShip = _shipOrder.PropertyType.GetMethod("SetShipStopOrder", Type.EmptyTypes) ??
+                throw new MissingMethodException(_shipOrder.PropertyType.FullName, "SetShipStopOrder()");
             _oarsmenLevel = _shipOrder.PropertyType.GetField("<OarsmenLevel>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic);
             _oarsmenLocked = _shipOrder.PropertyType.GetField("_oarLevelOverridden", BindingFlags.Instance | BindingFlags.NonPublic);
             _setOarsmen = _shipOrder.PropertyType.GetMethod("SetOrderOarsmenLevel", new[] { typeof(int) });
@@ -119,6 +122,8 @@ namespace CoopSpectator.Infrastructure
         internal bool IsPlayerControlled(MissionObject ship) => (bool)ShipType.GetProperty("IsPlayerControlled").GetValue(ship);
 
         internal void EngageClosestEnemy(MissionObject ship) => _engageClosestEnemy.Invoke(Order(ship), new object[] { true });
+
+        internal void StopShip(MissionObject ship) => _stopShip.Invoke(Order(ship), null);
 
         internal void SetHelmInput(MissionObject ship, Network.Messages.CoopOpenSeaHelmInput command)
         {

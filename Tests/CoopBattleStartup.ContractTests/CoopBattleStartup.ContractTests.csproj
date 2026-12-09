@@ -15,6 +15,7 @@
     <Compile Include="..\..\Infrastructure\CoopOpenSeaFleetState.cs" Link="CoopOpenSeaFleetState.cs" />
     <Compile Include="..\..\Infrastructure\CoopCampaignContentProfile.cs" Link="CoopCampaignContentProfile.cs" />
     <Compile Include="..\..\Network\Messages\BattleStartMessage.cs" Link="BattleStartMessage.cs" />
+    <Compile Include="..\..\Infrastructure\LordsHall\LordsHallScenarioContract.cs" Link="LordsHallScenarioContract.cs" />
     <Compile Include="..\..\Infrastructure\CoopTournamentOpening.cs" Link="CoopTournamentOpening.cs" />
     <Compile Include="..\..\Infrastructure\CoopTournamentResult.cs" Link="CoopTournamentResult.cs" />
     <Compile Include="..\..\Infrastructure\CoopTournamentSession.cs" Link="CoopTournamentSession.cs" />

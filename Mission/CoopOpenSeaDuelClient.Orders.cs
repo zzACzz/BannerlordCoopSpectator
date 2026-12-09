@@ -33,7 +33,125 @@ namespace CoopSpectator.MissionBehaviors
             foreach (string name in methods)
                 harmony.Patch(AccessTools.DeclaredMethod(type, name) ?? throw new MissingMethodException(type.FullName, name),
                     prefix: new HarmonyMethod(typeof(CoopOpenSeaDuelClient), "BeforeNaval" + name));
+            harmony.Patch(AccessTools.DeclaredMethod(typeof(OrderController), "IsFormationSelectable",
+                    new[] { typeof(Formation), typeof(Agent) }) ??
+                    throw new MissingMethodException(typeof(OrderController).FullName, "IsFormationSelectable"),
+                postfix: new HarmonyMethod(typeof(CoopOpenSeaDuelClient), nameof(AllowEmptyDeploymentShip)));
+            var helper = naval.GetType("NavalDLC.NavalDLCHelpers", true);
+            harmony.Patch(AccessTools.DeclaredMethod(helper, "IsAgentCaptainOfFormationShip",
+                    new[] { typeof(Agent), typeof(Formation) }) ??
+                    throw new MissingMethodException(helper.FullName, "IsAgentCaptainOfFormationShip"),
+                prefix: new HarmonyMethod(typeof(CoopOpenSeaDuelClient), nameof(BeforePlayerShipTest)));
+            InstallDelegateCommandToggle(harmony);
         }
+
+        private const string ToggleOrderType =
+            "TaleWorlds.MountAndBlade.ViewModelCollection.Order.Visual.Default.Orders.ToggleOrders.GenericToggleVisualOrder";
+        private static MethodInfo _togglePositiveOrder;
+        private Formation _delegatedOwnShip;
+
+        // The stock crew-order menu offers "Delegate Command" for the player's
+        // own ship only outside multiplayer. An optional presentation contract:
+        // a changed stock menu leaves the naval mission usable without it.
+        private static void InstallDelegateCommandToggle(Harmony harmony)
+        {
+            try
+            {
+                var provider = AccessTools.TypeByName("NavalDLC.View.VisualOrders.NavalTroopVisualOrderProvider");
+                var toggle = AccessTools.TypeByName(ToggleOrderType);
+                var orders = provider == null ? null : AccessTools.DeclaredMethod(provider, "GetOrders", Type.EmptyTypes);
+                var state = toggle == null ? null : AccessTools.DeclaredMethod(toggle, "OnGetFormationHasOrder", new[] { typeof(Formation) });
+                var positive = toggle == null ? null : AccessTools.PropertyGetter(toggle, "PositiveOrder");
+                if (orders == null || state == null || positive?.ReturnType != typeof(OrderType))
+                    throw new MissingMethodException("The stock crew-order menu contract differs.");
+                harmony.Patch(orders, transpiler: new HarmonyMethod(typeof(CoopOpenSeaDuelClient), nameof(ShowDelegateCommandToggle)));
+                _togglePositiveOrder = positive;
+                harmony.Patch(state, postfix: new HarmonyMethod(typeof(CoopOpenSeaDuelClient), nameof(AfterToggleOrderState)));
+            }
+            catch (Exception ex)
+            {
+                ModLogger.Error("CoopOpenSea: the delegate-command order is unavailable.", ex);
+            }
+        }
+
+        private static IEnumerable<CodeInstruction> ShowDelegateCommandToggle(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var calls = code.Where(i => i.Calls(AccessTools.PropertyGetter(typeof(GameNetwork), nameof(GameNetwork.IsMultiplayer)))).ToArray();
+            if (calls.Length != 2) throw new InvalidOperationException("The stock crew-order menu contract differs.");
+            foreach (var call in calls)
+                call.operand = AccessTools.Method(typeof(CoopOpenSeaDuelClient), nameof(HidesDelegateCommandToggle));
+            return code;
+        }
+
+        private static bool HidesDelegateCommandToggle()
+        {
+            if (!GameNetwork.IsMultiplayer) return false;
+            var mission = Mission.Current;
+            var owner = GameNetwork.IsClient ? mission?.GetMissionBehavior<CoopOpenSeaDuelClient>() : null;
+            return owner == null || !ReferenceEquals(owner.Mission, mission) || owner._isRaid;
+        }
+
+        // Formation AI state is not replicated. The menu reads the state this
+        // client last requested for its own ship.
+        private static void AfterToggleOrderState(object __instance, Formation formation, ref bool? __result)
+        {
+            if (!GameNetwork.IsClient || formation == null || _togglePositiveOrder == null ||
+                (OrderType)_togglePositiveOrder.Invoke(__instance, null) != OrderType.AIControlOn) return;
+            var mission = Mission.Current;
+            var owner = mission?.GetMissionBehavior<CoopOpenSeaDuelClient>();
+            if (owner == null || !ReferenceEquals(owner.Mission, mission) || owner._isRaid) return;
+            __result = owner.IsOwnShipDelegated(formation);
+        }
+
+        // Stock rules: taking the helm, leaving the ship or any other order to
+        // the own ship returns command to the player.
+        private bool IsOwnShipDelegated(Formation formation)
+        {
+            if (_delegatedOwnShip == null) return false;
+            var main = Agent.Main;
+            var ship = _ships.FirstOrDefault(s => ReferenceEquals(CurrentReplicaFormation(s), _delegatedOwnShip));
+            if (main?.IsActive() != true || !ReferenceEquals(main.Formation, _delegatedOwnShip) || ship?.Root == null ||
+                _orderAuthority?.Phase != CoopBattlePhase.BattleActive || ReferenceEquals(_controls.Helm(ship.Root)?.PilotAgent, main))
+                _delegatedOwnShip = null;
+            return _delegatedOwnShip != null && ReferenceEquals(_delegatedOwnShip, formation);
+        }
+
+        // The stock test assumes the player sails formation 0. A commander who
+        // moved to another ship then got crew orders for the ship left behind
+        // and ship orders for the one boarded. Own ship = current formation.
+        private static bool BeforePlayerShipTest(Agent agent, Formation formation, ref bool __result)
+        {
+            if (!GameNetwork.IsClient || agent == null || formation == null || !ReferenceEquals(agent, Agent.Main)) return true;
+            var mission = Mission.Current;
+            var owner = mission?.GetMissionBehavior<CoopOpenSeaDuelClient>();
+            if (owner == null || !ReferenceEquals(owner.Mission, mission) || owner._isRaid) return true;
+            __result = owner.IsCurrentPlayerShip(agent, formation);
+            return false;
+        }
+
+        private bool IsCurrentPlayerShip(Agent agent, Formation formation) =>
+            agent.IsActive() && ReferenceEquals(agent.Formation, formation) &&
+            _ships.Any(ship => ReferenceEquals(CurrentReplicaFormation(ship), formation));
+
+        // The stock rule needs a living crew member. During fleet placement a
+        // ship emptied through the crew panel must stay selectable by its
+        // number, or its crew can never be moved back. Selection is local:
+        // the server ignores stock selection packets in an owned naval mission.
+        private static void AllowEmptyDeploymentShip(OrderController __instance, Formation formation,
+            Agent selectorAgent, ref bool __result)
+        {
+            if (__result || formation == null || selectorAgent == null) return;
+            var owner = NavalOrderOwner(__instance);
+            if (owner != null) __result = owner.IsEmptyDeploymentShip(__instance, formation, selectorAgent);
+        }
+
+        private bool IsEmptyDeploymentShip(OrderController controller, Formation formation, Agent selector) =>
+            formation.CountOfUnits == 0 && IsFleetDeploymentPresented &&
+            TryGetOrderAuthority(out var commander, out var authority) &&
+            ReferenceEquals(selector, commander) && ReferenceEquals(controller.Owner, commander) &&
+            ReferenceEquals(formation.Team, commander.Team) && authority.Formations.Contains(formation.Index) &&
+            _ships.Any(ship => ReferenceEquals(CurrentReplicaFormation(ship), formation));
 
         private static CoopOpenSeaDuelClient NavalOrderOwner(OrderController controller)
         {
@@ -56,11 +174,18 @@ namespace CoopSpectator.MissionBehaviors
                 !CoopOpenSeaOrderMessage.Supports(kind, order) || !CoopOpenSeaOrderMessage.IsFinitePosition(position) ||
                 !CoopOpenSeaOrderMessage.IsFinitePosition(secondPosition)) return false;
             if (order == OrderType.LookAtDirection && !CanPlaceDeploymentShips(controller.Team)) return false;
-            var formations = controller.SelectedFormations;
-            if (formations == null || formations.Count == 0 || formations.Count > CoopOpenSeaOrderMessage.MaxSelectedShips) return false;
+            if (controller.SelectedFormations == null) return false;
+            // The server rejects a whole order naming a crewless ship. Keep
+            // "all ships" orders working while an emptied ship is selected.
+            var formations = controller.SelectedFormations.Where(f => f.CountOfUnits > 0).ToArray();
+            if (formations.Length == 0) formations = controller.SelectedFormations.ToArray();
+            if (formations.Length == 0 || formations.Length > CoopOpenSeaOrderMessage.MaxSelectedShips) return false;
             var selected = formations.Select(f => ReferenceEquals(f.Team, controller.Team) && authority.Formations.Contains(f.Index) ?
                 _ships.FirstOrDefault(s => ReferenceEquals(CurrentReplicaFormation(s), f)) : null).ToArray();
             if (selected.Any(s => s?.Root == null || s.Revision <= 0) || selected.Distinct().Count() != selected.Length) return false;
+            bool ownShip = formations.Length == 1 && IsCurrentPlayerShip(controlled, formations[0]);
+            bool delegation = order == OrderType.AIControlOn || order == OrderType.AIControlOff;
+            if (delegation && (!ownShip || authority.Phase != CoopBattlePhase.BattleActive)) return false;
             var targetId = new MissionObjectId(-1);
             if (kind == CoopOpenSeaOrderKind.Formation)
             {
@@ -76,6 +201,7 @@ namespace CoopSpectator.MissionBehaviors
                 selected.Select(s => s.Root.Id).ToArray(), targetId, kind == CoopOpenSeaOrderKind.Agent ? agent.Index : -1,
                 position, secondPosition);
             SendNavalCommand(command, command.IsPlacement && authority.Phase == CoopBattlePhase.Deployment);
+            if (ownShip) _delegatedOwnShip = order == OrderType.AIControlOn ? formations[0] : null;
             return false;
         }
 

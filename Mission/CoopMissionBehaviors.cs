@@ -7491,7 +7491,8 @@ namespace CoopSpectator.MissionBehaviors
             BattleSnapshotMessage snapshot = BattleSnapshotRuntimeState.GetCurrent();
             if (snapshot?.IsPlayerMapEvent != true ||
                 !CoopBattlePowerNetworkController.SupportsStandardBattleMission(snapshot.ScenarioContext, mission.SceneName) ||
-                !ExactLandBattleScenarioContract.IsValidatedScenario(snapshot, mission.SceneName, out _))
+                (!CoopBattlePowerNetworkController.SupportsLordsHallMission(snapshot.ScenarioContext, mission.SceneName) &&
+                 !ExactLandBattleScenarioContract.IsValidatedScenario(snapshot, mission.SceneName, out _)))
             {
                 return;
             }

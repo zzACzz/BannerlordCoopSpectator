@@ -1067,6 +1067,60 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
             }
         }
 
+        // Runs every campaign tick while a stale result file exists, so the file
+        // answer is cached per campaign and key; the journal only ever grows.
+        private string _retiredResultLookupScope;
+        private bool _retiredResultLookupValue;
+
+        private bool IsBattleResultRetiredOutsideSave(string journalKey)
+        {
+            if (!BattleResultWritebackJournalBehavior.TryGetActiveCampaignId(out string campaignId) ||
+                string.IsNullOrEmpty(journalKey))
+                return false;
+
+            string scope = campaignId + "\n" + journalKey;
+            if (string.Equals(scope, _retiredResultLookupScope, StringComparison.Ordinal))
+                return _retiredResultLookupValue;
+
+            bool retired = false;
+            try
+            {
+                retired = CoopBattleResultAppliedJournal.Read(
+                    CoopSpectator.Infrastructure.Automation.CoopAutomationRuntimeBridge.ResolveCoopFolderPath(),
+                    campaignId).Contains(journalKey);
+            }
+            catch (Exception ex)
+            {
+                ModLogger.Error("BattleDetector: could not read the applied battle result journal.", ex);
+            }
+
+            _retiredResultLookupScope = scope;
+            _retiredResultLookupValue = retired;
+            if (retired)
+                ModLogger.Info(
+                    "BattleDetector: ignored a battle_result already applied before this save was loaded. ResultKey=" +
+                    journalKey + ".");
+            return retired;
+        }
+
+        private void RetireBattleResultOutsideSave(string journalKey)
+        {
+            try
+            {
+                if (!BattleResultWritebackJournalBehavior.TryGetActiveCampaignId(out string campaignId))
+                    return;
+                CoopBattleResultAppliedJournal.Record(
+                    CoopSpectator.Infrastructure.Automation.CoopAutomationRuntimeBridge.ResolveCoopFolderPath(),
+                    campaignId, journalKey);
+                _retiredResultLookupScope = campaignId + "\n" + journalKey;
+                _retiredResultLookupValue = true;
+            }
+            catch (Exception ex)
+            {
+                ModLogger.Error("BattleDetector: could not record the applied battle result outside the save.", ex);
+            }
+        }
+
         private void TryConsumeBattleResultWritebackAudit()
         {
             try
@@ -1100,11 +1154,22 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
 
                 if (!campaignEvaluation.IsAllowed ||
                     result.Entries == null ||
-                    result.Entries.Count == 0 ||
-                    !TryEnsureBattleResultApplicationLease(campaignEvaluation))
+                    result.Entries.Count == 0)
                 {
                     return;
                 }
+
+                // A loaded save made before the battle has no journal entry for a
+                // result that was already applied once. The explicit checkpoint
+                // restore re-applies its own result on purpose.
+                if (!ReferenceEquals(result, _hostRestoredResult) &&
+                    IsBattleResultRetiredOutsideSave(campaignEvaluation.JournalKey))
+                {
+                    return;
+                }
+
+                if (!TryEnsureBattleResultApplicationLease(campaignEvaluation))
+                    return;
 
                 string resultKey = campaignEvaluation.JournalKey;
 
@@ -1150,6 +1215,7 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
                 }
 
                 _lastConsumedBattleResultKey = resultKey;
+                RetireBattleResultOutsideSave(resultKey);
                 CompleteBattleResultApplicationLease();
                 CoopCampaignMissionHost.ObserveApplied(result, ShouldDeferFinalBattleAftermath(result));
 

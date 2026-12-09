@@ -19,6 +19,7 @@ internal static class Program
             ValidateVillageSceneSuffixRouting();
             ValidateServerScoreboardDependencyDecision();
             ValidateServerScoreboardDependencySourceWiring();
+            ValidateLordsHallCampaignPowerHeader();
             ValidateExactReliefUniqueSettlementResolution();
             ValidateExactReliefResolutionIsSideOrderIndependent();
             ValidateExactReliefAttachedPartyMatchesArmyLeader();
@@ -135,6 +136,56 @@ internal static class Program
                 hasScoreboard: true,
                 hasGameModeClient: false),
             "A non-server scoreboard must remain outside the server dependency contract.");
+    }
+
+    private static void ValidateLordsHallCampaignPowerHeader()
+    {
+        const string scene = "european_castle_keep_a_l1_interior";
+        CoopSpectator.Network.Messages.BattleScenarioContextMessage Hall(string state, string initializerScene) =>
+            new CoopSpectator.Network.Messages.BattleScenarioContextMessage
+            {
+                IsSiegeBattle = true,
+                SiegeContext = new CoopSpectator.Network.Messages.BattleSiegeContextMessage
+                {
+                    SiegeSubtype = "LordsHall",
+                    CurrentSiegeState = state,
+                    SceneLocationId = "lordshall",
+                    MissionShell = "SiegeLordsHallFightMission",
+                    SettlementId = "castle_E1",
+                    HasMissionInitializerRecord = true,
+                    MissionInitializerSceneName = initializerScene
+                }
+            };
+
+        Assert(
+            CoopSpectator.Infrastructure.LordsHall.LordsHallScenarioContract.IsValidatedScenario(
+                Hall("InTheLordsHall", scene), scene, out _),
+            "A validated keep fight must qualify for the campaign power header.");
+        Assert(
+            !CoopSpectator.Infrastructure.LordsHall.LordsHallScenarioContract.IsValidatedScenario(
+                Hall("InTheLordsHall", "other_keep_interior"), scene, out _),
+            "A keep fight on another scene must not qualify.");
+        Assert(
+            !CoopSpectator.Infrastructure.LordsHall.LordsHallScenarioContract.IsValidatedScenario(
+                Hall("OnTheWalls", scene), scene, out _),
+            "A wall assault must keep its own presentation.");
+
+        string repositoryRoot = FindRepositoryRoot();
+        string power = File.ReadAllText(Path.Combine(
+            repositoryRoot, "Mission", "CoopBattlePowerNetworkController.cs"));
+        string observer = File.ReadAllText(Path.Combine(
+            repositoryRoot, "Mission", "CoopMissionBehaviors.cs"));
+        int rule = power.IndexOf("internal static bool SupportsStandardBattleMission(", StringComparison.Ordinal);
+        int hall = power.IndexOf("internal static bool SupportsLordsHallMission(", StringComparison.Ordinal);
+        Assert(
+            rule >= 0 && hall > rule &&
+            power.Substring(rule, hall - rule).Contains("SupportsLordsHallMission(scenarioContext, runtimeScene)") &&
+            power.Substring(hall).Contains("LordsHallScenarioContract.IsValidatedScenario("),
+            "The shared battle-power rule must admit the validated keep fight.");
+        Assert(
+            observer.Contains(
+                "!CoopBattlePowerNetworkController.SupportsLordsHallMission(snapshot.ScenarioContext, mission.SceneName) &&"),
+            "The dedicated observer must attach battle power to the keep fight.");
     }
 
     private static void ValidateServerScoreboardDependencySourceWiring()

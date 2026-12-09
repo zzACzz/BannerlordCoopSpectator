@@ -117,6 +117,7 @@ internal static class Program
             ValidateCampaignIdIsCreatedAndSurvivesSaveLoad();
             ValidateAbandonedHostBattleCannotApplyLateResults();
             ValidateDurableAbandonmentJournal();
+            ValidateAppliedResultJournal();
             ValidateDifferentCampaignsReceiveDifferentIds();
             ValidateModernCampaignDecisions();
             ValidateLegacyRequiresStrongActiveBattleIdentity();
@@ -192,6 +193,61 @@ internal static class Program
             ActivateNewCampaignBehavior();
             Assert(!BattleResultWritebackJournalBehavior.IsAbandonedHostBattle(instance) &&
                 !BattleResultWritebackJournalBehavior.TryAbandonHostBattle(identity), scenario + " another campaign is isolated");
+        }
+    }
+
+    private static void ValidateAppliedResultJournal()
+    {
+        string root = Path.Combine(Path.GetTempPath(), "CoopSpectator", "ContractTests", "applied-" + Guid.NewGuid().ToString("N"));
+        string campaign = Guid.NewGuid().ToString("N");
+        string other = Guid.NewGuid().ToString("N");
+        string key = Guid.NewGuid().ToString("N") + "|LordsHall";
+        string legacy = "legacy:" + Guid.NewGuid().ToString("N");
+        try
+        {
+            Assert(CoopBattleResultAppliedJournal.Read(root, campaign).Count == 0, "Missing applied journal is empty.");
+            CoopBattleResultAppliedJournal.Record(root, campaign, key);
+            CoopBattleResultAppliedJournal.Record(root, campaign, key);
+            CoopBattleResultAppliedJournal.Record(root, campaign, legacy);
+            Assert(CoopBattleResultAppliedJournal.Read(root, campaign).SequenceEqual(new[] { key, legacy }),
+                "An applied result is retired once, outside any campaign save.");
+            Assert(CoopBattleResultAppliedJournal.Read(root, other).Count == 0, "Applied journals are isolated per campaign.");
+            // The in-save journal of a save made before the battle still allows the result.
+            Assert(EvaluateModern(campaign, campaign, key, key.Substring(0, 32), _ => false).IsAllowed,
+                "A pre-battle save alone cannot reject an applied result; the outside journal must.");
+            bool rejected = false;
+            try { CoopBattleResultAppliedJournal.Record(root, campaign, "not-a-key"); } catch (ArgumentException) { rejected = true; }
+            Assert(rejected, "Invalid result keys are never recorded.");
+            for (int index = 0; index < CoopBattleResultCampaignGuardContract.MaxRememberedResultIds; index++)
+                CoopBattleResultAppliedJournal.Record(root, campaign, Guid.NewGuid().ToString("N") + "|Field");
+            var bounded = CoopBattleResultAppliedJournal.Read(root, campaign);
+            Assert(bounded.Count == CoopBattleResultCampaignGuardContract.MaxRememberedResultIds && !bounded.Contains(key),
+                "The applied journal is bounded and drops the oldest entries.");
+            string file = Path.Combine(root, "HostCampaignCheckpoints", campaign, "applied-results.json");
+            File.WriteAllText(file, JsonConvert.SerializeObject(new { Schema = 1, Campaign = other, Results = new[] { key } }));
+            rejected = false;
+            try { CoopBattleResultAppliedJournal.Read(root, campaign); } catch (InvalidDataException) { rejected = true; }
+            Assert(rejected, "Wrong-campaign applied journal bytes must fail closed.");
+
+            string detectorSource = File.ReadAllText(Path.Combine(FindRepositoryRoot(), "Campaign", "BattleDetector.cs"));
+            int consumeStart = detectorSource.IndexOf("private void TryConsumeBattleResultWritebackAudit()", StringComparison.Ordinal);
+            int consumeEnd = detectorSource.IndexOf("private static BattleResultWritebackSummary ApplyBattleResultWriteback", consumeStart, StringComparison.Ordinal);
+            string consumeBody = detectorSource.Substring(consumeStart, consumeEnd - consumeStart);
+            int retiredIndex = consumeBody.IndexOf("IsBattleResultRetiredOutsideSave(", StringComparison.Ordinal);
+            int leaseIndex = consumeBody.IndexOf("TryEnsureBattleResultApplicationLease(", StringComparison.Ordinal);
+            int applyIndex = consumeBody.IndexOf("ApplyBattleResultWriteback(", StringComparison.Ordinal);
+            int journalIndex = consumeBody.IndexOf("TryMarkConsumedAfterSuccess", StringComparison.Ordinal);
+            int retireIndex = consumeBody.IndexOf("RetireBattleResultOutsideSave(", StringComparison.Ordinal);
+            Assert(retiredIndex >= 0 && retiredIndex < leaseIndex && leaseIndex < applyIndex,
+                "A result applied before the save was loaded must be rejected before any lease or mutation.");
+            Assert(consumeBody.Substring(0, retiredIndex).Contains("ReferenceEquals(result, _hostRestoredResult)"),
+                "The explicit checkpoint restore must still apply its own result.");
+            Assert(retireIndex > journalIndex && journalIndex > applyIndex,
+                "A result is retired outside the save only after it was applied and journaled.");
+        }
+        finally
+        {
+            if (Directory.Exists(root)) Directory.Delete(root, true);
         }
     }
 

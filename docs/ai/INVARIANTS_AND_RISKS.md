@@ -1,5 +1,12 @@
 # Invariants and Risks
 
+Native code patch (2026-12-06): `DedicatedServer/CoopNativeFootIkGuard.cs` is the
+only place that writes into a native image (one byte of Game.dll, dedicated
+server only). It must stay signature-gated (exact instruction bytes and both
+float constants), run once per process before agents exist, and never throw.
+After any game update it silently disables itself; re-derive the RVAs from a new
+crash dump instead of loosening the byte check. See `README.md` top entries.
+
 Fleet deployment transfers reject booked fighters and either locked endpoint.
 Only manually assigned fighters can be booked. The native non-swap transfer
 receives sufficient desired deck/reserve capacity before each batch. The server
@@ -418,6 +425,17 @@ startup. Normalized File.Exists, profile hashes and modern PowerShell opens do
 not prove a legacy native process can open that spelling. CoopNavalResources
 shortens the actual longest path263 to254 while retaining every authored folder
 and entity. This loader runs before battle selection across naval scenarios.
+
+Superseding source correction 2026-12-06 (unbuilt): the adapter no longer projects
+loose `NestedPrefabs`; the dedicated packed reader serves nested prefabs from
+`DsAssetPackages/nested_prefabs_packed.xml`. Remaining invariants: (1) adapter
+staging lives in `<installation>/CoopStage/<8 hex>` and MUST stay shallower than
+the installed `Modules/<adapter>` path, because file calls in the game process
+reject paths of 260 characters or more and directories of 248 or more;
+(2) `RequireAdapterPathBudget` runs before any directory is created or moved and
+also applies the native unnormalized spelling budget to every dedicated package
+file. Never stage inside `CoopSpectator.SharedModuleBackups/<transaction>`; that
+directory now holds only renamed previous adapters and `RESTORE.txt`.
 Never remove story-named resources merely to make ordinary naval startup pass.
 No OS long-path switch or native memory patch is part of this correction.
 See [exact dump and probe evidence](../../artifacts/runtime/host-coastal-path-20261106/RESULT.md).
@@ -471,7 +489,13 @@ Host participation, source-verified 2026-11-02: new MultiplayerGame replaces the
 campaign; it does not suspend it. Never assume SP/MP numeric object-ID parity or
 return null from generic MissionState.OpenNew to unchecked native callers. Native
 checkpoint adapters require fresh exact ownership and may not overwrite an
-unresolved transition or ordinary save. Release must await every issued native
+unresolved transition or ordinary save. Exception (2026-12-06): an unresolved record
+whose exclusive `checkpoint.lock` is free has no live owner (its process died
+mid-battle) and is retired by the next `CoopHostCampaignCheckpoint` constructor:
+battle quarantined in the abandonment journal, `pending-result-*.json` moved to
+`retired/`, service save copied to `coop_interrupted_<battle start>.sav` (newest 5
+kept), record marked Completed. A crash loses the battle, never the campaign. Not
+applied when `COOPSPECTATOR_HOST_CHECKPOINT_RECOVERY=1`. Release must await every issued native
 request and actual LobbyClient Idle; AtLobby and an issued Logout are insufficient.
 Keep the native tick owner alive until acknowledgement. Do not cancel native tasks,
 adopt a stale session, reinitialize Steam or weaken server selectors by guess.
@@ -1027,6 +1051,8 @@ Protected reset surfaces include snapshot, topology, phase, authority, selection
 The campaign host must validate active campaign identity and stable result identity, apply all affected systems successfully, then journal the result. A failed attempt that did not journal may retry; a journaled result must not apply again.
 
 Multi-stage casualties must be aggregated once. Do not apply stage deltas and then apply the same final total.
+
+The in-save journal alone is not enough: a save made before the battle has no entry, and the shared `battle_result.json` outlives the battle. A successfully applied result is therefore also retired in `CoopBattleResultAppliedJournal` (outside saves); the tick consumer must check it before taking a lease. Only the explicit checkpoint restore (`_hostRestoredResult`) may apply a retired result.
 
 ### 10. Scenario contracts remain isolated
 

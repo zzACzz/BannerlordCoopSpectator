@@ -96,8 +96,11 @@ namespace CoopSpectator.Infrastructure
         }
         public static void WriteAtomic(string path, byte[] bytes)
         {
-            Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path));
-            string temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            string directory = System.IO.Path.GetDirectoryName(path);
+            Directory.CreateDirectory(directory);
+            // A sibling with its own short name: appending to the target name
+            // pushed long checkpoint paths past the 260-character Windows limit.
+            string temporary = System.IO.Path.Combine(directory, Guid.NewGuid().ToString("N") + ".tmp");
             try
             {
                 File.WriteAllBytes(temporary, bytes);

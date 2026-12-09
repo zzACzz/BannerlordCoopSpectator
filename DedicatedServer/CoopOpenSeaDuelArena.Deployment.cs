@@ -320,6 +320,7 @@ namespace CoopSpectator.DedicatedServer
 
         private void InstallOriginalDeploymentAdapters()
         {
+            CoopNativeFootIkGuard.EnsureApplied();
             var harmony = new Harmony("com.coopspectator.open-sea-original-deployment");
             void Patch(MethodInfo method, string prefix = null, string postfix = null, string transpiler = null, string finalizer = null)
             {
@@ -344,6 +345,10 @@ namespace CoopSpectator.DedicatedServer
             Patch(AccessTools.DeclaredMethod(typeof(DeploymentMissionController), "FinishDeployment"), nameof(AllowOriginalDeploymentFinish),
                 transpiler: nameof(AdaptOriginalDeploymentPlayer));
             Patch(AccessTools.DeclaredMethod(typeof(DeploymentMissionController), "SetupTeams"), transpiler: nameof(AdaptOriginalDeploymentPlayer));
+            var spawnContext = _naval.GetType(Logics + "NavalTeamSideSpawnContext", true);
+            _allocateTeamWithoutPlayer = AccessTools.DeclaredMethod(spawnContext, "AllocateAndDeployInitialTroopsOfTeam") ??
+                throw new MissingMethodException(spawnContext.FullName, "AllocateAndDeployInitialTroopsOfTeam");
+            Patch(AccessTools.DeclaredMethod(spawnContext, "AllocateAndDeployInitialTroopsOfPlayerTeam"), nameof(AllocateWoundedHostTeam));
             foreach (string name in new[] { "HideAgentsOfSide", "UnhideAgentsOfSide" })
                 Patch(AccessTools.DeclaredMethod(typeof(DeploymentMissionController), name), nameof(AllowDeploymentVisuals));
             Patch(_spawnShip, nameof(BeforeOriginalShipSpawn), nameof(AfterOriginalShipSpawn), finalizer: nameof(FinishOriginalShipSpawn));
@@ -406,9 +411,33 @@ namespace CoopSpectator.DedicatedServer
         {
             var arena = OwnedDeployment(mission);
             if (arena == null) return mission.InitialPlayerAgent;
-            return arena._active.Keys.SingleOrDefault(a => a.Origin is CoopOpenSeaTroopOrigin origin &&
-                arena._ownedOrigins.Contains(origin) && origin.Crew.Entry.IsPlayerCharacter && a.IsActive()) ??
+            var player = arena._active.Keys.SingleOrDefault(a => a.Origin is CoopOpenSeaTroopOrigin origin &&
+                arena._ownedOrigins.Contains(origin) && origin.Crew.Entry.IsPlayerCharacter && a.IsActive());
+            if (player != null) return player;
+            if (!arena._hostWounded)
                 throw new InvalidOperationException("Original deployment did not materialize the protected campaign player.");
+            // A wounded host has no fighter. The stock controller only pauses this agent
+            // and toggles its detachment flag around deployment, so one crew member
+            // of the host team stands in for both calls.
+            if (arena._deploymentStandIn?.IsActive() != true || !arena._active.ContainsKey(arena._deploymentStandIn))
+                arena._deploymentStandIn = arena._active.Keys.Where(a => a.IsActive() &&
+                        ReferenceEquals(a.Team, mission.PlayerTeam) && a.Origin is CoopOpenSeaTroopOrigin origin &&
+                        arena._ownedOrigins.Contains(origin)).OrderBy(a => a.Index).FirstOrDefault() ??
+                    throw new InvalidOperationException("Original deployment has no crew to stand in for the wounded host.");
+            return arena._deploymentStandIn;
+        }
+
+        private static MethodInfo _allocateTeamWithoutPlayer;
+
+        // The stock player-team allocation reserves the campaign player's origin on
+        // the flagship and makes that agent its captain; both dereference a missing
+        // player. A wounded host has no origin, so its team takes the stock
+        // allocation every other team already uses.
+        private static bool AllocateWoundedHostTeam(object __instance)
+        {
+            if (OwnedDeployment(Mission.Current)?._hostWounded != true) return true;
+            _allocateTeamWithoutPlayer.Invoke(__instance, null);
+            return false;
         }
 
         private static void SetOriginalDeploymentPlayerController(Agent agent, AgentControllerType controller)

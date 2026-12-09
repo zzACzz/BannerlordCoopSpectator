@@ -33,7 +33,18 @@ namespace CoopSpectator.MissionBehaviors
                        scenarioContext, runtimeScene, out _) ||
                    (!ExactReliefScenarioContract.IsReliefScenario(scenarioContext) &&
                     ExactLandBattleScenarioContract.IsValidatedPreMissionFieldBattleScenario(
-                        scenarioContext, runtimeScene, out _));
+                        scenarioContext, runtimeScene, out _)) ||
+                   SupportsLordsHallMission(scenarioContext, runtimeScene);
+        }
+
+        // The keep fight is the same two-sided cohort battle as a field fight,
+        // so it takes the campaign power header instead of the stock TDM one.
+        internal static bool SupportsLordsHallMission(
+            BattleScenarioContextMessage scenarioContext,
+            string runtimeScene)
+        {
+            return Infrastructure.LordsHall.LordsHallScenarioContract.IsValidatedScenario(
+                scenarioContext, runtimeScene, out _);
         }
 
         public override void OnBehaviorInitialize()

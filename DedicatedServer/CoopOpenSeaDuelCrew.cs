@@ -61,10 +61,21 @@ namespace CoopSpectator.DedicatedServer
             var crew = new List<CoopOpenSeaDuelCrew>();
             AddSide(crew, snapshot, registry, opening, BattleSideEnum.Attacker, opening.AttackerCrew);
             AddSide(crew, snapshot, registry, opening, BattleSideEnum.Defender, opening.DefenderCrew);
-            if (crew.Count(member => member.Entry.IsPlayerCharacter && member.Entry.Count - member.Entry.WoundedCount == 1 &&
-                string.Equals(member.Entry.SideId, opening.PlayerSide, StringComparison.OrdinalIgnoreCase)) != 1)
+            var host = HostEntry(snapshot, opening);
+            if (crew.Count(member => member.Entry.IsPlayerCharacter) != (host.WoundedCount == 0 ? 1 : 0))
                 throw new InvalidOperationException("The player's own fighter is missing from the naval crew.");
             return crew.ToArray();
+        }
+
+        // The campaign player owns the host side and ship even while wounded;
+        // a wounded host stays out of the crew and selects another fighter.
+        internal static TroopStackInfo HostEntry(BattleSnapshotMessage snapshot, CoopOpenSeaOpening opening)
+        {
+            var hosts = snapshot.Sides.SelectMany(side => side.Troops).Where(entry => entry.IsPlayerCharacter).ToArray();
+            if (hosts.Length != 1 || hosts[0].Count != 1 || hosts[0].WoundedCount < 0 || hosts[0].WoundedCount > 1 ||
+                !string.Equals(hosts[0].SideId, opening.PlayerSide, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("The player's own fighter is missing from the naval roster.");
+            return hosts[0];
         }
 
         private static void AddSide(List<CoopOpenSeaDuelCrew> crew, BattleSnapshotMessage snapshot,

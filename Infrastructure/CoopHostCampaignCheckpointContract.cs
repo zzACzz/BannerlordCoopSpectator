@@ -47,6 +47,31 @@ namespace CoopSpectator.Infrastructure
                 HasBattleIdentity(recorded) && IsSha256(recorded.SaveSha256) && recorded.SaveSha256 == actualSha256;
         }
 
+        // An unresolved record whose exclusive lease is free has no live owner:
+        // its process ended mid-battle. The battle is lost, not the campaign.
+        internal static bool IsAbandoned(string uniqueGameId, CoopHostCampaignCheckpointRecord recorded) =>
+            recorded != null && !recorded.Completed && MatchesStorage(recorded, uniqueGameId);
+
+        // Retained authoritative result. The name stays short: storage key and
+        // content digest together exceeded the 260-character Windows path limit.
+        // The content is verified against its digest on every read instead.
+        internal const string ResultFilePattern = "result-*.json";
+        internal const string LegacyResultFilePattern = "pending-result-*.json";
+        internal static string ResultFileName(string battleInstanceId) => "result-" + battleInstanceId + ".json";
+
+        internal const string InterruptedSavePrefix = "coop_interrupted_";
+        internal const int MaxInterruptedSaves = 5;
+
+        // Player-visible copy of the pre-battle state, named by battle start.
+        internal static string InterruptedSaveName(DateTime battleStart) =>
+            InterruptedSavePrefix + battleStart.ToString("yyyyMMdd_HHmmss", System.Globalization.CultureInfo.InvariantCulture);
+
+        internal static string[] ExpiredInterruptedSaves(IEnumerable<string> saveNames) =>
+            (saveNames ?? new string[0]).Where(name => name != null &&
+                    name.StartsWith(InterruptedSavePrefix, StringComparison.OrdinalIgnoreCase))
+                .OrderByDescending(name => name, StringComparer.OrdinalIgnoreCase)
+                .Skip(MaxInterruptedSaves).ToArray();
+
         internal static bool CanResume(CoopHostBattleIdentity expected, CoopHostCampaignCheckpointRecord recorded,
             string actualSha256, string loadedUniqueGameId, string loadedCampaignId,
             string loadedBattleInstanceId, bool loadSuccessful)

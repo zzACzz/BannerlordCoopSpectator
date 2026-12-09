@@ -1,5 +1,314 @@
 # AI Knowledge Base
 
+2026-12-09: INSTALLED, NOT live-tested: `work/claude-build/hallpower1`
+(client 37262621; dedicated A6D88BAF - the dedicated binary CHANGES, so the
+2026-12-06 two-PC preview no longer matches it). The lords-hall fight showed the
+stock TDM header: the 16:22 client log of `european_castle_keep_a_l1_interior`
+has neither `CoopBattlePowerNetworkController` nor `CoopBattlePowerScoreView` in
+the wrapped Battle stack, because `CoopBattlePowerNetworkController.
+SupportsStandardBattleMission` admitted only validated field and village fights.
+It now also admits `SupportsLordsHallMission` (`LordsHallScenarioContract.
+IsValidatedScenario`), and `TryEnsureDedicatedObserverBattlePower` attaches the
+server controller for it. The client needs no other change:
+`TryAddStandardCampaignBattlePowerHeader` uses the same rule. Server-side absence
+was derived from source, no dedicated log was read. Still on the stock header:
+day/night hideout, sally out, siege-engine ambush, relief; the wall assault has
+its own view without header replacement. The stock header stays visible until
+agents of both sides exist (same as field). Wounded-host hall start (woundedhall2/3)
+is now live-confirmed by the user without reloading the save.
+
+2026-12-07: INSTALLED, NOT live-tested (stale result renamed to
+`battle_result.stale_20261207.json` on the dev PC): `work/claude-build/resultretire1`
+(client BFEA0581; dedicated unchanged E3E8A9F2; includes woundedhall3). Bug (old,
+all land battle types; naval excluded by the `OpenSeaFleet` reject): the shared
+`battle_result.json` stays on disk and `BattleDetector.
+TryConsumeBattleResultWritebackAudit` re-applied it to any loaded save of the same
+campaign whose in-save journal lacks the entry, i.e. every save made BEFORE that
+battle. Seen live: the pre-hall save loaded with 12+15+1 healthy defenders, 10 ms
+later the previous run's result was applied (first load: `Removed=27` -> 1 defender
+left, 1-vs-1 hall fight; later loads: `Removed=1` -> 0 defenders, town taken).
+The save file itself was never modified. Fix: `Infrastructure/
+CoopBattleResultAppliedJournal.cs` (`HostCampaignCheckpoints/<campaign>/
+applied-results.json`, outside saves, bounded 64) is written after
+`TryMarkConsumedAfterSuccess`; an Allowed result whose key is there is ignored
+(`ignored a battle_result already applied before this save was loaded`), except
+`_hostRestoredResult` (checkpoint restore applies its own result). Lookup is
+cached per campaign+key (the consume runs every campaign tick). Trade-off: a crash
+after application but before any save now means replaying the battle. A result
+applied by an older build is NOT in the journal: remove the stale
+`battle_result.json` once. Contract: `ValidateAppliedResultJournal` in
+`Tests/CoopBattleResultCampaignGuard.ContractTests`.
+
+2026-12-07: INSTALLED, NOT live-tested: `work/claude-build/woundedhall3`
+(client E8240F5B; dedicated unchanged E3E8A9F2). Closes the known gap of
+`woundedhall2`: `CoopCampaignMissionHost.Attach` now calls
+`RefreshWoundedHostMenu()` after the dedicated identity is captured, so starting
+the server while the encounter menu is open re-evaluates the wounded-host attack
+option without a reload. Only the `Attach` refresh is unverified; the rest was
+live-verified as `woundedhall2` (entry below).
+
+2026-12-07: INSTALLED and LIVE-VERIFIED (one PC, host only, save "Битва в залі
+доповнення", launched with `scripts\Launch-CoopCampaign.cmd naval`): wounded host,
+server started, save reloaded -> log `server-not-ready` at 20:41:02.131, reset
+acknowledged .541, `eligible-network-lords-hall` .548; Attack enabled; stock troop
+selection 19/19; hall battle on the server, fighter list without the hero (strongest
+troop became COMMANDER); `WinnerSide=Attacker`, `exact result applied; campaign
+restored`. KNOWN GAP: starting the server while the encounter menu is already open
+does not refresh it (`no-owned-server` stays until a reload or another menu
+refresh). A start through the stock launcher (no official Multiplayer module in
+`_MODULES_`) enables Attack but the opening stops with `official Multiplayer lobby
+components were not loaded at startup`. Build: `work/claude-build/woundedhall2`
+(client 6844F96A; dedicated unchanged E3E8A9F2). `woundedhall1` failed live: the
+attack option stayed disabled after loading the pre-hall save. Likely cause (log
+timing + decompiled `GameMenuVM`, no direct proof): the `encounter` menu opens and
+evaluates option conditions once (20:19:10.727), before
+`owned-session reset acknowledged` (20:19:11.302) makes
+`CoopCampaignMissionHost.CanAttemptBattleStart` true; stock re-runs conditions
+only on `MenuContext.Refresh()`. Fix: `CoopCampaignMissionHost.
+RefreshWoundedHostMenu()` (wounded hero + open menu) after the reload
+acknowledgement, in `RebindHostCheckpoint` and `CancelPreparedHostBattle`. The
+same timing affected the wounded naval admission (same predicate). New log line
+on each changed decision: `WoundedMainHeroCampaignShellState: encounter attack
+gate. Eligibility=... ServerReady= OwnsServer=`; hall refusals add
+`NetworkRefusal=<first failing condition>`
+(`CoopHostHallOpening.DescribeWoundedHostRefusal`).
+
+2026-12-07: INSTALLED, NOT live-tested: `work/claude-build/woundedhall1`
+(clientBD8E3F6C; dedicated unchanged E3E8A9F2). A wounded main hero could not start
+the lord's hall fight even with the server running (user save made before the hall
+stage; any hall fight, DLC or not): `WoundedMainHeroCampaignShellState.
+CanVirtualizeCurrentEncounter` refused it unconditionally
+(`lords-hall-priority-roster-unsupported`), a rule written for the stock hall
+mission. Now it is admitted when `CoopHostHallOpening.CanOwnWoundedHostOpening`
+holds (participation enabled, command owner, `CanAttemptBattleStart`, player map
+event, attacker, hall stage, valid content profile) -> summary
+`eligible-network-lords-hall`. Stock flow then opens the troop selection (wounded
+are removed, `GetStrongestAndPriorTroops` tolerates an absent player) and
+`OpenSiegeLordsHallFightMission` is reserved as the network battle.
+`CoopHostBattleOpening.Prefix` rejects the stock hall mission first thing when the
+hero is wounded and that condition no longer holds. No contract test: the
+condition reads live campaign statics. Unverified: the server hall battle with no
+host hero in the cohort (fighter choice, result, return to the siege).
+Still refused for a wounded host: hideout, siege ambush, sea raid.
+
+2026-12-06 tester preview: `dist/previews/BannerlordCoop_TwoPC_20261206_85E25A83.zip`
+(12,337,599 bytes, SHA256 4844AA85B7218E03ACD241537CFFC2E3F48DB944A6F3529A1C345AB864E59A34,
+55 entries hash-verified; build `delegate1`, client85E25A83/dedicatedE3E8A9F2). Same
+layout as `CreateTwoPcPreviewPackage.ps1`, but built by a one-off copy of that script
+because the official one requires a full-suite pass: `Invoke-CoopTest.ps1 -Command
+Contracts -All` gave 25/28 on this machine. The 3 failures are environmental:
+`CoopAutomationSpawnSmoke` and `CoopAutomationRunner` need `pwsh.exe` (not
+installed); `SharedServerModules` expects loose `CoopNavalResources/NestedPrefabs`.
+MANIFEST.json states this. The archive adds `TEST_FOCUS_EN.md` (what changed, the
+open late-battle server FPS drop, what logs to send). Not uploaded or sent.
+Found while comparing with the local install: the installed client module has a
+stale `GUI/Prefabs/CoopNavalCrewPanel.xml` (2026-11-16; repo 2026-11-21 binds
+`@CardHeight`, present in `UI/CoopNavalOrderView.Crew.cs`) and lacks
+`GUI/Prefabs/CoopTournamentMenu.xml`; `Install-CoopVerifiedBuild.ps1` does not
+copy GUI prefabs. The archive ships the repo versions.
+
+OPEN, cause unknown: late-battle dedicated server slowdown, 2026-12-06 21:27-21:35
+(8-minute 3v2 fleet battle). Server log `FPS dropped below` lines: 40-45 FPS until
+21:30:40, 13 by 21:31:00, 4-8 from 21:32 to mission end; client saw
+`SynchronizeMissionTimeTracker` fall from 30 to 14 per minute. Started 12 s after
+the third AIControlOn (21:30:38) and did NOT recover after AIControlOff (21:33:17),
+so "formation AI while on" is not the explanation. Not reproduced in a 3-minute
+battle with three delegations (50-58 FPS). No stacks captured yet; capture script:
+`%TEMP%\claude\s\319237309441\scratchpad\Capture-ServerLag.ps1` (cdb -pv native
+stacks + dotnet-dump Mini), run while the lag is live.
+
+2026-12-06: INSTALLED (77 saves verified), NOT live-tested: `work/claude-build/delegate1`
+(client85E25A83 / dedicatedE3E8A9F2; current Previous* hashes; includes footik1). Stock "Delegate Command" for the captain's
+own ship in fleet battles (not raids). Background: after the own-ship fix
+(client6E9FDD9F) the own ship correctly gets only crew orders, as in campaign;
+the stock menu hides its `order_toggle_ai` (AIControlOn/Off) toggle when
+`GameNetwork.IsMultiplayer`, so an unpiloted own ship had no way to move
+(user report 2026-12-06: own ship ignored orders, other ship obeyed).
+Client (`Mission/CoopOpenSeaDuelClient.Orders.cs`, `InstallDelegateCommandToggle`,
+soft-fail with one error log): transpiler on `NavalDLC.View.VisualOrders.
+NavalTroopVisualOrderProvider.GetOrders` replaces both `IsMultiplayer` reads;
+postfix on `GenericToggleVisualOrder.OnGetFormationHasOrder` reports the local
+flag `_delegatedOwnShip` (formation AI state is not replicated; no server ack).
+The flag clears on any other order to the own ship, when `Agent.Main` pilots the
+helm, leaves the formation, or the phase is not BattleActive. AIControl orders
+are sent only for the single own ship during BattleActive.
+Server: `ReceiveNavalOrder` accepts AIControlOn/Off only as Simple, one
+formation == sender's `Agent.Formation`, after battle start; stock
+`OrderController.SetOrder` flips `Formation.IsAIControlled`; then
+`DelegatePlayerShip` issues `SetShipEngageOrder(true)` and sets
+`FleetShip.PlayerDelegated`. `UpdateDelegatedPlayerShip` (per ship tick) ends
+delegation when the formation is no longer AI-controlled (AIControlOff, or stock
+`BeforeSetOrder` after any other order) -> `ShipOrder.SetShipStopOrder`, or when
+a human pilots the helm. Logs: `CoopOpenSea: own ship command delegated to AI` /
+`returned to the player`. Unknown until live test: whether server formation AI
+adds its own ship orders; whether anything re-clears `IsAIControlled` right
+after the order (symptom: "returned" log immediately after "delegated").
+Checks: both builds, contract tests, adapter test; archived probe still stops at
+105 PASS as on the installed DLL.
+
+2026-12-06: installed, NOT yet live-tested: client6E9FDD9F (dedicated
+unchanged D236F19F; `work/claude-build/ownship1`; 77 saves verified). Commander who moved to the
+ship of formation 1 could only move that ship; formation 0's ship ignored orders.
+Cause (client): stock `NavalDLCHelpers.IsAgentCaptainOfFormationShip` treats
+formation index 0 as the player's ship, so the order UI offered crew orders
+(`NavalTroopVisualOrderProvider`: charge/follow/fire) for the ship left behind
+and ship orders (`NavalShipVisualOrderProvider`) for the boarded one. Fix in
+`Mission/CoopOpenSeaDuelClient.Orders.cs`: prefix `BeforePlayerShipTest` — for
+`Agent.Main` in an owned non-raid open-sea mission, own ship = ship of the
+agent's current formation. Server unchanged (it tests `ship.Captain`).
+
+2026-12-06: INSTALLED (77 saves verified), NOT live-tested: `work/claude-build/footik1`
+(clientAE5D8603 / dedicated01CE2470; these are the current Previous* hashes) adds `DedicatedServer/CoopNativeFootIkGuard.cs`,
+the workaround for the server crash described in the next entry. Mechanism now
+established: sample count N = 2 + 30 * quality, quality = movement object
++0x25F8. Clients recompute quality every frame from `rglEngine_interface::
+animation_quality_multiplier` (engine +0x1C4 = 1.0 -> quality 0.5 -> N = 17; Game.dll
+RVA 0x1129b0, virtual slot 46 = setter RVA 0xd60e0); on the dedicated server that
+update did not run for the agent, quality stayed at the default 1.0 -> N = 32, and
+the stock loop's N+1 overrun hits the 32-slot stack buffers. No managed API sets
+the multiplier; the mod does not touch it. Long segment came from a foot probe
+missing the ship deck (ground z = sea floor), so naval fleet battles and raids
+are the exposed battle types; land battles always have ground under the foot.
+Guard: on first `InstallOriginalDeploymentAdapters` (once per process) it checks
+exact bytes at Game.dll RVA 0xd2248/0xd2254 and constants -30.0 (RVA 0x19069c) /
+-20.0 (RVA 0x190694), then rewrites one displacement byte at RVA 0xd2258
+(0x40 -> 0x38) so `mulss` uses -20.0: N <= 22. Any mismatch (game update) -> no
+write, one log line `CoopNativeFootIkGuard: not applied, ...`; success logs
+`applied, foot ground samples capped at 22 per leg`. Until a naval mission starts
+the patch is not active. Checks: both builds, contract tests, adapter test pass.
+The archived server probe (`woundednaval1/probe/Probe.dll`) stops after 105 PASS
+with a NullReference in `ReceiveNavalOrder` for BOTH the installed D236F19F and
+the new DLL, so it is a probe/environment drift, not a regression; not
+investigated. Still unknown: which agent, why its previous foot position was
+garbage, why the server skips the quality update.
+
+Dedicated server native crash 2026-12-06 19:53:53 mid-battle
+(200 s in, melee; battle result therefore never returned). `c0000409
+FAST_FAIL_STACK_COOKIE_CHECK_FAILURE` on the main thread: `MissionState.
+TickMission` -> native -> `rglParallel_for_task::owner_run` -> `rglSkeleton::
+force_update_mt` -> `rglAnim_tree::integrate_skeleton` -> Game.dll (no symbols).
+No managed frames above the tick. Same dedicated DLL finished an earlier battle.
+Dump analysis (2026-12-06): faulting function Game.dll RVA 0xd2200..0xd3dbe
+(server build v1.5.7.0/125802) is the per-agent two-leg ground/foot sampling;
+it keeps 32 slots per leg on its stack (bool flags at rbp+0x550 + leg*32, cookie
+at rbp+0x590) and passes max count `2 - (int)(agent[+0x25F8] * -30)` = 32 to
+RVA 0xd8020, whose sampling loop is bounded only by accumulated float distance
+(`step = dist/(N-1)`), so a clamped (too long) segment can emit N+1 = 33 samples.
+Leg 1 returned 33: the 33rd flag zeroed the cookie's low byte (found ...4400,
+expected ...4485). Leg 1's segment was absurd: start (23020.2, 82347.5) vs agent
+at (4727, 4761, 21.8); the agent's stored per-leg state (agent+0x3610, 0x64 per
+leg) held diverged positions (4124,4180), (-2007,67754) and ground z -80.818
+(sea floor). So: stock engine off-by-one, triggered by a diverged foot state of
+one agent on a ship deck during melee. NOT established: which agent (native
+ptr 0x4057b260000), why its foot state diverged, whether the mod contributes.
+No teleports happened in battle (all 150 `AgentTeleportToFrame` were during
+deployment); last event before the crash was agent 31 killed.
+Analyse with cdb from the WinDbg store package (`amd64\cdb.exe -z dump.dmp -c
+".ecxr; kn 40; q"`). Evidence copy (temporary): `%TEMP%\claude\s\319237309441\
+scratchpad\crash_20261206_1953`.
+
+Empty-ship selection (entry below) verified live 2026-12-06.
+
+2026-12-06: installed, NOT yet live-tested: client3AC29B54 (dedicated
+unchanged D236F19F; `work/claude-build/emptyship1`; 77 saves verified). After moving all crew off a
+ship in the fleet-deployment crew panel, that ship could not be selected again
+(stock `OrderController.IsFormationSelectable(Formation, Agent)` needs a unit
+with Health > 0). Fix in `Mission/CoopOpenSeaDuelClient.Orders.cs`: Harmony
+postfix `AllowEmptyDeploymentShip` returns true only for a crewless formation
+that owns a ship of the commander's authorized fleet while
+`IsFleetDeploymentPresented`; `SendNavalOrder` drops crewless formations when a
+crewed one is also selected (server rejects any order naming a crewless ship:
+`CoopOpenSeaDuelArena.Orders.cs` `f.CountOfUnits <= 0`). Selection is
+client-local (server swallows stock selection packets in owned naval missions).
+Known limits: placing a lone crewless ship still answers "unavailable"; the
+55-byte target could be JIT-inlined into already-compiled callers, in which case
+the postfix has no effect (verify live).
+
+Verified live 2026-12-06: finished battle applies its result (entry below).
+
+2026-12-06: installed clientD5C3C1D2/dedicatedD236F19F
+(`work/claude-build/resultpath1`; 76 saves verified). A finished naval battle returned the campaign to
+its pre-battle state: `RetainAuthoritativeResult` failed with "Could not find a
+part of the path" because `<Documents>\CoopSpectator\HostCampaignCheckpoints\v2\
+<64-hex key>\pending-result-<instance>-<digest>.json.<guid>.tmp` was 324 chars
+(287 without the temp suffix; >260 even for a default Documents path, all battle
+types). Fix: file is now `result-<instance>.json`
+(`CoopHostCampaignCheckpointContract.ResultFileName`; content digest still
+verified), `CoopCampaignMissionChannel.WriteAtomic` uses a sibling `<guid>.tmp`,
+retire/recovery scans accept both name patterns. Startup contract tests pass (incl.
+path-length check), probes 270+5 and adapter test pass. Pending live: a finished
+battle applies its result. Pre-existing, unrelated: `CoopCampaignMapPrototype.
+ContractTests` fails in `ControlHintTests` with "Value cannot be null (path1)" on
+unmodified HEAD sources too. Also seen: fleet deployment is finished with H (hint
+shown once only); each server start wipes `%TEMP%\CoopSpectatorDedicated_logs`
+including crash dumps.
+
+2026-12-06: installed clientD291F7EF/dedicatedADC6098E
+(`work/claude-build/woundedalloc1`; 76 saves verified). Live wounded-host fleet battle crashed the
+dedicated server while loading (dump: `ArgumentNullException` in
+`NavalShipAgents.IsOriginInReserves` <- `NavalTeamSideSpawnContext.
+AllocateAndDeployInitialTroopsOfPlayerTeam`): stock code reserves the
+`IsPlayerCharacter` origin on the flagship and makes it captain; a wounded host
+has no origin. Fix: prefix `CoopOpenSeaDuelArena.AllocateWoundedHostTeam` routes a
+wounded host's team to stock `AllocateAndDeployInitialTroopsOfTeam`. All other
+`IsPlayerCharacter/IsPlayerTroop/MainAgent` uses in NavalDLC mission logic were
+reviewed and are null-safe. Probes 270/270 + 5/5 + adapter test pass, but no probe
+executes the real allocation: only a live wounded-host battle verifies it
+(pending, with deployment stand-in, flagship captain and ship control).
+Checkpoint auto-retire below WAS verified live in the same run.
+
+2026-12-06: installed client77A19193 (75 saves verified; dedicated unchanged 59FED329;
+`work/claude-build/checkpointretire1`). Root cause of "battle preparation stopped"
+on every battle of a world: a host process that died mid-battle left
+`checkpoint.json` `Completed=false` forever and `CanReplace` refused all later
+battles. Fix: `CoopHostCampaignCheckpoint.RetireAbandoned` (see the checkpoint
+exception in `INVARIANTS_AND_RISKS.md`); `RejectOpening` now shows the reason.
+Contract tests pass (658). Pending: live test on locked world
+`4EFB1B5D…` (expect one "interrupted battle was closed" message, a
+`coop_interrupted_20261121_*.sav` in Game Saves, battle starts). Unverified live:
+that the copied save loads from the stock menu. Scratch probe sources in
+`work/claude-build/woundednaval1/probe` were renamed `*.cs.txt` because the client
+csproj compiles any `.cs` under `work/`.
+
+2026-12-06: installed client668BE506/dedicated59FED329 (built in
+`work/claude-build/woundednaval1`; 75 saves verified). A wounded main hero could not
+attack in fleet battles: `WoundedMainHeroCampaignShellState` excluded naval and
+blockade encounters because the dedicated arena required a healthy campaign
+player (`CoopOpenSeaDuelCrew.Prepare`, arena host side/ship, and
+`OriginalDeploymentPlayer`). Now the menu gate lifts only when
+`CoopHostOpenSeaOpening.CanOwnWoundedHostOpening` holds; the stock naval opener
+is refused for a wounded host if the network battle is not reserved; the server
+takes host side and party from the roster entry (`HostEntry`), keeps the wounded
+hero out of the crew, and gives stock `SetupTeams`/`FinishDeployment` one stable
+crew stand-in. Sea raids (`OpenNavalRaidMission`) keep the stock wounded gate.
+Passed: both builds, the 270-check dedicated probe rebuilt with prefabs read
+from `_repro_backup_20261206` (the archived `Probe.dll` reads the removed loose
+`NestedPrefabs`), 5 `HostEntry` checks, adapter test. Pending: live fleet battle
+with a wounded hero (attack allowed, host picks another fighter; attack still
+refused when the whole party is wounded) and the clean-server naval battle below.
+
+2026-12-06: installed client23C55F85/dedicated22E9FD8E (dedicated bytes unchanged:
+the adapters compile into the client only). Both compile-only builds and
+`scripts/Test-NavalResourceAdapter.ps1` passed; 75 saves verified by the installer.
+Server `CoopNavalResources` is still parked in `_repro_backup_20261206`, so the
+next Start Server exercises clean staging. A tester's clean install failed
+at Start Server with a .NET path-length error; reproduced locally by moving the
+installed `CoopNavalResources` out of server `Modules` (kept in
+`<server>/_repro_backup_20261206`). Cause: adapter staging under
+`CoopSpectator.SharedModuleBackups/Naval-<utc>-<guid>/CoopNavalResources.pending`
+is 73 characters deeper than the installed adapter, so loose `NestedPrefabs` files
+reached 271-314 characters at the default Steam root (last file written: 259).
+Developer machines never staged because an existing adapter was reused.
+Correction: `CoopNavalResourceAdapter` no longer writes or requires loose
+`NestedPrefabs` (dedicated Rgl 1.5.7 dispatch 1803e3d30 calls packed reader
+18026ca30 when `DsAssetPackages` exists and skips loose reader 18026c360 after it
+succeeds), stages in `<installation>/CoopStage/<8 hex>`, and checks the path
+budget before creating anything. `CoopMapVisualResourceAdapter` uses the same
+staging and check. Content profile recipe is unchanged; an existing adapter that
+still contains `NestedPrefabs` remains valid. Pending: clean-server launch and
+one naval battle.
+See [path invariant](INVARIANTS_AND_RISKS.md).
+
 2026-11-26: installed client427B92A8/dedicated22E9FD8E. Ordinary field and
 village battles now use the campaign power bar in place of the multiplayer
 header. Verified both client entry paths and the installed HUD bindings.

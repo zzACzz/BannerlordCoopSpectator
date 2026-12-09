@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using CoopSpectator.Infrastructure;
 
 internal static class HostBattleParticipationTests
@@ -361,6 +362,34 @@ internal static class HostBattleParticipationTests
         Equal(false, CoopHostCampaignCheckpointContract.CanReplace(CheckpointWorld, true, prior, new string('B', 64)));
         Equal(false, CoopHostCampaignCheckpointContract.CanReplace(CheckpointWorld, false, prior, null));
         Equal(true, CoopHostCampaignCheckpointContract.CanReplace(CheckpointWorld, true, prior, prior.SaveSha256));
+
+        // A crashed owner leaves an unresolved record; it is retired, never a permanent lock.
+        Equal(false, CoopHostCampaignCheckpointContract.IsAbandoned(CheckpointWorld, prior));
+        Equal(false, CoopHostCampaignCheckpointContract.IsAbandoned(CheckpointWorld, null));
+        prior.Completed = false;
+        Equal(true, CoopHostCampaignCheckpointContract.IsAbandoned(CheckpointWorld, prior));
+        Equal(false, CoopHostCampaignCheckpointContract.IsAbandoned("ZyXwVu987654", prior));
+        prior.ApplyingTournamentResultId = "result";
+        Equal(true, CoopHostCampaignCheckpointContract.IsAbandoned(CheckpointWorld, prior));
+        prior.Schema = 1;
+        Equal(false, CoopHostCampaignCheckpointContract.IsAbandoned(CheckpointWorld, prior));
+        // The retained result and its temporary sibling must fit the 260-character Windows
+        // path limit under a long (OneDrive, 40-character account) Documents folder.
+        string documents = @"C:\Users\" + new string('u', 40) + @"\OneDrive\Documents\Mount and Blade II Bannerlord";
+        string folder = System.IO.Path.Combine(documents, "CoopSpectator", "HostCampaignCheckpoints", "v2",
+            CoopHostCampaignCheckpointContract.StorageKey(CheckpointWorld));
+        string resultName = CoopHostCampaignCheckpointContract.ResultFileName(Id().BattleInstanceId);
+        Equal(true, System.IO.Path.Combine(folder, resultName).Length < 260);
+        Equal(true, System.IO.Path.Combine(folder, Guid.NewGuid().ToString("N") + ".tmp").Length < 260);
+        Equal(true, resultName.StartsWith("result-") && !resultName.StartsWith("pending-"));
+        Equal("coop_interrupted_20261121_231205",
+            CoopHostCampaignCheckpointContract.InterruptedSaveName(new DateTime(2026, 11, 21, 23, 12, 5)));
+        var kept = Enumerable.Range(1, 7).Select(day =>
+            CoopHostCampaignCheckpointContract.InterruptedSaveName(new DateTime(2026, 11, day))).ToList();
+        kept.Add("ordinary-save");
+        var expired = CoopHostCampaignCheckpointContract.ExpiredInterruptedSaves(kept);
+        Equal(2, expired.Length);
+        Equal(true, expired.Contains("coop_interrupted_20261101_000000") && expired.Contains("coop_interrupted_20261102_000000"));
     }
 
     private static void CheckpointResumeRequiresFreshExactBytes()

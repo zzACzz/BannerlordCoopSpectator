@@ -41,6 +41,16 @@ namespace CoopSpectator.Campaign
         private static bool Prefix(MethodBase __originalMethod, object[] __args, ref IMission __result, out bool __state)
         {
             __state = false;
+            if (__originalMethod.Name == "OpenSiegeLordsHallFightMission" && Hero.MainHero?.IsWounded == true &&
+                !CoopHostHallOpening.CanOwnWoundedHostOpening(MapEvent.PlayerMapEvent))
+            {
+                // The attack is only admitted for the network battle; the stock hall
+                // mission has no fighter for a wounded host. Covers a route that
+                // changed between the menu check and the opening.
+                CoopHostBattleParticipation.RejectOpening("the wounded host cannot enter the stock hall mission");
+                __result = null;
+                return false;
+            }
             if (!CoopHostBattleParticipation.Enabled || !CoopCampaignMissionHost.OwnsCommands ||
                 TaleWorlds.CampaignSystem.Campaign.Current == null || GameNetwork.IsClient || Mission.Current != null)
                 return true;
@@ -70,6 +80,15 @@ namespace CoopSpectator.Campaign
                             ModLogger.Error("CoopOpenSea: could not reserve the protected duel.", ex);
                         }
                     }
+                }
+                if (Hero.MainHero?.IsWounded == true && CoopHostOpenSeaOpening.CanOwnWoundedHostOpening(battle))
+                {
+                    // The attack was only admitted for the network battle; the stock
+                    // naval mission would spawn the wounded host.
+                    CoopHostBattleParticipation.RejectOpening("the wounded host cannot enter the stock naval mission");
+                    __state = false;
+                    __result = null;
+                    return false;
                 }
                 return true;
             }

@@ -62,6 +62,11 @@ try {
     Assert-True ($actual -eq $expected -and $actual -match '^naval-v1:[0-9a-f]{64}$') 'Compiled adapter profile mismatch.'
     $adapterId=[string]$profileType.GetField('NavalAdapterId').GetRawConstantValue()
     $target=Join-Path $server ('Modules/'+$adapterId)
+    Assert-True (-not [IO.Directory]::Exists((Join-Path $target 'NestedPrefabs'))) 'Loose nested prefabs were projected; the dedicated packed reader never opens them.'
+    Assert-True ([IO.File]::Exists((Join-Path $target 'DsAssetPackages/nested_prefabs_packed.xml'))) 'Packed nested prefabs are missing from the dedicated packages.'
+    Assert-True (@([IO.Directory]::GetDirectories((Join-Path $server 'CoopStage'))).Count -eq 0) 'Adapter staging was left behind.'
+    $stage=[string]$adapterType.GetMethod('NewStage',$flags).Invoke($null,[object[]]@([string]$server))
+    Assert-True ($stage.Length -lt $target.Length) 'Staging is deeper than the installed adapter.'
     $pathBudget=$adapterType.GetMethod('RequireNativeXmlPathBudget',$flags)
     $longName='naval_storyline_quest_4_player_medit_ship_nested'
     [void]$pathBudget.Invoke($null,[object[]]@('C:\Program Files (x86)\Steam\steamapps\common\Mount & Blade II Dedicated Server',('NestedPrefabs\'+$longName+'\'+$longName+'.xml')))

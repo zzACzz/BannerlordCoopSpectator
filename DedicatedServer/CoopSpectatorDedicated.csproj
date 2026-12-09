@@ -50,6 +50,7 @@
     <Compile Include="SandBoxSceneScriptRegistrationContract.cs" />
     <Compile Include="SandBoxSceneScriptTypeRegistrar.cs" />
     <Compile Include="CoopOpenSeaServerCatalog.cs" />
+    <Compile Include="CoopNativeFootIkGuard.cs" />
     <Compile Include="CoopOpenSeaDuelArena.cs" />
     <Compile Include="CoopOpenSeaDuelArena.Deployment.cs" />
     <Compile Include="CoopOpenSeaDuelArena.DeploymentShips.cs" />

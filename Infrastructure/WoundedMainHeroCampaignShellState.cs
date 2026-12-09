@@ -32,6 +32,7 @@ namespace CoopSpectator.Infrastructure
         private static string _missionName;
         private static bool _patchCoverageConfirmed;
         private static bool _patchCoverageFailureLogged;
+        private static string _lastEncounterSummary;
 
         internal static bool ShouldTreatMainHeroAsWoundedForEncounterAttack(Hero hero)
         {
@@ -44,7 +45,18 @@ namespace CoopSpectator.Infrastructure
             if (!ReferenceEquals(hero, Hero.MainHero))
                 return true;
 
-            return !CanVirtualizeCurrentEncounter(out _);
+            bool eligible = CanVirtualizeCurrentEncounter(out string summary);
+            // Runs only when a menu refreshes; one line per changed decision.
+            if (!string.Equals(summary, _lastEncounterSummary, StringComparison.Ordinal))
+            {
+                _lastEncounterSummary = summary;
+                ModLogger.Info(
+                    "WoundedMainHeroCampaignShellState: encounter attack gate. " + summary +
+                    " ServerReady=" + CoopSpectator.Campaign.CoopCampaignMissionHost.CanAttemptBattleStart +
+                    " OwnsServer=" + CoopSpectator.Campaign.CoopCampaignMissionHost.OwnsCommands + ".");
+            }
+
+            return !eligible;
         }
 
         internal static void BeginMissionOpen(string missionName)
@@ -214,10 +226,32 @@ namespace CoopSpectator.Infrastructure
                 return false;
             }
 
-            if (battle.IsBlockade || battle.IsBlockadeSallyOut)
+            bool isNavalEncounter;
+            try
             {
-                summary = "Eligibility=blockade-unsupported";
-                return false;
+                isNavalEncounter = battle.IsNavalMapEvent || PlayerEncounter.IsNavalEncounter();
+            }
+            catch
+            {
+                isNavalEncounter = true;
+            }
+
+            bool isBlockade = battle.IsBlockade || battle.IsBlockadeSallyOut;
+            if (isBlockade || isNavalEncounter)
+            {
+                // The stock naval mission has no wounded-hero shell. Only the protected
+                // network opening can run without the host's own fighter.
+                if (!CoopSpectator.Campaign.CoopHostOpenSeaOpening.CanOwnWoundedHostOpening(battle))
+                {
+                    summary = isBlockade ? "Eligibility=blockade-unsupported" : "Eligibility=naval-unsupported";
+                    return false;
+                }
+
+                summary =
+                    "Eligibility=eligible-network-naval" +
+                    " HealthyMainPartyCount=" + healthyMainPartyCount +
+                    " BattleType=" + battle.EventType;
+                return true;
             }
 
             if (battle.IsSiegeAmbush)
@@ -229,24 +263,20 @@ namespace CoopSpectator.Infrastructure
             if (battle.IsSiegeAssault &&
                 settlement?.CurrentSiegeState == Settlement.SiegeState.InTheLordsHall)
             {
-                summary = "Eligibility=lords-hall-priority-roster-unsupported";
-                return false;
-            }
+                // The stock hall mission spawns the player from its priority roster.
+                // Only the protected network opening can run without that fighter.
+                string refusal = CoopSpectator.Campaign.CoopHostHallOpening.DescribeWoundedHostRefusal(battle);
+                if (refusal != null)
+                {
+                    summary = "Eligibility=lords-hall-priority-roster-unsupported NetworkRefusal=" + refusal;
+                    return false;
+                }
 
-            bool isNavalEncounter;
-            try
-            {
-                isNavalEncounter = battle.IsNavalMapEvent || PlayerEncounter.IsNavalEncounter();
-            }
-            catch
-            {
-                isNavalEncounter = true;
-            }
-
-            if (isNavalEncounter)
-            {
-                summary = "Eligibility=naval-unsupported";
-                return false;
+                summary =
+                    "Eligibility=eligible-network-lords-hall" +
+                    " HealthyMainPartyCount=" + healthyMainPartyCount +
+                    " BattleType=" + battle.EventType;
+                return true;
             }
 
             summary =

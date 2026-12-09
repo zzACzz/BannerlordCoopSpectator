@@ -33,6 +33,8 @@ namespace CoopSpectator.DedicatedServer
         private readonly CoopOpenSeaNativeControls _controls;
         private readonly FleetShip[] _fleet;
         private readonly FleetShip _hostShip;
+        private readonly bool _hostWounded;
+        private Agent _deploymentStandIn;
         private readonly string _openingJson;
         private readonly CoopOpenSeaOpening _opening;
         private readonly BattleSnapshotMessage _snapshot;
@@ -91,10 +93,12 @@ namespace CoopSpectator.DedicatedServer
             _fleet = attacker.Select((origin, index) => new FleetShip(origin, opening.Attacker[index], ToMissionSide(BattleSideEnum.Attacker), index))
                 .Concat(defender.Select((origin, index) => new FleetShip(origin, opening.Defender[index], ToMissionSide(BattleSideEnum.Defender), index)))
                 .ToArray();
-            var hero = _crew.Single(member => member.Entry.IsPlayerCharacter);
-            var hostSide = _fleet.Where(ship => ship.Side == hero.Side);
+            var hero = CoopOpenSeaDuelCrew.HostEntry(snapshot, opening);
+            _hostWounded = hero.WoundedCount > 0;
+            var heroSide = ToMissionSide((BattleSideEnum)Enum.Parse(typeof(BattleSideEnum), opening.PlayerSide, true));
+            var hostSide = _fleet.Where(ship => ship.Side == heroSide);
             if (!opening.HasShoreHost)
-                _hostShip = hostSide.Where(ship => ship.Captured.OwnerId == hero.Entry.PartyId)
+                _hostShip = hostSide.Where(ship => ship.Captured.OwnerId == hero.PartyId)
                     .OrderByDescending(ship => ship.Origin.IsPlayerShip).FirstOrDefault() ??
                     (opening.IsBlockade || opening.IsRaid ? hostSide.OrderBy(ship => ship.Slot).FirstOrDefault() : null) ??
                     throw new InvalidOperationException("The host has no eligible deployed ship.");
@@ -399,6 +403,7 @@ namespace CoopSpectator.DedicatedServer
                         UpdateHelm(ship);
                         UpdateBallista(ship);
                         UpdateAutonomousNavalCommander(ship);
+                        UpdateDelegatedPlayerShip(ship);
                     }
                     if (peers.Length == 0 || !IsLiveFleetShip(ship)) continue;
                     if (!IsNativeRaid) RefreshHelm(ship);
@@ -763,6 +768,7 @@ namespace CoopSpectator.DedicatedServer
             internal DeploymentShipReserve Reserve;
             internal Agent DeploymentCommander;
             internal Agent AutonomousCommander;
+            internal bool PlayerDelegated;
             internal bool DeploymentCrewLocked;
             internal readonly Queue<(float Time, CoopOpenSeaHullFireImpact Impact)> FireImpacts =
                 new Queue<(float Time, CoopOpenSeaHullFireImpact Impact)>();
