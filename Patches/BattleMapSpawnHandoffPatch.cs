@@ -13588,19 +13588,7 @@ namespace CoopSpectator.Patches
                     continue;
                 }
 
-                if (handleMissileCollisionReaction.AttackerAgentIndex >= 0)
-                {
-                    Agent attackerAgent = Mission.MissionNetworkHelper.GetAgentFromIndex(
-                        handleMissileCollisionReaction.AttackerAgentIndex,
-                        canBeNull: true);
-                    if (attackerAgent == null || !attackerAgent.IsActive())
-                    {
-                        RemoveDeferredClientHandleMissileCollisionReactionPayload(
-                            handleMissileCollisionReaction);
-                        TraceDroppedItemSpawningMissileCollision(handleMissileCollisionReaction, "deferred:attacker-inactive");
-                        continue;
-                    }
-                }
+                // No shooter check here: as in the live prefix, a dead or removed shooter is replayed natively.
 
                 if (handleMissileCollisionReaction.AttachedAgentIndex >= 0)
                 {
@@ -19890,10 +19878,21 @@ namespace CoopSpectator.Patches
                         return false;
                     }
 
-                    if (attackerAgent == null || !attackerAgent.IsActive())
+                    // A shooter that died or was removed while the missile was in flight is fine: the native
+                    // handler resolves it with canBeNull and only hands it to OnMissileCollisionReaction
+                    // listeners. Dropping the collision here left the local missile alive, lost its spawned
+                    // item and broke the next missile that reused the index.
+                    if (ExperimentalFeatures.EnableVerboseDiagnostics &&
+                        (attackerAgent == null || !attackerAgent.IsActive()) &&
+                        (handleMissileCollisionReaction.CollisionReaction == Mission.MissileCollisionReaction.Stick ||
+                         handleMissileCollisionReaction.CollisionReaction == Mission.MissileCollisionReaction.BounceBack))
                     {
-                        TraceDroppedItemSpawningMissileCollision(handleMissileCollisionReaction, "live:attacker-inactive");
-                        return false;
+                        ModLogger.Info(
+                            "BattleMapSpawnHandoffPatch: client missile collision of an inactive shooter goes to the native handler. " +
+                            "MissileIndex=" + handleMissileCollisionReaction.MissileIndex +
+                            " ForcedSpawnIndex=" + handleMissileCollisionReaction.ForcedSpawnIndex +
+                            " AttackerAgentIndex=" + handleMissileCollisionReaction.AttackerAgentIndex +
+                            " AttachedAgentIndex=" + handleMissileCollisionReaction.AttachedAgentIndex);
                     }
                 }
 
