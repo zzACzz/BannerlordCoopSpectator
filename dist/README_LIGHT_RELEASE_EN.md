@@ -1,4 +1,4 @@
-# Mount & Blade II: Bannerlord — Coop Campaign (Light Release)
+# Coop Warhost — Mount & Blade II: Bannerlord (Light Release)
 
 Prepared for `Mount & Blade II: Bannerlord v1.4.7.117484` (Steam build `24127665`) and the matching `Mount & Blade II Dedicated Server` version.
 

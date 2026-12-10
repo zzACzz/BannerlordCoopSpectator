@@ -1,4 +1,4 @@
-# Mount & Blade II: Bannerlord - Coop Campaign
+# Coop Warhost — Mount & Blade II: Bannerlord
 
 This archive now contains only:
 

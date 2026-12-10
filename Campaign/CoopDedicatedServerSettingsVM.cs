@@ -60,7 +60,7 @@ namespace CoopSpectator.Campaign
             RefreshHeroCreationBindings();
         }
 
-        [DataSourceProperty] public string TitleText => "Bannerlord Coop Campaign";
+        [DataSourceProperty] public string TitleText => "Coop Warhost";
         [DataSourceProperty] public string DescriptionText => "Configure the current dedicated hosting path from the campaign pause menu.";
         [DataSourceProperty] public string LaunchNotesText => "Reuses the current modded dedicated launch path on port 7210. Current bootstrap map remains the existing listed TDM scene until battle handoff changes it.";
         [DataSourceProperty] public string PlayerCountHintText => "Current bootstrap mode is TeamDeathmatch, so Max Player Count is limited to the official " + MinPlayerCount + "-" + MaxAllowedPlayerCount + " range.";

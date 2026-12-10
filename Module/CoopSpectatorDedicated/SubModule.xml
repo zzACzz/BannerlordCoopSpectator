@@ -1,6 +1,6 @@
 <!-- Модуль тільки для Dedicated Server: реєстрація CoopTdm, server-side behaviors. Не для SP/клієнта. DLL лише в bin/Win64_Shipping_Server/. -->
 <Module>
-  <Name value="Bannerlord Coop Campaign (Dedicated)" />
+  <Name value="Coop Warhost (Dedicated)" />
   <Id value="CoopSpectatorDedicated" />
   <Version value="v0.5.0" />
   <SingleplayerModule value="false" />
@@ -11,7 +11,7 @@
   </DependedModules>
   <SubModules>
     <SubModule>
-      <Name value="Bannerlord Coop Campaign (Dedicated)" />
+      <Name value="Coop Warhost (Dedicated)" />
       <!-- Та сама DLL/ентріпойнт що й у клієнті; збирається окремо в bin/Win64_Shipping_Server/ (на дедику немає Win64_Shipping_Client). -->
       <DLLName value="CoopSpectator.dll" />
       <SubModuleClassType value="CoopSpectator.SubModule" />

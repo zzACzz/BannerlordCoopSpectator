@@ -110,7 +110,7 @@ r3 stopped before ZIP creation because Compression assembly loading was missing.
 The corrected r4 writes forward-slash entry names explicitly and passed validation.
 
 This document is the source of truth for creating release archives for
-BannerlordCoopCampaign. It covers local artifact creation and validation only.
+Coop Warhost (formerly BannerlordCoopCampaign). It covers local artifact creation and validation only.
 Publishing, tagging, committing, pushing, or uploading artifacts always requires
 separate explicit user approval.
 
@@ -158,7 +158,7 @@ already exist because the Nexus payload is derived and verified against them.
 Path:
 
 ```text
-dist/releases/<version>/BannerlordCoopCampaign_<version>_Client.zip
+dist/releases/<version>/CoopWarhost_<version>_Client.zip
 ```
 
 Root entries:
@@ -176,7 +176,7 @@ CHANGELOG files remain separate GitHub release assets.
 Path:
 
 ```text
-dist/releases/<version>/BannerlordCoopCampaign_<version>_Host.zip
+dist/releases/<version>/CoopWarhost_<version>_Host.zip
 ```
 
 Root entries:
@@ -190,7 +190,7 @@ Modules/CoopSpectatorDedicated/...
 Path:
 
 ```text
-dist/releases/<version>/Nexus/BannerlordCoopCampaign_<version>_Client.zip
+dist/releases/<version>/Nexus/CoopWarhost_<version>_Client.zip
 ```
 
 Root entries:
@@ -219,7 +219,7 @@ automatic Direct3D 11 shader-cache cleanup behavior.
 Path:
 
 ```text
-dist/releases/<version>/Nexus/BannerlordCoopCampaign_<version>_HostLite.zip
+dist/releases/<version>/Nexus/CoopWarhost_<version>_HostLite.zip
 ```
 
 Root entries:

@@ -38,7 +38,7 @@ set "INTERACTIVE=1"
 set "NAVAL_NOTE="
 if "%NAVAL_INSTALLED%"=="0" set "NAVAL_NOTE=  (War Sails is not installed)"
 echo.
-echo   Warhost - Bannerlord co-op campaign
+echo   Coop Warhost - Bannerlord co-op campaign battles
 echo.
 echo   1. Host a campaign - base game
 echo   2. Host a campaign - War Sails%NAVAL_NOTE%
@@ -142,7 +142,7 @@ pause
 exit /b 1
 
 :missingMod
-echo [ERROR] The Warhost client module is missing or incomplete.
+echo [ERROR] The Coop Warhost client module is missing or incomplete.
 echo Expected: "%COOP_ROOT%"
 echo Extract the complete client archive into the game root.
 pause

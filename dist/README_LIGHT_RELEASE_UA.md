@@ -1,4 +1,4 @@
-# Mount & Blade II: Bannerlord — Coop Campaign (легкий випуск)
+# Coop Warhost — Mount & Blade II: Bannerlord (легкий випуск)
 
 Пакет підготовлено для `Mount & Blade II: Bannerlord v1.4.7.117484` (Steam build `24127665`) і відповідної версії `Mount & Blade II Dedicated Server`.
 

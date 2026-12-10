@@ -1,4 +1,4 @@
-# Mount & Blade II: Bannerlord - Coop Campaign
+# Coop Warhost — Mount & Blade II: Bannerlord
 
 Проєкт кооперативного режиму для Mount & Blade II: Bannerlord.
 
