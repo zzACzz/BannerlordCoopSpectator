@@ -8,7 +8,7 @@ namespace CoopSpectator.Infrastructure
     public static class CoopCampaignMapMenuCodec
     {
         public const int MaxPayloadBytes = 1048576;
-        private const int Magic = 0x434D4E3C; // CMN12: current native auto-battle scoreboard
+        private const int Magic = 0x434D4E3D; // CMN13: read-only native barter panel
         private static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);
 
         // A null presentation is a versioned close, not a missing update.
@@ -63,6 +63,12 @@ namespace CoopSpectator.Infrastructure
                         {
                             if (!CoopCampaignAutoBattleCodec.TryEncode(menu.AutoBattle, out var simulation)) return false;
                             writer.Write(simulation.Length); writer.Write(simulation);
+                        }
+                        writer.Write(menu.Barter != null);
+                        if (menu.Barter != null)
+                        {
+                            if (!CoopCampaignBarterCodec.TryEncode(menu.Barter, out var barter)) return false;
+                            writer.Write(barter.Length); writer.Write(barter);
                         }
                     }
                     writer.Flush();
@@ -133,6 +139,13 @@ namespace CoopSpectator.Infrastructure
                             if (length < CoopCampaignAutoBattleCodec.MinimumBytes || length > CoopCampaignAutoBattleCodec.MaximumBytes || length > stream.Length - stream.Position ||
                                 !CoopCampaignAutoBattleCodec.TryDecode(reader.ReadBytes(length), out var simulation)) return false;
                             decoded.AutoBattle = simulation;
+                        }
+                        if (ReadBool(reader))
+                        {
+                            int length = reader.ReadInt32();
+                            if (length < CoopCampaignBarterCodec.MinimumBytes || length > CoopCampaignBarterCodec.MaximumBytes || length > stream.Length - stream.Position ||
+                                !CoopCampaignBarterCodec.TryDecode(reader.ReadBytes(length), out var barter)) return false;
+                            decoded.Barter = barter;
                         }
                         if (!decoded.IsValid()) return false;
                     }

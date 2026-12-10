@@ -8,6 +8,10 @@ internal static class HostBattleParticipationTests
 
     internal static void Run()
     {
+        if (!CoopHostAftermathAnchorWait.ShouldWait(false, 10.0, 12.9) || CoopHostAftermathAnchorWait.ShouldWait(true, 10.0, 12.9) ||
+            CoopHostAftermathAnchorWait.ShouldWait(false, 13.0, 13.0) || CoopHostAftermathAnchorWait.ShouldWait(false, double.NaN, 13.0) ||
+            CoopHostAftermathAnchorWait.LimitSeconds != 3)
+            throw new System.Exception("Restored aftermath waits for a map anchor only within its bound.");
         HappyPath();
         DelayedJoinIsOneShot();
         LoginOverlapsDedicatedPreparation();

@@ -43,7 +43,7 @@ namespace CoopSpectator.GameMode
                 }
             }
             var record = new MissionInitializerRecord(scene);
-            MissionState.OpenNew(GameModeId, record, mission => BuildMission(mission, opening, publish));
+            MissionState.OpenNew(GameModeId, record, mission => BuildMission(mission, opening, publish).ToList());
         }
 
         private static CoopTournamentOpening LoadOpening(string scene)
@@ -74,6 +74,8 @@ namespace CoopSpectator.GameMode
             yield return new MultiplayerAdminComponent();
             yield return new CoopTournamentScene();
             yield return new CoopTournamentMenuNetwork();
+            if (CoopTournamentJoinTrace.Enabled)
+                yield return new CoopTournamentFighterTrace();
             MissionBehavior missionOptions = MissionBehaviorHelpers.TryCreateMissionOptionsComponent(mission);
             if (missionOptions != null)
                 yield return missionOptions;
@@ -95,8 +97,65 @@ namespace CoopSpectator.GameMode
                     yield return escape;
 #if !COOPSPECTATOR_DEDICATED
                 yield return TaleWorlds.MountAndBlade.View.ViewCreator.CreateOptionsUIHandler();
+                // A named network mission owns its combat HUD; the engine adds only shared default views.
+                yield return TaleWorlds.MountAndBlade.View.ViewCreator.CreateMissionAgentStatusUIHandler(mission);
+                yield return TaleWorlds.MountAndBlade.View.ViewCreator.CreateMissionMainAgentEquipmentController(mission);
+                yield return TaleWorlds.MountAndBlade.View.ViewCreator.CreateMissionMainAgentEquipDropView(mission);
+                yield return TaleWorlds.MountAndBlade.View.ViewCreator.CreateMissionAgentLabelUIHandler(mission);
+                MissionBehavior hitFeed = MissionBehaviorHelpers.TryCreateMissionKillNotificationUiHandler();
+                if (hitFeed != null)
+                    yield return hitFeed;
+                yield return new TaleWorlds.MountAndBlade.View.MissionViews.SpectatorCameraView();
                 yield return new CoopSpectator.UI.CoopTournamentMenuView();
+                yield return new CoopSpectator.UI.CoopTournamentAudienceView();
 #endif
+            }
+        }
+    }
+
+    // Default-off diagnostic (see CoopTournamentJoinTrace): managed reads only.
+    internal sealed class CoopTournamentFighterTrace : MissionLogic
+    {
+        private float _next;
+
+        public override void OnMissionTick(float dt)
+        {
+            if (Mission.CurrentTime < _next)
+                return;
+            _next = Mission.CurrentTime + 2f;
+            try
+            {
+                foreach (Agent agent in Mission.Agents)
+                {
+                    if (!agent.IsHuman || agent.MissionPeer == null)
+                        continue;
+                    string slots = string.Join(",", Enumerable.Range(0, 5).Select(slot =>
+                    {
+                        MissionWeapon weapon = agent.Equipment[(EquipmentIndex)slot];
+                        return weapon.IsEmpty ? "-" : weapon.Item.StringId + "/" + weapon.Amount + "/" + (weapon.CurrentUsageItem?.WeaponClass.ToString() ?? "nousage");
+                    }));
+                    AgentDrivenProperties stats = agent.AgentDrivenProperties;
+                    string line = (GameNetwork.IsServer ? "server" : "client") + " agent=" + agent.Index +
+                        " controller=" + agent.Controller + " mine=" + agent.IsMine + " main=" + ReferenceEquals(Mission.MainAgent, agent) +
+                        " mode=" + Mission.Mode + " state=" + agent.State + " mount=" + (agent.MountAgent?.Index ?? -1) +
+                        " wield=" + agent.GetPrimaryWieldedItemIndex() + "/" + agent.GetOffhandWieldedItemIndex() +
+                        " slots=" + slots + " flags=" + agent.GetAgentFlags() + " events=" + agent.EventControlFlags +
+                        " move=" + agent.MovementFlags + " swing=" + stats?.SwingSpeedMultiplier + " thrust=" + stats?.ThrustOrRangedReadySpeedMultiplier +
+                        " reload=" + stats?.ReloadSpeed + " maxSpeed=" + stats?.MaxSpeedMultiplier + " health=" + agent.Health +
+                        " perks=" + (agent.MissionPeer.SelectedPerks?.Count ?? -1) + " troop=" + agent.MissionPeer.SelectedTroopIndex +
+                        " character=" + agent.Character?.StringId;
+#if !COOPSPECTATOR_DEDICATED
+                    var controller = Mission.GetMissionBehavior<TaleWorlds.MountAndBlade.View.MissionViews.MissionMainAgentController>();
+                    line += " inputDisabled=" + controller?.IsDisabled + " chat=" + controller?.IsChatOpen +
+                        " focus=" + (TaleWorlds.ScreenSystem.ScreenManager.FocusedLayer?.Name ?? "none") +
+                        " top=" + (TaleWorlds.ScreenSystem.ScreenManager.TopScreen?.GetType().Name ?? "none");
+#endif
+                    CoopTournamentJoinTrace.Log("fighter " + line);
+                }
+            }
+            catch (Exception ex)
+            {
+                CoopTournamentJoinTrace.Log("fighter trace failed: " + ex.Message);
             }
         }
     }
@@ -105,6 +164,9 @@ namespace CoopSpectator.GameMode
     {
         public override void AfterStart()
         {
+            // The campaign hides these placeholders and spawns its own audience.
+            foreach (GameEntity placeholder in Mission.Scene.FindEntitiesWithTag("audience").ToArray())
+                placeholder.SetVisibilityExcludeParents(false);
             var selected = Mission.Scene.FindEntityWithTag("tournament_fight");
             if (selected == null)
                 return;
@@ -123,6 +185,13 @@ namespace CoopSpectator.GameMode
 
     internal sealed class CoopTournamentClientMode : MissionMultiplayerGameModeBaseClient
     {
+        public override void OnBehaviorInitialize()
+        {
+            base.OnBehaviorInitialize();
+            // Same as the native client modes: without it the client stays in the peaceful start-up mode.
+            Mission.SetMissionMode(MissionMode.Battle, true);
+        }
+
         public override bool IsGameModeUsingRoundCountdown => false;
         public override MultiplayerGameType GameType => MultiplayerGameType.TeamDeathmatch;
         public override bool IsGameModeUsingGold => false;

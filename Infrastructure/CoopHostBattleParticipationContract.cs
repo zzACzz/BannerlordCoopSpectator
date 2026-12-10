@@ -287,4 +287,13 @@ namespace CoopSpectator.Infrastructure
             new CoopHostBattleDecision(CoopHostBattleAction.Wait, reason: reason);
         private static bool Finite(double value) => !double.IsNaN(value) && !double.IsInfinity(value);
     }
+
+    // Bounded delay of the restored-campaign aftermath until the map replica
+    // has a frame to show under the prisoner/loot screens. Never blocks forever.
+    public static class CoopHostAftermathAnchorWait
+    {
+        public const double LimitSeconds = 3;
+        public static bool ShouldWait(bool anchorReady, double now, double deadline) =>
+            !anchorReady && now < deadline;
+    }
 }

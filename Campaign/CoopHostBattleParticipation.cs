@@ -112,6 +112,8 @@ namespace CoopSpectator.Campaign
             private CoopHostNavalContentAdmission _navalContent;
             private bool _protected, _joinRequested, _mpStarted, _releaseRequested, _endIssued;
             private bool _released, _restoreRequested, _resumeStarted, _restored, _rebound;
+            private bool _applyPending;
+            private double _applyDeadline;
             private bool _dedicatedAlive, _wasConnected;
             private bool _resultRetentionFailed;
             private bool _campaignContextReleased;
@@ -214,8 +216,21 @@ namespace CoopSpectator.Campaign
                         _join?.Release();
                         break;
                     case CoopHostBattleAction.ApplyResult:
+                        // Issued once per phase: verified and rebound now, applied
+                        // below after the restored map has published one frame
+                        // for the guest's aftermath view.
                         if (Tournament == null) _checkpoint.VerifyRetainedResult(_resultDigest);
                         if (!_rebound) { CoopCampaignMissionHost.RebindHostCheckpoint(_identity); _rebound = true; }
+                        _applyPending = true;
+                        _applyDeadline = now + CoopHostAftermathAnchorWait.LimitSeconds;
+                        break;
+                }
+                if (_applyPending && _contract.Phase != CoopHostBattlePhase.ApplyingAftermath) _applyPending = false;
+                if (_applyPending && !CoopHostAftermathAnchorWait.ShouldWait(
+                        Tournament != null || CoopCampaignMapPrototypePublisherBehavior.EnsureAftermathAnchor(), now, _applyDeadline))
+                {
+                    _applyPending = false;
+                    {
                         Applying = true;
                         try
                         {
@@ -237,7 +252,7 @@ namespace CoopSpectator.Campaign
                             }
                         }
                         finally { Applying = false; }
-                        break;
+                    }
                 }
                 if (_contract.Phase == CoopHostBattlePhase.Completed)
                 {

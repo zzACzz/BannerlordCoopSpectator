@@ -478,6 +478,31 @@ namespace CoopSpectator.GameMode
             }
         }
 
+        /// <summary>Kill feed plus the personal hit feed ("Delivered N damage") of multiplayer missions.</summary>
+        public static MissionBehavior TryCreateMissionKillNotificationUiHandler()
+        {
+            try
+            {
+                Type creator =
+                    Type.GetType(
+                        "TaleWorlds.MountAndBlade.Multiplayer.View.MissionViews.MultiplayerViewCreator, TaleWorlds.MountAndBlade.Multiplayer.View",
+                        throwOnError: false)
+                    ?? TryResolveTypeFromLoadedAssemblies("TaleWorlds.MountAndBlade.Multiplayer.View.MissionViews.MultiplayerViewCreator");
+                MethodInfo create = creator?.GetMethod(
+                    "CreateMissionKillNotificationUIHandler", BindingFlags.Public | BindingFlags.Static, null, Type.EmptyTypes, null);
+                if (create?.Invoke(null, null) is MissionBehavior behavior)
+                    return behavior;
+
+                ModLogger.Info("MissionBehaviorHelpers: MissionKillNotificationUIHandler is unavailable in current runtime.");
+                return null;
+            }
+            catch (Exception ex)
+            {
+                ModLogger.Info("MissionBehaviorHelpers: MissionKillNotificationUIHandler creation failed: " + ex.Message);
+                return null;
+            }
+        }
+
         private static MissionBehavior TryCreateViewCreatorBehavior(
             string methodName,
             Type[] parameterTypes,

@@ -262,7 +262,7 @@ namespace CoopSpectator.UI
             UpdateReplicaInformation(dt);
             UpdateNativeMovementTargets();
             UpdateNativeHoverDecal();
-            if (HasAftermathPresentation || HasAutoBattlePresentation) _tooltipPresenter?.SuspendPresentation();
+            if (HasAftermathPresentation || HasAutoBattlePresentation || HasBarterPresentation) _tooltipPresenter?.SuspendPresentation();
             else _tooltipPresenter?.Tick(dt, IsPointerOverMapBar() ? _hoveredMapBarHint : IsPointerOverCampaignMenu() ? _hoveredPlunderId : _hoveredReplicaId);
             }
             catch (CoopCampaignVisualCleanupException ex)

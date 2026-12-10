@@ -13523,6 +13523,7 @@ namespace CoopSpectator.Patches
                 {
                     RemoveDeferredClientHandleMissileCollisionReactionPayload(
                         handleMissileCollisionReaction);
+                    TraceDroppedItemSpawningMissileCollision(handleMissileCollisionReaction, "deferred:expired");
                     continue;
                 }
 
@@ -13553,6 +13554,7 @@ namespace CoopSpectator.Patches
                     {
                         RemoveDeferredClientHandleMissileCollisionReactionPayload(
                             handleMissileCollisionReaction);
+                        TraceDroppedItemSpawningMissileCollision(handleMissileCollisionReaction, "deferred:no-local-missile");
                     }
                     continue;
                 }
@@ -13564,6 +13566,7 @@ namespace CoopSpectator.Patches
                 {
                     RemoveDeferredClientHandleMissileCollisionReactionPayload(
                         handleMissileCollisionReaction);
+                    TraceDroppedItemSpawningMissileCollision(handleMissileCollisionReaction, "deferred:shooter-mismatch local=" + localShooterAgentIndex);
                     if (ExperimentalFeatures.EnableExactBattleAgentContractDiagnostics)
                     {
                         ModLogger.Info(
@@ -13594,6 +13597,7 @@ namespace CoopSpectator.Patches
                     {
                         RemoveDeferredClientHandleMissileCollisionReactionPayload(
                             handleMissileCollisionReaction);
+                        TraceDroppedItemSpawningMissileCollision(handleMissileCollisionReaction, "deferred:attacker-inactive");
                         continue;
                     }
                 }
@@ -13608,6 +13612,7 @@ namespace CoopSpectator.Patches
                     {
                         RemoveDeferredClientHandleMissileCollisionReactionPayload(
                             handleMissileCollisionReaction);
+                        TraceDroppedItemSpawningMissileCollision(handleMissileCollisionReaction, "deferred:attached-inactive");
                         continue;
                     }
                 }
@@ -14535,6 +14540,16 @@ namespace CoopSpectator.Patches
 
             lock (DeferredClientHandleMissileCollisionReactionPayloads)
             {
+                if (ExperimentalFeatures.EnableVerboseDiagnostics)
+                {
+                    foreach (var candidate in DeferredClientHandleMissileCollisionReactionPayloads)
+                    {
+                        if (candidate?.Message != null && candidate.Message.MissileIndex == missileIndex &&
+                            candidate.Message.AttackerAgentIndex != currentShooterAgentIndex)
+                            TraceDroppedItemSpawningMissileCollision(candidate.Message, "deferred:index-reused-by=" + currentShooterAgentIndex);
+                    }
+                }
+
                 DeferredClientHandleMissileCollisionReactionPayloads.RemoveAll(candidate =>
                     candidate?.Message != null &&
                     candidate.Message.MissileIndex == missileIndex &&
@@ -14549,6 +14564,15 @@ namespace CoopSpectator.Patches
 
             lock (DeferredClientHandleMissileCollisionReactionPayloads)
             {
+                if (ExperimentalFeatures.EnableVerboseDiagnostics)
+                {
+                    foreach (var candidate in DeferredClientHandleMissileCollisionReactionPayloads)
+                    {
+                        if (candidate?.Message != null && candidate.Message.MissileIndex == missileIndex)
+                            TraceDroppedItemSpawningMissileCollision(candidate.Message, "deferred:index-cleared");
+                    }
+                }
+
                 DeferredClientHandleMissileCollisionReactionPayloads.RemoveAll(candidate =>
                     candidate?.Message != null &&
                     candidate.Message.MissileIndex == missileIndex);
@@ -19823,6 +19847,7 @@ namespace CoopSpectator.Patches
 
                 if (!MissionHasLocalMissile(handleMissileCollisionReaction.MissileIndex))
                 {
+                    TraceDroppedItemSpawningMissileCollision(handleMissileCollisionReaction, "live:no-local-missile");
                     return false;
                 }
 
@@ -19833,6 +19858,7 @@ namespace CoopSpectator.Patches
                 {
                     RemoveDeferredClientHandleMissileCollisionReactionPayload(
                         handleMissileCollisionReaction);
+                    TraceDroppedItemSpawningMissileCollision(handleMissileCollisionReaction, "live:shooter-mismatch local=" + localShooterAgentIndex);
                     if (ExperimentalFeatures.EnableExactBattleAgentContractDiagnostics)
                     {
                         ModLogger.Info(
@@ -19865,7 +19891,10 @@ namespace CoopSpectator.Patches
                     }
 
                     if (attackerAgent == null || !attackerAgent.IsActive())
+                    {
+                        TraceDroppedItemSpawningMissileCollision(handleMissileCollisionReaction, "live:attacker-inactive");
                         return false;
+                    }
                 }
 
                 if (handleMissileCollisionReaction.AttachedAgentIndex >= 0)
@@ -19888,7 +19917,10 @@ namespace CoopSpectator.Patches
                     }
 
                     if (attachedAgent == null || !attachedAgent.IsActive())
+                    {
+                        TraceDroppedItemSpawningMissileCollision(handleMissileCollisionReaction, "live:attached-inactive");
                         return false;
+                    }
                 }
 
                 return true;
@@ -19898,6 +19930,26 @@ namespace CoopSpectator.Patches
                 ModLogger.Info("BattleMapSpawnHandoffPatch: HandleMissileCollisionReaction prefix failed open: " + ex.Message);
                 return true;
             }
+        }
+
+        // Default-off diagnostic (COOPSPECTATOR_VERBOSE_DIAGNOSTICS=1), managed reads only. A dropped
+        // Stick/BounceBack collision never creates its spawned item on this client, so a later pick-up
+        // of that item fails here; the branch name tells which guard dropped it.
+        private static void TraceDroppedItemSpawningMissileCollision(HandleMissileCollisionReaction message, string branch)
+        {
+            if (!ExperimentalFeatures.EnableVerboseDiagnostics || message == null ||
+                (message.CollisionReaction != Mission.MissileCollisionReaction.Stick &&
+                 message.CollisionReaction != Mission.MissileCollisionReaction.BounceBack))
+                return;
+
+            ModLogger.Info(
+                "BattleMapSpawnHandoffPatch: dropped client missile collision that carries a spawned item. " +
+                "Branch=" + branch +
+                " Reaction=" + message.CollisionReaction +
+                " MissileIndex=" + message.MissileIndex +
+                " ForcedSpawnIndex=" + message.ForcedSpawnIndex +
+                " AttackerAgentIndex=" + message.AttackerAgentIndex +
+                " AttachedAgentIndex=" + message.AttachedAgentIndex);
         }
 
         private static void MissionNetworkComponent_HandleServerEventSynchronizeAgentEquipment_Postfix(GameNetworkMessage baseMessage)

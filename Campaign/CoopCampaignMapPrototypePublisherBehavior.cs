@@ -162,6 +162,19 @@ namespace CoopSpectator.Campaign
             publisher.PublishTick(dt);
         }
 
+        // A restored host campaign opens prisoners/loot before any map frame
+        // exists. True: nothing to wait for. False: the next application tick
+        // publishes one map frame (ordinary capture path) and retains it.
+        internal static bool EnsureAftermathAnchor()
+        {
+            var publisher = _applicationTickPublisher;
+            var campaign = TaleWorlds.CampaignSystem.Campaign.Current;
+            if (!ExperimentalFeatures.EnableCampaignMapPrototype || publisher == null || campaign == null ||
+                publisher._aftermathAnchor.IsHeldFor(campaign)) return true;
+            publisher._timeUntilNextPublish = 0f;
+            return false;
+        }
+
         public static void ResetApplicationTickPublisher()
         {
             _applicationTickPublisher?._aftermathAnchor.Reset();

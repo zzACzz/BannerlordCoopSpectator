@@ -89,6 +89,7 @@ namespace CoopSpectator.Patches
 
         private static void MissionLobbyComponent_OnBotDies_Prefix(Agent botAgent)
         {
+            KeepSideAliveCountNetworkSafe(botAgent);
             if (!ShouldRunForCurrentMission() ||
                 botAgent == null ||
                 botAgent.IsMount ||
@@ -133,6 +134,37 @@ namespace CoopSpectator.Patches
                     ClampNetworkCount(controllingPeer.BotsUnderControlTotal));
                 SetBotsUnderControlTotal(controllingPeer, safeTotal);
                 controllingPeer.BotsUnderControlAlive = safeAlive;
+            }
+        }
+
+        // Native counts a side bot only when it is built without a peer, yet decrements for every
+        // peerless agent that dies or fades out. An agent built for a player and released later
+        // drives the count below the BotData network range (-1) and every client fails to read it.
+        // Runs in every mission type: the lobby component is shared by battles, arenas and sea duels.
+        private static void KeepSideAliveCountNetworkSafe(Agent botAgent)
+        {
+            try
+            {
+                if (!GameNetwork.IsServer ||
+                    botAgent?.Team == null ||
+                    botAgent.Formation?.PlayerOwner != null)
+                {
+                    return;
+                }
+
+                BattleSideEnum side = botAgent.Team.Side;
+                if (side != BattleSideEnum.Defender && side != BattleSideEnum.Attacker)
+                    return;
+
+                MissionScoreboardComponent scoreboard =
+                    botAgent.Mission?.GetMissionBehavior<MissionScoreboardComponent>();
+                BotData botScores = scoreboard?.GetSideSafe(side)?.BotScores;
+                if (botScores != null && botScores.AliveCount < 1)
+                    botScores.AliveCount = 1;
+            }
+            catch (Exception ex)
+            {
+                ModLogger.Error("Side bot alive-count guard failed.", ex);
             }
         }
 

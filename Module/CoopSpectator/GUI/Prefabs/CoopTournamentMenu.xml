@@ -6,7 +6,7 @@
           <Children>
             <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="CoverChildren" Brush="Popup.Title.Text" Text="Tournament" />
             <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="CoverChildren" Brush="Popup.Description.Text" Text="@Status" />
-            <Widget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="520" MarginTop="12">
+            <Widget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="360" MarginTop="12">
               <Children>
                 <ScrollablePanel WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" MarginRight="20" AutoHideScrollBars="true" ClipRect="BracketClip" InnerPanel="BracketClip\BracketRows" VerticalScrollbar="..\BracketScrollbar">
                   <Children>
@@ -39,9 +39,20 @@
             </ListPanel>
             <ListPanel DataSource="{Teams}" WidthSizePolicy="CoverChildren" HeightSizePolicy="CoverChildren" HorizontalAlignment="Center" MarginTop="12" StackLayout.LayoutMethod="HorizontalLeftToRight">
               <ItemTemplate>
-                <ButtonWidget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="232" SuggestedHeight="54" Brush="Popup.Done.Button" Command.Click="ExecuteJoin" IsEnabled="@HasSeat" DoNotPassEventsToChildren="true">
-                  <Children><TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Brush="Popup.Button.Text" Text="@Label" /></Children>
-                </ButtonWidget>
+                <ListPanel WidthSizePolicy="CoverChildren" HeightSizePolicy="CoverChildren" VerticalAlignment="Top" MarginLeft="4" MarginRight="4" StackLayout.LayoutMethod="VerticalTopToBottom">
+                  <Children>
+                    <ButtonWidget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="300" SuggestedHeight="54" Brush="Popup.Done.Button" Command.Click="ExecuteJoin" IsEnabled="@HasSeat" DoNotPassEventsToChildren="true">
+                      <Children><TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Brush="Popup.Button.Text" Text="@Label" /></Children>
+                    </ButtonWidget>
+                    <ListPanel DataSource="{Seats}" WidthSizePolicy="CoverChildren" HeightSizePolicy="CoverChildren" MarginTop="4" StackLayout.LayoutMethod="VerticalTopToBottom">
+                      <ItemTemplate>
+                        <ButtonWidget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="300" SuggestedHeight="36" MarginTop="2" Brush="Popup.Done.Button" Command.Click="ExecuteSelect" IsEnabled="@CanPick" DoNotPassEventsToChildren="true">
+                          <Children><TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Brush="Popup.Description.Text" Text="@Label" /></Children>
+                        </ButtonWidget>
+                      </ItemTemplate>
+                    </ListPanel>
+                  </Children>
+                </ListPanel>
               </ItemTemplate>
             </ListPanel>
             <ButtonWidget WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="260" SuggestedHeight="54" HorizontalAlignment="Center" Brush="Popup.Done.Button" Command.Click="ExecuteSpectate" IsVisible="@CanSelect" DoNotPassEventsToChildren="true">

@@ -33,15 +33,19 @@ namespace CoopSpectator.MissionBehaviors
                     !CoopCampaignMapPartyBodyPolicy.ShouldRenderBody(catalog.Kind, dynamicState.PartyNameplateFlags) ||
                     !sample.Pose.MatchesAppearance(snapshot.CatalogRevision, catalog.HumanVisual != null,
                         catalog.MountVisual != null, catalog.CaravanMountVisual != null)) continue;
-                var forwarded = sample.Clone();
-                // Host-file and network revisions have independent lifetimes.
-                forwarded.Pose.AppearanceRevision = _networkCatalogRevision;
-                forwarded.Sequence = _networkRevision;
                 foreach (NetworkCommunicator peer in GameNetwork.NetworkPeers)
                 {
                     if (peer == null || peer.IsServerPeer || !peer.IsConnectionActive || !peer.IsSynchronized ||
-                        !_serverCatalogTransportByPeer.TryGetValue(peer.Index, out var transfer) ||
-                        !transfer.IsCompleted || transfer.AppliedRevision != _networkCatalogRevision) continue;
+                        !_serverCatalogTransportByPeer.TryGetValue(peer.Index, out var transfer)) continue;
+                    // Bind to the catalog this peer currently renders, so a full
+                    // catalog transfer in flight does not freeze party animation.
+                    int peerRevision = CoopCampaignMapPartyPose.ResolvePeerAppearanceRevision(
+                        transfer.IsCompleted, transfer.AppliedRevision, transfer.PriorAppliedRevision);
+                    if (peerRevision < 0) continue;
+                    var forwarded = sample.Clone();
+                    // Host-file and network revisions have independent lifetimes.
+                    forwarded.Pose.AppearanceRevision = peerRevision;
+                    forwarded.Sequence = _networkRevision;
                     GameNetwork.BeginModuleEventAsServer(peer);
                     GameNetwork.WriteMessage(new CoopCampaignMapPartyPoseMessage(forwarded));
                     GameNetwork.EndModuleEventAsServer();

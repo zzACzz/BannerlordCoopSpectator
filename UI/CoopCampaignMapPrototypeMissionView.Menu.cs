@@ -35,7 +35,7 @@ namespace CoopSpectator.UI
             else if (_hoveredPlunderId == id) _hoveredPlunderId = null;
         }
 
-        private bool IsPointerOverCampaignMenu() => HasAutoBattlePresentation || HasAftermathPresentation || IsPointerOverMapBar() || (_campaignMenuVisible &&
+        private bool IsPointerOverCampaignMenu() => HasAutoBattlePresentation || HasBarterPresentation || HasAftermathPresentation || IsPointerOverMapBar() || (_campaignMenuVisible &&
             _campaignMenuLayer != null && _campaignMenuLayer.HitTest());
 
         private void TickCampaignMenu()
@@ -45,10 +45,11 @@ namespace CoopSpectator.UI
                 !ReferenceEquals(ScreenManager.FocusedLayer, _replicaInfoLayer));
             TickAftermath(modal);
             TickAutoBattle(modal);
+            TickBarter(modal);
             bool visible = _mapSceneReadyToRender && MissionScreen != null &&
                 CoopCampaignMapPrototypeNetworkController.IsClientMenuHostFresh &&
                 CoopCampaignMapPrototypeNetworkController.CurrentClientConversation?.IsActive != true &&
-                state != null && state.Aftermath == null && state.AutoBattle == null && !modal;
+                state != null && state.Aftermath == null && state.AutoBattle == null && state.Barter == null && !modal;
             if (!visible)
             {
                 _siegeProjectilePlayback.Clear();
@@ -139,6 +140,7 @@ namespace CoopSpectator.UI
         {
             ReleaseAftermath();
             ReleaseAutoBattle();
+            ReleaseBarter();
             _siegeProjectilePlayback.Clear();
             ClearSiegeDecals();
             ClearSiegeMachines();

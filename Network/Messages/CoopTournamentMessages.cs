@@ -9,15 +9,20 @@ namespace CoopSpectator.Network.Messages
         SelectTeam,
         Fight,
         Watch,
-        Close
+        Close,
+        SelectSeat,
+        SkipRound,
+        SkipAll,
+        Leave,
+        PlaceBet
     }
 
     [DefineGameNetworkMessageTypeForMod(GameNetworkMessageSendType.FromClient)]
     public sealed class CoopTournamentCommandMessage : GameNetworkMessage
     {
-        private static readonly CompressionInfo.Integer ActionRange = new CompressionInfo.Integer(0, 3, true);
+        private static readonly CompressionInfo.Integer ActionRange = new CompressionInfo.Integer(0, 8, true);
         private static readonly CompressionInfo.Integer MatchRange = new CompressionInfo.Integer(1, 15, true);
-        private static readonly CompressionInfo.Integer TeamRange = new CompressionInfo.Integer(-1, 3, true);
+        private static readonly CompressionInfo.Integer TeamRange = new CompressionInfo.Integer(-1, 65535, true);
 
         public CoopTournamentCommandMessage() { }
         internal CoopTournamentCommandMessage(CoopTournamentAction action, int match, int team)
@@ -37,8 +42,11 @@ namespace CoopSpectator.Network.Messages
             Action = (CoopTournamentAction)ReadIntFromPacket(ActionRange, ref valid);
             Match = ReadIntFromPacket(MatchRange, ref valid);
             Team = ReadIntFromPacket(TeamRange, ref valid);
-            return valid && Match >= 1 && Match <= 15 && Team >= -1 && Team <= 3 &&
-                Action >= CoopTournamentAction.SelectTeam && Action <= CoopTournamentAction.Close;
+            // Team carries a participant id (1..16) for SelectSeat, an amount for PlaceBet, a team index otherwise.
+            return valid && Match >= 1 && Match <= 15 &&
+                Action >= CoopTournamentAction.SelectTeam && Action <= CoopTournamentAction.PlaceBet &&
+                (Action == CoopTournamentAction.SelectSeat ? Team >= 1 && Team <= 16 :
+                    Action == CoopTournamentAction.PlaceBet ? Team >= 1 && Team <= 65535 : Team >= -1 && Team <= 3);
         }
 
         protected override void OnWrite()
@@ -57,12 +65,19 @@ namespace CoopSpectator.Network.Messages
     {
         internal const int ChunkBytes = 256;
         internal const int MaxChunks = 96;
+        internal const int MenuKind = 0;
+        // The spawned fighter's combat profile, sent only to the peer that controls it.
+        internal const int FighterProfileKind = 1;
+        // Townsfolk looks for the stands, sent once to every joining client.
+        internal const int AudienceKind = 2;
+        private static readonly CompressionInfo.Integer KindRange = new CompressionInfo.Integer(0, 2, true);
         private static readonly CompressionInfo.Integer RevisionRange = new CompressionInfo.Integer(1, int.MaxValue, true);
         private static readonly CompressionInfo.Integer ChunkRange = new CompressionInfo.Integer(0, MaxChunks, true);
 
         public CoopTournamentMenuChunkMessage() { }
-        internal CoopTournamentMenuChunkMessage(int revision, int index, int count, byte[] bytes, int length)
+        internal CoopTournamentMenuChunkMessage(int kind, int revision, int index, int count, byte[] bytes, int length)
         {
+            Kind = kind;
             Revision = revision;
             Index = index;
             Count = count;
@@ -70,6 +85,7 @@ namespace CoopSpectator.Network.Messages
             Buffer.BlockCopy(bytes, index * ChunkBytes, Data, 0, length);
         }
 
+        internal int Kind { get; private set; }
         internal int Revision { get; private set; }
         internal int Index { get; private set; }
         internal int Count { get; private set; }
@@ -78,6 +94,7 @@ namespace CoopSpectator.Network.Messages
         protected override bool OnRead()
         {
             bool valid = true;
+            Kind = ReadIntFromPacket(KindRange, ref valid);
             Revision = ReadIntFromPacket(RevisionRange, ref valid);
             Index = ReadIntFromPacket(ChunkRange, ref valid);
             Count = ReadIntFromPacket(ChunkRange, ref valid);
@@ -93,6 +110,7 @@ namespace CoopSpectator.Network.Messages
 
         protected override void OnWrite()
         {
+            WriteIntToPacket(Kind, KindRange);
             WriteIntToPacket(Revision, RevisionRange);
             WriteIntToPacket(Index, ChunkRange);
             WriteIntToPacket(Count, ChunkRange);
@@ -100,6 +118,6 @@ namespace CoopSpectator.Network.Messages
         }
 
         protected override MultiplayerMessageFilter OnGetLogFilter() => MultiplayerMessageFilter.Mission;
-        protected override string OnGetLogFormat() => "Coop tournament menu revision " + Revision;
+        protected override string OnGetLogFormat() => "Coop tournament chunk kind " + Kind + " revision " + Revision;
     }
 }

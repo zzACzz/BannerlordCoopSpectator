@@ -116,6 +116,7 @@
     <Compile Include="..\Infrastructure\CoopTournamentOpening.cs" Link="Infrastructure\CoopTournamentOpening.cs" />
     <Compile Include="..\Infrastructure\CoopTournamentResult.cs" Link="Infrastructure\CoopTournamentResult.cs" />
     <Compile Include="..\Infrastructure\CoopTournamentSession.cs" Link="Infrastructure\CoopTournamentSession.cs" />
+    <Compile Include="..\Infrastructure\CoopTournamentJoinTrace.cs" Link="Infrastructure\CoopTournamentJoinTrace.cs" />
     <Compile Include="..\Mission\CoopTournamentArena.cs" Link="Mission\CoopTournamentArena.cs" />
     <Compile Include="..\Mission\CoopTournamentMenuNetwork.cs" Link="Mission\CoopTournamentMenuNetwork.cs" />
     <Compile Include="..\Network\Messages\CoopTournamentMessages.cs" Link="Network\Messages\CoopTournamentMessages.cs" />
@@ -309,6 +310,7 @@
     <Compile Include="..\Infrastructure\CoopCampaignVisualItemResolver.cs" Link="Infrastructure\CoopCampaignVisualItemResolver.cs" />
     <Compile Include="..\Infrastructure\CoopCampaignSettlementMenuPresentation.cs" Link="Infrastructure\CoopCampaignSettlementMenuPresentation.cs" />
     <Compile Include="..\Infrastructure\CoopCampaignAutoBattlePresentation.cs" Link="Infrastructure\CoopCampaignAutoBattlePresentation.cs" />
+    <Compile Include="..\Infrastructure\CoopCampaignBarterPresentation.cs" Link="Infrastructure\CoopCampaignBarterPresentation.cs" />
     <Compile Include="..\Infrastructure\CoopCampaignMapBattleMarkers.cs" Link="Infrastructure\CoopCampaignMapBattleMarkers.cs" />
     <Compile Include="..\Infrastructure\CoopCampaignMapBattleMarkerCodec.cs" Link="Infrastructure\CoopCampaignMapBattleMarkerCodec.cs" />
     <Compile Include="..\Infrastructure\CoopCampaignMapBattleMarkerAssembler.cs" Link="Infrastructure\CoopCampaignMapBattleMarkerAssembler.cs" />

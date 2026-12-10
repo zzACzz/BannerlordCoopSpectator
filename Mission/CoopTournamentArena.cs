@@ -25,10 +25,15 @@ namespace CoopSpectator.MissionBehaviors
         private readonly Dictionary<int, NetworkCommunicator> _participants = new Dictionary<int, NetworkCommunicator>();
         private readonly List<MatrixFrame> _spawnPoints = new List<MatrixFrame>();
         private readonly List<Agent> _mounts = new List<Agent>();
+        private readonly Dictionary<string, string> _networkCodes = new Dictionary<string, string>();
+        private readonly HashSet<string> _missingItems = new HashSet<string>();
         private BasicCharacterObject _spawnTemplate;
         private float _roundEndAt;
         private bool _closeRequested;
+        // The final is decided but the host is still on the result screen; the campaign receives it on leave.
+        private bool _resultPending;
         private string _failure;
+        private int _audienceSeed;
 
         internal string OpeningId => _tournament.Opening.OpeningId;
         internal bool Failed => _failure != null;
@@ -91,6 +96,7 @@ namespace CoopSpectator.MissionBehaviors
 
         protected override void OnEndMission()
         {
+            PublishPendingResult("mission end");
             Mission.CanAgentRout_AdditionalCondition -= CanAgentRout;
             base.OnEndMission();
         }
@@ -108,19 +114,82 @@ namespace CoopSpectator.MissionBehaviors
                 return;
             if (command.Action == CoopTournamentAction.Close)
             {
-                if (_publishResult == null && host && (_tournament.WinnerId != 0 || _failure != null))
+                if (!host || (_tournament.WinnerId == 0 && _failure == null))
+                    return;
+                if (_publishResult == null)
                 {
                     _closeRequested = true;
                     Mission.GetMissionBehavior<MissionLobbyComponent>()?.SetStateEndingAsServer();
+                }
+                else if (_resultPending)
+                {
+                    // As in the campaign, the host leaves the result screen himself.
+                    _closeRequested = true;
+                    try
+                    {
+                        _resultPending = false;
+                        _publishResult.Invoke(Mission, _tournament.CreateResult());
+                    }
+                    catch (Exception ex)
+                    {
+                        Fail(ex);
+                    }
                 }
                 return;
             }
             if (_failure != null)
                 return;
-            if (command.Action == CoopTournamentAction.SelectTeam)
+            if (command.Action == CoopTournamentAction.SelectTeam || command.Action == CoopTournamentAction.SelectSeat)
             {
-                if (_tournament.TrySelectTeam(command.Match, peer.Index, host, command.Team))
+                if (command.Action == CoopTournamentAction.SelectSeat
+                        ? _tournament.TrySelectSeat(command.Match, peer.Index, host, command.Team)
+                        : _tournament.TrySelectTeam(command.Match, peer.Index, host, command.Team))
                     PublishMenu();
+                return;
+            }
+            if (command.Action == CoopTournamentAction.PlaceBet)
+            {
+                if (_tournament.TryPlaceBet(command.Match, host, command.Team))
+                    PublishMenu();
+                return;
+            }
+            if (command.Action == CoopTournamentAction.SkipRound || command.Action == CoopTournamentAction.SkipAll ||
+                command.Action == CoopTournamentAction.Leave)
+            {
+                bool leave = command.Action == CoopTournamentAction.Leave;
+                // As in the campaign, a match the hero can still fight is never skipped; leaving forfeits it.
+                if (!host || _tournament.Running || _tournament.CurrentMatch == null || (!leave && _tournament.HeroInCurrentMatch))
+                    return;
+                try
+                {
+                    do
+                    {
+                        if (!_tournament.TrySimulate(_tournament.MatchNumber, true, SimulationPower, MBRandom.RandomInt))
+                            throw new InvalidOperationException("The match could not be simulated.");
+                    }
+                    while (_tournament.CurrentMatch != null && (leave ||
+                        (command.Action == CoopTournamentAction.SkipAll && !_tournament.HeroInCurrentMatch)));
+                    // Leaving already is the host's decision to go; a skipped final waits on the result screen.
+                    _resultPending = _tournament.WinnerId != 0 && _publishResult != null && !leave;
+                    PublishMenu();
+                    if (_tournament.WinnerId != 0)
+                    {
+                        if (_publishResult != null)
+                        {
+                            if (leave)
+                                _publishResult.Invoke(Mission, _tournament.CreateResult());
+                        }
+                        else if (leave)
+                        {
+                            _closeRequested = true;
+                            Mission.GetMissionBehavior<MissionLobbyComponent>()?.SetStateEndingAsServer();
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Fail(ex);
+                }
                 return;
             }
             if (command.Action != CoopTournamentAction.Fight && command.Action != CoopTournamentAction.Watch)
@@ -163,6 +232,24 @@ namespace CoopSpectator.MissionBehaviors
             }
             if (_tournament.Release(peer.Index) && !_tournament.Running)
                 PublishMenu();
+            // The result must reach the campaign even when the host never presses the leave button.
+            if (_resultPending && !GameNetwork.NetworkPeers.Any(other => !ReferenceEquals(other, peer) && MatchesHostIdentity(other)))
+                PublishPendingResult("host left");
+        }
+
+        private void PublishPendingResult(string reason)
+        {
+            if (!_resultPending)
+                return;
+            _resultPending = false;
+            try
+            {
+                _publishResult.Invoke(Mission, _tournament.CreateResult());
+            }
+            catch (Exception ex)
+            {
+                ModLogger.Error("Tournament result could not be published on " + reason + ".", ex);
+            }
         }
 
         private void SpawnMatch()
@@ -183,16 +270,70 @@ namespace CoopSpectator.MissionBehaviors
             foreach (Agent agent in _fighters.Keys.Where(agent => agent.IsAIControlled))
             {
                 agent.WieldInitialWeapons(Agent.WeaponWieldActionType.Instant, Equipment.InitialWeaponEquipPreference.Any);
+                // Same as the campaign tournament: fighters start alarmed.
+                agent.SetWatchState(Agent.WatchState.Alarmed);
                 agent.SetAutomaticTargetSelection(true);
                 agent.ForceAiBehaviorSelection();
             }
         }
 
+        // Port of CharacterObject.GetSimulationAttackPower for the fighter's match
+        // equipment (captured weapons plus captured armor) and captured skills.
+        private float[] SimulationPower(int seat)
+        {
+            CoopTournamentMatch match = _tournament.CurrentMatch;
+            CoopTournamentTeam slot = match.Teams.First(team => team.ParticipantIds.Contains(seat));
+            CoopTournamentParticipant participant = _tournament.Opening.Participants[seat - 1];
+            Equipment equipment = Equipment.CreateFromEquipmentCode(NetworkCode(match.WeaponCodes[Array.IndexOf(slot.ParticipantIds, seat)]));
+            Equipment armor = Equipment.CreateFromEquipmentCode(NetworkCode(participant.ArmorCode));
+            if (equipment == null || armor == null)
+                throw new InvalidOperationException("The captured fighter data cannot be loaded.");
+            for (int index = 5; index < 10; index++)
+            {
+                EquipmentElement item = armor.GetEquipmentFromSlot((EquipmentIndex)index);
+                if (item.Item != null)
+                    equipment.AddEquipmentToSlotWithoutAgent((EquipmentIndex)index, item);
+            }
+            float Factor(SkillObject skill)
+            {
+                if (skill == null)
+                    return 1f;
+                int index = Array.IndexOf(CoopTournamentOpening.SkillIds, skill.StringId);
+                return 0.3f + (index < 0 ? 0 : participant.Skills[index]) / 300f * 0.7f;
+            }
+            float armorSum = equipment.GetArmArmorSum() + equipment.GetHeadArmorSum() + equipment.GetHumanBodyArmorSum() + equipment.GetLegArmorSum();
+            float defence = armorSum * armorSum / equipment.GetTotalWeightOfArmor(true) * 10f + 4000f;
+            // Unarmored fighters divide by zero in the native formula; keep the base value instead of NaN.
+            if (float.IsNaN(defence) || float.IsInfinity(defence))
+                defence = 4000f;
+            float best = 0f;
+            for (int index = 0; index < 5; index++)
+            {
+                ItemObject item = equipment[(EquipmentIndex)index].Item;
+                if (item == null)
+                    continue;
+                float value = Factor(item.RelevantSkill) * item.Effectiveness;
+                if (item.PrimaryWeapon?.IsShield == true)
+                    defence += value * 10f;
+                else
+                    best = Math.Max(best, value);
+            }
+            float mount = 0f;
+            for (int index = 10; index <= 11; index++)
+            {
+                ItemObject item = equipment[(EquipmentIndex)index].Item;
+                if (item != null)
+                    mount += item.Effectiveness;
+            }
+            mount *= Factor(equipment[EquipmentIndex.Horse].Item?.RelevantSkill);
+            return new[] { best + mount * 2.5f, defence + mount * 5f };
+        }
+
         private void SpawnFighter(int seat, Team team, NetworkCommunicator peer, string weaponCode, MatrixFrame frame, int index)
         {
             CoopTournamentParticipant participant = _tournament.Opening.Participants[seat - 1];
-            Equipment equipment = Equipment.CreateFromEquipmentCode(weaponCode);
-            Equipment armor = Equipment.CreateFromEquipmentCode(participant.ArmorCode);
+            Equipment equipment = Equipment.CreateFromEquipmentCode(NetworkCode(weaponCode));
+            Equipment armor = Equipment.CreateFromEquipmentCode(NetworkCode(participant.ArmorCode));
             if (equipment == null || armor == null || !BodyProperties.FromString(participant.Body, out BodyProperties body) ||
                 !Enumerable.Range(0, 4).Any(slot => equipment.GetEquipmentFromSlot((EquipmentIndex)slot).Item != null))
                 throw new InvalidOperationException("The captured fighter data cannot be loaded.");
@@ -216,7 +357,7 @@ namespace CoopSpectator.MissionBehaviors
             if (missionPeer != null)
             {
                 SetPeerTeam(peer, missionPeer, team);
-                build.MissionPeer(missionPeer).Controller(AgentControllerType.Player);
+                build.MissionPeer(missionPeer);
             }
             else
                 build.Controller(AgentControllerType.AI);
@@ -227,18 +368,30 @@ namespace CoopSpectator.MissionBehaviors
             _fighters.Add(agent, seat);
             if (agent.MountAgent != null)
                 _mounts.Add(agent.MountAgent);
+            // Campaign skills, attributes, health and perks; without it every fighter has the template's stats.
+            CoopTournamentFighterProfile profile = CoopTournamentFighterProfile.From(participant, agent.Index);
+            if (profile != null)
+                CoopMissionSpawnLogic.RegisterTournamentCombatProfile(agent, profile.ToEntry());
             if (missionPeer == null)
                 return;
 
-            Mission.TakeControlOfAgent(agent);
-            agent.MissionPeer = missionPeer;
+            // No Controller(Player) here: on the server that marks the agent as driven by the server itself.
+            agent.AddComponent(new MPPerksAgentComponent(agent));
+            agent.MountAgent?.UpdateAgentProperties();
             missionPeer.ControlledAgent = agent;
             missionPeer.FollowedAgent = agent;
-            peer.ControlledAgent = agent;
-            GameNetwork.BeginModuleEventAsServer(peer);
+            // The spawn already bound the agent; a second native assignment of the same agent unbinds the peer.
+            if (!ReferenceEquals(peer.ControlledAgent, agent))
+                peer.ControlledAgent = agent;
+            agent.MissionPeer = missionPeer;
+            GameNetwork.BeginModuleEventAsServer(peer.VirtualPlayer);
             GameNetwork.WriteMessage(new SetAgentOwningMissionPeer(agent.Index, peer.VirtualPlayer));
             GameNetwork.EndModuleEventAsServer();
+            missionPeer.SpawnCountThisRound++;
+            missionPeer.HasSpawnedAgentVisuals = false;
+            MPPerkObject.GetPerkHandler(missionPeer)?.OnEvent(MPPerkCondition.PerkEventFlags.SpawnEnd);
             agent.WieldInitialWeapons(Agent.WeaponWieldActionType.Instant, Equipment.InitialWeaponEquipPreference.Any);
+            Mission.GetMissionBehavior<CoopTournamentMenuNetwork>()?.SendFighterProfile(peer, profile);
         }
 
         public override void OnAgentRemoved(Agent affectedAgent, Agent affectorAgent, AgentState agentState, KillingBlow blow)
@@ -257,9 +410,8 @@ namespace CoopSpectator.MissionBehaviors
             {
                 _tournament.Advance();
                 ClearArena();
+                _resultPending = _tournament.WinnerId != 0 && _publishResult != null;
                 PublishMenu();
-                if (_tournament.WinnerId != 0)
-                    _publishResult?.Invoke(Mission, _tournament.CreateResult());
             }
             catch (Exception ex)
             {
@@ -275,8 +427,12 @@ namespace CoopSpectator.MissionBehaviors
             Agent[] fighters = _fighters.Keys.ToArray();
             _fighters.Clear();
             foreach (Agent agent in fighters)
+            {
+                // Agent indices are reused by the next match.
+                CoopMissionSpawnLogic.ForgetTournamentCombatProfile(Mission, agent.Index);
                 if (agent.IsActive())
                     agent.FadeOut(true, true);
+            }
             foreach (Agent mount in _mounts)
                 if (mount.IsActive())
                     mount.FadeOut(true, false);
@@ -324,6 +480,38 @@ namespace CoopSpectator.MissionBehaviors
                 id.Id2 == _tournament.Opening.HostSteamId;
         }
 
+        private string[] _portraits;
+
+        // Portrait codes are built once from the captured body and armor. A
+        // fighter whose data cannot be read keeps an empty (hidden) portrait.
+        private CoopTournamentScreenState CreateScreen()
+        {
+            CoopTournamentOpening opening = _tournament.Opening;
+            if (_portraits == null)
+                _portraits = opening.Participants.Select(participant =>
+                {
+                    try
+                    {
+                        return BodyProperties.FromString(participant.Body, out BodyProperties body)
+                            ? CharacterCode.CreateFrom(NetworkCode(participant.ArmorCode), body, participant.IsFemale, false,
+                                0xFFFFFFFF, 0xFFFFFFFF, FormationClass.Infantry, 0).Code ?? string.Empty
+                            : string.Empty;
+                    }
+                    catch (Exception) { return string.Empty; }
+                }).ToArray();
+            int winnerId = _tournament.WinnerId;
+            CoopTournamentParticipant winner = winnerId >= 1 && winnerId <= opening.Participants.Length
+                ? opening.Participants[winnerId - 1] : null;
+            return new CoopTournamentScreenState
+            {
+                HeroId = opening.HostParticipantId, Round = _tournament.RoundIndex, WinnerId = winnerId,
+                PrizeId = opening.PrizeId ?? string.Empty, PrizeName = string.Empty,
+                Names = Enumerable.Range(1, opening.Participants.Length).Select(_tournament.Name).ToArray(),
+                Portraits = _portraits, Rounds = _tournament.DescribeRounds(),
+                WinnerBody = winner?.Body, WinnerArmor = NetworkCode(winner?.ArmorCode), WinnerFemale = winner?.IsFemale == true
+            };
+        }
+
         internal CoopTournamentMenuState CreateMenu(NetworkCommunicator peer)
         {
             bool host = IsHost(peer);
@@ -334,7 +522,15 @@ namespace CoopSpectator.MissionBehaviors
                 OpeningId = OpeningId,
                 Match = _tournament.MatchNumber,
                 CanManage = host,
-                CanClose = _publishResult == null && host && complete,
+                CanClose = host && complete && (_publishResult == null || _resultPending),
+                CanSkip = host && _failure == null && !complete && !_tournament.Running && !_tournament.HeroInCurrentMatch,
+                CanLeave = host && _failure == null && !complete && !_tournament.Running,
+                Bet = !host || complete ? null : new CoopTournamentBetState
+                {
+                    Odd = _tournament.BetOdd, Betted = _tournament.Betted, Expected = _tournament.Expected,
+                    Gold = _tournament.Opening.HeroGold - _tournament.Betted, Maximum = _tournament.MaximumBetNow,
+                    CanBet = _tournament.CanBet
+                },
                 Running = _failure == null && _tournament.Running,
                 Complete = complete,
                 Bracket = _tournament.DescribeBracket(),
@@ -342,8 +538,58 @@ namespace CoopSpectator.MissionBehaviors
                     "Round " + (_tournament.RoundIndex + 1) + " · Match " + _tournament.MatchNumber),
                 Selected = seat != 0 ? _tournament.Name(seat) : string.Empty,
                 FreeSeats = complete ? Array.Empty<int>() : Enumerable.Range(0, _tournament.CurrentMatch.Teams.Length)
-                    .Select(_tournament.FreeSeats).ToArray()
+                    .Select(_tournament.FreeSeats).ToArray(),
+                Seats = complete ? Array.Empty<CoopTournamentSeatState>() : _tournament.DescribeSeats(peer.Index, host),
+                Screen = CreateScreen(),
+                Fighters = _fighters.Where(fighter => fighter.Key.IsActive())
+                    .Select(fighter => new CoopTournamentFighterName { Agent = fighter.Key.Index, Name = _tournament.Name(fighter.Value) })
+                    .ToArray()
             };
+        }
+
+        internal CoopTournamentAudienceState CreateAudience()
+        {
+            CoopTournamentOpening opening = _tournament.Opening;
+            if (opening.Audience == null || opening.Audience.Length == 0)
+                return null;
+            if (_audienceSeed == 0)
+                _audienceSeed = MBRandom.RandomInt(1, int.MaxValue);
+            return new CoopTournamentAudienceState
+            {
+                Seed = _audienceSeed,
+                Color1 = opening.AudienceColor1,
+                Color2 = opening.AudienceColor2,
+                Looks = opening.Audience.Select(look => new CoopTournamentAudienceLookState
+                {
+                    Body = look.Body, Female = look.IsFemale, Armor = NetworkCode(look.ArmorCode), Weight = look.Weight
+                }).ToArray()
+            };
+        }
+
+        // Campaign item ids are unknown to the multiplayer game; both sides load
+        // the same items under mirror ids. Unresolvable items are reported once.
+        private string NetworkCode(string code)
+        {
+            if (string.IsNullOrEmpty(code))
+                return code;
+            if (_networkCodes.TryGetValue(code, out string cached))
+                return cached;
+            string[] parts = code.Split('+');
+            for (int index = 0; index < parts.Length; index++)
+            {
+                string part = parts[index];
+                int first = part.IndexOf('-'), last = part.LastIndexOf('-');
+                if (first < 0 || last <= first)
+                    continue;
+                string id = part.Substring(first + 1, last - first - 1);
+                if (id.Length == 0 || id[0] == '@' || MBObjectManager.Instance.GetObject<ItemObject>(id) != null)
+                    continue;
+                if (ExactCampaignRuntimeItemRegistry.TryResolvePreloadedMirrorItem(id, out string mirror, out string reason))
+                    parts[index] = part.Substring(0, first + 1) + mirror + part.Substring(last);
+                else if (_missingItems.Add(id))
+                    ModLogger.Warn("Tournament arena: item has no network counterpart. " + reason);
+            }
+            return _networkCodes[code] = string.Join("+", parts);
         }
 
         private void PublishMenu() => Mission.GetMissionBehavior<CoopTournamentMenuNetwork>()?.PublishMenu();

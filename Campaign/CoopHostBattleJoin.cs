@@ -23,6 +23,7 @@ namespace CoopSpectator.Campaign
         private Task _login, _list, _join;
         private bool _loginIssued, _joinIssued, _accepted, _release, _missionCloseIssued;
         private bool _quitIssued, _logoutIssued;
+        private double _nextTrace;
         private readonly CoopHostPendingTasks _logins = new CoopHostPendingTasks();
         private LobbyState _nativeLobby;
         private Game _nativeGame;
@@ -65,6 +66,18 @@ namespace CoopSpectator.Campaign
         internal void Tick(CoopHostBattleServerObservation server, double now)
         {
             if (_release) { TickRelease(); return; }
+            if (CoopTournamentJoinTrace.Enabled && _binding.GameType == CoopTournamentOpening.GameModeId && now >= _nextTrace)
+            {
+                _nextTrace = now + 5;
+                Mission mission = Mission.Current;
+                var menu = mission?.GetMissionBehavior<CoopTournamentMenuNetwork>();
+                CoopTournamentJoinTrace.Log("connected=" + Connected + " accepted=" + _accepted + " failure=" + (Failure ?? "none") +
+                    " isClient=" + GameNetwork.IsClient + " synchronized=" + (GameNetwork.MyPeer?.IsSynchronized == true) +
+                    " scene=" + (mission?.SceneName ?? "none") + " expectedScene=" + _binding.Scene +
+                    " missionState=" + (mission == null ? "none" : mission.CurrentState.ToString()) +
+                    " menuBehavior=" + (menu != null) + " menuOpening=" + (menu?.ClientMenu?.OpeningId ?? "none") +
+                    " expectedOpening=" + _binding.BattleInstanceId);
+            }
             if (Failure != null || Connected) return;
             if (_nativeGame != null && !ReferenceEquals(_nativeGame, Game.Current))
             { Failure = "native-game-owner-changed"; return; }

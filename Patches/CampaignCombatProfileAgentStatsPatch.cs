@@ -119,6 +119,7 @@ namespace CoopSpectator.Patches
         {
             try
             {
+                CoopMissionSpawnLogic.TryApplyCampaignFootSpeedCombatProfile(agent, agentDrivenProperties);
                 CoopMissionSpawnLogic.TryApplyDrivenSkillCombatProfile(agent, agentDrivenProperties);
             }
             catch (Exception ex)

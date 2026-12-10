@@ -1818,7 +1818,7 @@ namespace CoopSpectator.Infrastructure
     /// </summary>
     public static class CoopCampaignMapPrototypeContract
     {
-        public const int ProtocolVersion = 72;
+        public const int ProtocolVersion = 73;
         public const int HostBridgeSchemaVersion = 67;
         public const int ProtocolCompressionMaximum = 127;
         public const int MaxCatalogEntities = 2048;

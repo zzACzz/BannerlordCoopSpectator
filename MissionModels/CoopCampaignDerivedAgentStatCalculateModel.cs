@@ -65,6 +65,7 @@ namespace CoopSpectator.MissionModels
             // The dedicated runtime intentionally avoids the Harmony UpdateAgentStats
             // postfix. Apply the registered exact combat profile inside the model call
             // so native property updates remain authoritative and event-driven.
+            CoopMissionSpawnLogic.TryApplyCampaignFootSpeedCombatProfile(agent, agentDrivenProperties);
             CoopMissionSpawnLogic.TryApplyDrivenSkillCombatProfile(agent, agentDrivenProperties);
 #endif
             TryApplyCampaignEquipmentArmor(agent, agent?.SpawnEquipment, agentDrivenProperties);
@@ -490,7 +491,7 @@ namespace CoopSpectator.MissionModels
         {
             if (agent == null || spawnEquipment == null || agentDrivenProperties == null ||
                 agent.Mission == null ||
-                !MissionMultiplayerCoopBattleMode.IsBattleMapSceneName(agent.Mission.SceneName))
+                !UsesCampaignCombatRules(agent.Mission))
             {
                 return;
             }
@@ -762,7 +763,7 @@ namespace CoopSpectator.MissionModels
                 return false;
 
             Mission mission = agent.Mission;
-            if (mission == null || !MissionMultiplayerCoopBattleMode.IsBattleMapSceneName(mission.SceneName))
+            if (mission == null || !UsesCampaignCombatRules(mission))
                 return false;
 
             if (CoopMissionSpawnLogic.TryGetExactHeroCombatProfileSkillValue(
@@ -866,10 +867,29 @@ namespace CoopSpectator.MissionModels
                 " Mission=" + (agent?.Mission?.SceneName ?? "null") + ".");
         }
 
+        // A tournament arena is not a battle scene, yet its fighters carry campaign combat profiles
+        // (registered by agent index from the tournament capture), so the same rules apply there.
+        private static Mission _tournamentMission;
+
+        internal static void SetTournamentMission(Mission mission, bool active)
+        {
+            if (active)
+                _tournamentMission = mission;
+            else if (ReferenceEquals(_tournamentMission, mission))
+                _tournamentMission = null;
+        }
+
+        internal static bool UsesCampaignCombatRules(Mission mission)
+        {
+            return mission != null &&
+                (ReferenceEquals(_tournamentMission, mission) ||
+                 MissionMultiplayerCoopBattleMode.IsBattleMapSceneName(mission.SceneName));
+        }
+
         internal static bool IsActiveForMission(Mission mission)
         {
             return mission != null &&
-                MissionMultiplayerCoopBattleMode.IsBattleMapSceneName(mission.SceneName) &&
+                UsesCampaignCombatRules(mission) &&
                 MissionGameModels.Current?.AgentStatCalculateModel is CoopCampaignDerivedAgentStatCalculateModel;
         }
 
@@ -889,7 +909,7 @@ namespace CoopSpectator.MissionModels
                 return false;
 
             Mission mission = agent.Mission;
-            if (mission == null || !MissionMultiplayerCoopBattleMode.IsBattleMapSceneName(mission.SceneName))
+            if (mission == null || !UsesCampaignCombatRules(mission))
                 return false;
 
             if (IsExactSiegeBallistaProjectileWeapon(mission, weapon))
@@ -1128,7 +1148,7 @@ namespace CoopSpectator.MissionModels
                 return;
 
             Mission mission = agent.Mission;
-            if (mission == null || !MissionMultiplayerCoopBattleMode.IsBattleMapSceneName(mission.SceneName))
+            if (mission == null || !UsesCampaignCombatRules(mission))
                 return;
 
             bool applied = false;
@@ -1271,7 +1291,7 @@ namespace CoopSpectator.MissionModels
                 return;
 
             Mission mission = agent.Mission;
-            if (mission == null || !MissionMultiplayerCoopBattleMode.IsBattleMapSceneName(mission.SceneName))
+            if (mission == null || !UsesCampaignCombatRules(mission))
                 return;
 
             MissionEquipment equipment = agent.Equipment;
@@ -1401,7 +1421,7 @@ namespace CoopSpectator.MissionModels
                 return;
 
             Mission mission = agent.Mission;
-            if (mission == null || !MissionMultiplayerCoopBattleMode.IsBattleMapSceneName(mission.SceneName))
+            if (mission == null || !UsesCampaignCombatRules(mission))
                 return;
 
             if (agent.IsMount)
@@ -1765,7 +1785,7 @@ namespace CoopSpectator.MissionModels
                 return;
 
             Mission mission = agent.Mission;
-            if (mission == null || !MissionMultiplayerCoopBattleMode.IsBattleMapSceneName(mission.SceneName))
+            if (mission == null || !UsesCampaignCombatRules(mission))
                 return;
 
             MissionEquipment equipment = agent.Equipment;
@@ -1828,7 +1848,7 @@ namespace CoopSpectator.MissionModels
                 return false;
 
             Mission mission = agent.Mission;
-            if (mission == null || !MissionMultiplayerCoopBattleMode.IsBattleMapSceneName(mission.SceneName))
+            if (mission == null || !UsesCampaignCombatRules(mission))
                 return false;
 
             MissionEquipment equipment = agent.Equipment;

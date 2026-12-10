@@ -57,6 +57,9 @@ namespace CoopSpectator.Campaign
             return true;
         }
 
+        internal bool IsHeldFor(object campaign) =>
+            _frame != null && campaign != null && ReferenceEquals(_campaign, campaign);
+
         internal void Reset()
         {
             _campaign = null;

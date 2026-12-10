@@ -202,6 +202,18 @@ internal static class MenuPresentationTests
             !capture.Contains("new EncounterMenuOverlayVM("), "capture reads existing native overlay (source wiring)");
         Check(menuVm.Contains("CoopCampaignVisualItemResolver.TryResolveImage(objects, _itemId, out var item)"),
             "plunder image uses component-aware preloaded resource admission (source wiring)");
+        string resolver = File.ReadAllText(Path.Combine(root, "Infrastructure", "CoopCampaignVisualItemResolver.cs"));
+        Check(resolver.Contains("candidate.ItemComponent != null || candidate.ItemType == ItemObject.ItemTypeEnum.Goods"),
+            "component-less trade goods keep their plunder icon (source wiring)");
+        Check(CoopCampaignMapPartyPose.ResolvePeerAppearanceRevision(true, 12, 9) == 12 &&
+            CoopCampaignMapPartyPose.ResolvePeerAppearanceRevision(false, -1, 9) == 9 &&
+            CoopCampaignMapPartyPose.ResolvePeerAppearanceRevision(false, 12, -1) == -1 &&
+            CoopCampaignMapPartyPose.ResolvePeerAppearanceRevision(true, -1, 9) == -1,
+            "poses follow the peer's applied catalog during a transfer in flight");
+        string poses = File.ReadAllText(Path.Combine(root, "Mission", "CoopCampaignMapPrototypeNetworkController.PartyPoses.cs"));
+        Check(poses.Contains("forwarded.Pose.AppearanceRevision = peerRevision") &&
+            !poses.Contains("transfer.AppliedRevision != _networkCatalogRevision"),
+            "pose broadcast is not gated on the newest catalog revision (source wiring)");
         Console.WriteLine("Menu presentation checks passed: " + _checks);
     }
 

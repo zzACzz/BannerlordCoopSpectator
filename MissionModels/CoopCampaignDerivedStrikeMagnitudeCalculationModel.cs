@@ -611,8 +611,7 @@ namespace CoopSpectator.MissionModels
         private static bool ShouldUseSandboxArmorFormula()
         {
             Mission mission = Mission.Current;
-            return mission != null &&
-                MissionMultiplayerCoopBattleMode.IsBattleMapSceneName(mission.SceneName);
+            return CoopCampaignDerivedAgentStatCalculateModel.UsesCampaignCombatRules(mission);
         }
 
         private float ComputeSandboxRawDamage(

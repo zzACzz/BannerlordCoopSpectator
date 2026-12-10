@@ -529,7 +529,7 @@ namespace CoopSpectator.MissionModels
         internal static bool IsActiveForMission(Mission mission)
         {
             return mission != null &&
-                   MissionMultiplayerCoopBattleMode.IsBattleMapSceneName(mission.SceneName) &&
+                   CoopCampaignDerivedAgentStatCalculateModel.UsesCampaignCombatRules(mission) &&
                    MissionGameModels.Current?.AgentApplyDamageModel is CoopCampaignDerivedAgentApplyDamageModel;
         }
 
@@ -540,7 +540,7 @@ namespace CoopSpectator.MissionModels
                 attackInformation.VictimAgent?.Mission ??
                 Mission.Current;
             return mission != null &&
-                MissionMultiplayerCoopBattleMode.IsBattleMapSceneName(mission.SceneName);
+                CoopCampaignDerivedAgentStatCalculateModel.UsesCampaignCombatRules(mission);
         }
 
         private bool TryApplyExactPersonalDamageAmplifications(
@@ -566,7 +566,7 @@ namespace CoopSpectator.MissionModels
                 return false;
 
             Mission mission = attackerAgent.Mission;
-            if (mission == null || !MissionMultiplayerCoopBattleMode.IsBattleMapSceneName(mission.SceneName))
+            if (mission == null || !CoopCampaignDerivedAgentStatCalculateModel.UsesCampaignCombatRules(mission))
                 return false;
 
             SkillObject relevantSkill = ResolveRelevantSkill(weapon);

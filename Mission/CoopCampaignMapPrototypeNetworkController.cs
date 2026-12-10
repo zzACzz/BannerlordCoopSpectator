@@ -1545,12 +1545,15 @@ namespace CoopSpectator.MissionBehaviors
                 return;
             }
 
+            int priorApplied = existing == null ? -1 :
+                CoopCampaignMapPartyPose.ResolvePeerAppearanceRevision(
+                    existing.IsCompleted, existing.AppliedRevision, existing.PriorAppliedRevision);
             _serverCatalogTransportByPeer[peer.Index] =
                 new ServerCatalogTransportState(
                     peer.Index,
                     _catalogTransferId,
                     _preparedCatalogRevision,
-                    _preparedCatalogPayload);
+                    _preparedCatalogPayload) { PriorAppliedRevision = priorApplied };
         }
 
         private void TickServerCatalogTransports()
@@ -1998,6 +2001,9 @@ namespace CoopSpectator.MissionBehaviors
             public int Revision { get; }
 
             public int AppliedRevision { get; private set; } = -1;
+
+            // Catalog revision the peer had applied before this transfer began.
+            public int PriorAppliedRevision { get; set; } = -1;
 
             public CoopCampaignMapCatalogChunkedPayload Payload { get; }
 

@@ -4379,6 +4379,8 @@ namespace CoopSpectator.MissionBehaviors
             public int SkillRoguery { get; set; }
             public int BaseHitPoints { get; set; }
             public List<string> PerkIds { get; set; } = new List<string>();
+            // Tournament arenas: foot speed follows the campaign Athletics formula instead of the network class.
+            public bool UsesCampaignFootSpeed { get; set; }
             public int PerkMeleeCount { get; set; }
             public int PerkRangedCount { get; set; }
             public int PerkAthleticsCount { get; set; }
@@ -25841,6 +25843,66 @@ namespace CoopSpectator.MissionBehaviors
             QueueMaterializedCombatProfilePropertyRefresh(agent);
         }
 
+        // Tournament arenas have no battle snapshot: the profile is built from the tournament capture
+        // and keyed by agent index only, on the server for every fighter and on a client for its own.
+        internal static void RegisterTournamentCombatProfile(Agent agent, RosterEntryState entryState)
+        {
+            if (agent?.Mission == null || entryState == null)
+                return;
+
+            RegisterMaterializedCombatProfile(agent, entryState);
+            if (_materializedCombatProfilesByAgentIndex.TryGetValue(agent.Index, out MaterializedCombatProfileRuntimeState profile))
+                profile.UsesCampaignFootSpeed = true;
+
+            if (entryState.BaseHitPoints > 0)
+            {
+                // Fighters enter the arena at full campaign health; a client only learns the limit for its HUD.
+                agent.HealthLimit = entryState.BaseHitPoints;
+                if (GameNetwork.IsServer)
+                    SetMaterializedInitialAgentHealthWithNetworkSync(agent, entryState.BaseHitPoints);
+            }
+
+            // The battle refresh queue is drained only by battle missions, so refresh here.
+            agent.UpdateAgentProperties();
+            Agent mountAgent = agent.MountAgent;
+            if (mountAgent != null && mountAgent.IsActive())
+                mountAgent.UpdateAgentProperties();
+        }
+
+        internal static void ForgetTournamentCombatProfile(Mission mission, int agentIndex)
+        {
+            if (mission != null && ReferenceEquals(_lastMaterializedCombatProfileMission, mission))
+                _materializedCombatProfilesByAgentIndex.TryRemove(agentIndex, out _);
+        }
+
+        // Campaign formula (SandboxAgentStatCalculateModel): top speed and acceleration on foot come from
+        // Athletics and carried weight. Runs before the scaling layer so its attribute and perk factors still apply.
+        public static bool TryApplyCampaignFootSpeedCombatProfile(Agent agent, AgentDrivenProperties agentDrivenProperties)
+        {
+            if (agent == null || agentDrivenProperties == null || !agent.IsHuman || agent.Mission == null)
+                return false;
+
+            EnsureMaterializedCombatProfileMission(agent.Mission);
+            if (!_materializedCombatProfilesByAgentIndex.TryGetValue(agent.Index, out MaterializedCombatProfileRuntimeState profile) ||
+                !profile.UsesCampaignFootSpeed)
+            {
+                return false;
+            }
+
+            float bodyWeight = agent.Monster?.Weight ?? 0;
+            if (bodyWeight <= 0f)
+                return false;
+
+            int athletics = Math.Max(0, profile.SkillAthletics);
+            float encumbrance = Math.Max(0f, agentDrivenProperties.ArmorEncumbrance) + Math.Max(0f, agentDrivenProperties.WeaponsEncumbrance);
+            float topSpeed = 0.7f * (1f + 0.001f * athletics);
+            float weightPenalty = Math.Max(0f, 0.2f * (1f - 0.001f * athletics)) * encumbrance / bodyWeight;
+            agentDrivenProperties.MaxSpeedMultiplier = Math.Max(0f, Math.Min(0.7f * 1.3f, topSpeed - weightPenalty));
+            agentDrivenProperties.TopSpeedReachDuration =
+                2.5f + Math.Max(5f - (1f + athletics * 0.01f), 1f) / 3.5f - Math.Min(bodyWeight / (bodyWeight + encumbrance), 0.8f);
+            return true;
+        }
+
         private static void RegisterMaterializedBattleResultEntry(Agent agent, RosterEntryState entryState, BattleSideEnum side)
         {
             if (agent?.Mission == null || entryState == null || string.IsNullOrWhiteSpace(entryState.EntryId))
@@ -45253,7 +45315,9 @@ namespace CoopSpectator.MissionBehaviors
                     mission.TakeControlOfAgent(spawnedAgent);
                     missionPeer.ControlledAgent = spawnedAgent;
                     missionPeer.FollowedAgent = spawnedAgent;
-                    peer.ControlledAgent = spawnedAgent;
+                    // The spawn already bound the agent; a second native assignment of the same agent unbinds the peer.
+                    if (!ReferenceEquals(peer.ControlledAgent, spawnedAgent))
+                        peer.ControlledAgent = spawnedAgent;
                     spawnedAgent.MissionPeer = missionPeer;
                     bool runtimeExactCharacter = ExactCampaignRuntimeObjectRegistry.IsRuntimeCharacter(spawnedAgent.Character as BasicCharacterObject);
                     bool forceInitialWieldAfterSpawn = !usingExactSnapshotSpawnEquipment;

@@ -19,6 +19,15 @@ namespace CoopSpectator.Infrastructure
             IsValid() && AppearanceRevision == revision && hasHuman &&
             (Mount != null) == hasMount && (Caravan != null) == hasCaravan;
 
+        // A peer keeps rendering its last applied catalog while a newer full
+        // transfer is still in flight; poses stay bound to that applied revision
+        // instead of pausing for the whole transfer. -1: nothing applied yet.
+        public static int ResolvePeerAppearanceRevision(bool transferCompleted, int appliedRevision, int priorAppliedRevision)
+        {
+            int revision = transferCompleted ? appliedRevision : priorAppliedRevision;
+            return revision < 0 ? -1 : revision;
+        }
+
         public CoopCampaignMapPartyPose Clone() => new CoopCampaignMapPartyPose {
             AppearanceRevision = AppearanceRevision,
             TimeScale = TimeScale,

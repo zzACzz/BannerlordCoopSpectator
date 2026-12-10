@@ -60,9 +60,19 @@ namespace CoopSpectator.Campaign
                 var campaign = TaleWorlds.CampaignSystem.Campaign.Current;
                 var screen = MapScreen.Instance;
                 if (campaign == null || screen == null ||
-                    Mission.Current != null || !(Game.Current?.GameStateManager?.ActiveState is MapState) ||
-                    campaign.ConversationManager?.IsConversationInProgress == true)
-                { CoopCampaignAutoBattleCapture.Reset(); return true; }
+                    Mission.Current != null || !(Game.Current?.GameStateManager?.ActiveState is MapState))
+                { CoopCampaignAutoBattleCapture.Reset(); CoopCampaignBarterCapture.Reset(); return true; }
+                if (campaign.ConversationManager?.IsConversationInProgress == true)
+                {
+                    // The dialogue itself is published inactive while the native
+                    // barter panel owns the host's map UI; mirror that panel.
+                    CoopCampaignAutoBattleCapture.Reset();
+                    if (!CoopCampaignBarterCapture.TryCapture(session, out var barter, out reason)) return false;
+                    if (barter == null) return true;
+                    var barterMenu = new CoopCampaignMapMenuPresentation { MenuId = "barter:" + barter.WindowId, Barter = barter };
+                    return barterMenu.TrySnapshot(out snapshot);
+                }
+                CoopCampaignBarterCapture.Reset();
                 if (!CoopCampaignAutoBattleCapture.TryCapture(session, out var simulation, out reason)) return false;
                 if (simulation != null)
                 {

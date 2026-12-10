@@ -22,6 +22,8 @@ internal static class Program
             CraftedVisualResourceTests.Run();
             SettlementMenuTests.Run();
             AutoBattlePresentationTests.Run();
+            BarterPresentationTests.Run();
+            TournamentScreenTests.Run();
             PartyAnimationTests.Run();
             SiegeTentTests.Run();
             SiegeOverlayTests.Run();
@@ -187,7 +189,7 @@ internal static class Program
     private static void ValidateProtocolVersion()
     {
         Assert(
-            CoopCampaignMapPrototypeContract.ProtocolVersion == 72 &&
+            CoopCampaignMapPrototypeContract.ProtocolVersion == 73 &&
             CoopCampaignMapPrototypeContract.HostBridgeSchemaVersion == 67 &&
             CoopCampaignMapCatalogBinarySerializer.SchemaVersion == 10,
             "Content-aware map replication requires coherent protocol/bridge/catalog schema 72/67/10.");

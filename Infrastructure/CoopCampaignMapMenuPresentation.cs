@@ -182,6 +182,7 @@ namespace CoopSpectator.Infrastructure
         public CoopCampaignMapSiegeOverlay SiegeOverlay { get; set; }
         public CoopCampaignAftermathPresentation Aftermath { get; set; }
         public CoopCampaignAutoBattlePresentation AutoBattle { get; set; }
+        public CoopCampaignBarterPresentation Barter { get; set; }
         public List<CoopCampaignMapMenuOption> Options { get; set; } = new List<CoopCampaignMapMenuOption>();
         public List<CoopCampaignMapMenuProgress> ProgressItems { get; set; } = new List<CoopCampaignMapMenuProgress>();
         public List<CoopCampaignMapMenuPlunder> PlunderItems { get; set; } = new List<CoopCampaignMapMenuPlunder>();
@@ -202,6 +203,9 @@ namespace CoopSpectator.Infrastructure
             if (AutoBattle != null && (!AutoBattle.IsValid() || Aftermath != null || IsEncounterMenu || IsInSiegeMode ||
                 Encounter != null || SettlementOverlay != null || SiegeOverlay != null || Options.Count != 0 || ProgressItems.Count != 0 || PlunderItems.Count != 0 ||
                 MenuId != "autobattle:" + AutoBattle.WindowId)) return false;
+            if (Barter != null && (!Barter.IsValid() || Aftermath != null || AutoBattle != null || IsEncounterMenu || IsInSiegeMode ||
+                Encounter != null || SettlementOverlay != null || SiegeOverlay != null || Options.Count != 0 || ProgressItems.Count != 0 || PlunderItems.Count != 0 ||
+                MenuId != "barter:" + Barter.WindowId)) return false;
             var tooltipIds = new HashSet<string>(StringComparer.Ordinal);
             foreach (var loot in PlunderItems)
             {
@@ -239,6 +243,7 @@ namespace CoopSpectator.Infrastructure
             var copy = (CoopCampaignMapMenuPresentation)MemberwiseClone();
             copy.Aftermath = Aftermath?.Clone();
             copy.AutoBattle = AutoBattle?.Clone();
+            copy.Barter = Barter?.Clone();
             copy.SettlementOverlay = SettlementOverlay?.Clone();
             if (SiegeOverlay != null)
             {

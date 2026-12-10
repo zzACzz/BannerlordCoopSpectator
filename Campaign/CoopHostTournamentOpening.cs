@@ -9,6 +9,7 @@ using HarmonyLib;
 using Newtonsoft.Json;
 using TaleWorlds.CampaignSystem;
 using TaleWorlds.CampaignSystem.Actions;
+using TaleWorlds.CampaignSystem.CharacterDevelopment;
 using TaleWorlds.CampaignSystem.GameMenus;
 using TaleWorlds.CampaignSystem.Settlements.Locations;
 using TaleWorlds.CampaignSystem.Settlements;
@@ -165,12 +166,72 @@ namespace CoopSpectator.Campaign
                 CultureId = settlement.Culture.StringId,
                 PrizeId = game.Prize?.StringId,
                 CreationTicks = CreationTicks(game),
-                HostSteamId = platformId.Id2
+                HostSteamId = platformId.Id2,
+                HeroGold = Math.Max(0, Hero.MainHero.Gold),
+                // Native TournamentBehavior.GetMaximumBet.
+                MaximumBet = Math.Min(CoopTournamentOpening.MaximumBetLimit, 150 * (Hero.MainHero.GetPerkValue(
+                    TaleWorlds.CampaignSystem.CharacterDevelopment.DefaultPerks.Roguery.DeepPockets)
+                    ? (int)TaleWorlds.CampaignSystem.CharacterDevelopment.DefaultPerks.Roguery.DeepPockets.PrimaryBonus : 1))
             };
             CopyBracket(rounds, settlement.Culture, opening);
+            CaptureAudience(settlement, opening);
             if (!opening.CanOpenArena())
                 throw new InvalidDataException("Native tournament opening did not match the supported bracket.");
             return opening;
+        }
+
+        // Same townsfolk types and weights as the native MissionAudienceHandler. The stands are
+        // decoration: a failed capture leaves them empty and never blocks the tournament.
+        private static void CaptureAudience(Settlement settlement, CoopTournamentOpening opening)
+        {
+            const int variantsPerType = 3;
+            try
+            {
+                CultureObject culture = settlement.Culture;
+                var looks = new List<CoopTournamentAudienceLook>();
+                void Add(CharacterObject character, float weight)
+                {
+                    if (character == null)
+                        return;
+                    // The native audience spawns with battle-type sets, which for townsfolk are their clothes.
+                    Equipment[] sets = character.BattleEquipments.Where(set => set != null && !set.IsEmpty()).ToArray();
+                    if (sets.Length == 0)
+                        sets = character.CivilianEquipments.Where(set => set != null && !set.IsEmpty()).ToArray();
+                    for (int variant = 0; variant < variantsPerType; variant++)
+                    {
+                        Equipment source = sets.Length == 0 ? character.Equipment : sets[variant % sets.Length];
+                        var clothes = new Equipment();
+                        for (EquipmentIndex slot = EquipmentIndex.ArmorItemBeginSlot; slot < EquipmentIndex.ArmorItemEndSlot; slot++)
+                            clothes[slot] = source[slot];
+                        looks.Add(new CoopTournamentAudienceLook
+                        {
+                            Body = character.GetBodyProperties(source, looks.Count + 1).ToString(),
+                            IsFemale = character.IsFemale,
+                            ArmorCode = clothes.CalculateEquipmentCode(),
+                            Weight = weight / variantsPerType
+                        });
+                    }
+                }
+                Add(culture.Townswoman, 0.2f);
+                Add(culture.Townsman, 0.2f);
+                Add(culture.Armorer, 0.1f);
+                Add(culture.Merchant, 0.1f);
+                Add(culture.Musician, 0.1f);
+                Add(culture.Weaponsmith, 0.1f);
+                Add(culture.RansomBroker, 0.1f);
+                Add(culture.Barber, 0.05f);
+                Add(culture.FemaleDancer, 0.05f);
+                opening.Audience = looks.Take(CoopTournamentOpening.MaximumAudienceLooks).ToArray();
+                opening.AudienceColor1 = settlement.MapFaction?.Color ?? 0xFFFFFFFF;
+                opening.AudienceColor2 = settlement.MapFaction?.Color2 ?? 0xFFFFFFFF;
+                if (!opening.HasBoundedAudience())
+                    opening.Audience = null;
+            }
+            catch (Exception ex)
+            {
+                opening.Audience = null;
+                ModLogger.Error("CoopHostTournamentOpening: arena audience capture failed.", ex);
+            }
         }
 
         private static long CreationTicks(TournamentGame game) =>
@@ -200,11 +261,22 @@ namespace CoopSpectator.Campaign
                 participants.Add(character);
             }
             var winner = participants[result.WinnerId - 1];
+            if (!result.TryValidate(opening, out _, out int stake, out int payout))
+                throw new InvalidOperationException("The tournament result no longer matches the protected opening.");
             beginApply();
             GameMenu.SwitchToMenu("town");
             manager.OnPlayerJoinTournament(game.GetType(), settlement);
+            // Bets follow the native order: the stake leaves the hero when placed,
+            // goes to the town when the hero is eliminated, and the winnings are paid on victory.
+            stake = Math.Min(stake, Math.Max(0, Hero.MainHero.Gold));
+            if (stake > 0)
+                GiveGoldAction.ApplyBetweenCharacters(Hero.MainHero, null, stake, true);
             if (hostEliminatedRound.HasValue)
+            {
+                if (stake > 0)
+                    GiveGoldAction.ApplyForCharacterToSettlement(null, settlement, stake, false);
                 CampaignEventDispatcher.Instance.OnPlayerEliminatedFromTournament(hostEliminatedRound.Value, settlement.Town);
+            }
             if (winner.IsHero)
             {
                 Hero hero = winner.HeroObject;
@@ -212,6 +284,9 @@ namespace CoopSpectator.Campaign
                 {
                     if (hero.MapFaction?.IsKingdomFaction == true && hero.MapFaction.Leader != hero)
                         GainKingdomInfluenceAction.ApplyForDefault(hero, 1f);
+                    // Unconditional within the campaign branch, as in the native OnPlayerWinTournament.
+                    if (payout > 0 && stake > 0)
+                        GiveGoldAction.ApplyBetweenCharacters(null, hero, payout, false);
                     manager.OnPlayerWinTournament(game.GetType());
                 }
                 manager.GivePrizeToWinner(game, hero, true);
@@ -222,12 +297,39 @@ namespace CoopSpectator.Campaign
                 throw new InvalidOperationException("The campaign did not record the tournament result.");
         }
 
+        // Skills whose perks can matter in an arena fight; the rest only add bytes to the capture.
+        private static readonly HashSet<string> ArenaPerkSkills = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "OneHanded", "TwoHanded", "Polearm", "Bow", "Crossbow", "Throwing", "Riding", "Athletics", "Roguery", "Medicine"
+        };
+
+        private static void CaptureCombatProfile(CharacterObject character, CoopTournamentParticipant target)
+        {
+            int Bounded(int value) => Math.Max(0, Math.Min(4096, value));
+            Hero hero = character.HeroObject;
+            target.IsHero = hero != null;
+            target.Athletics = Bounded(character.GetSkillValue(DefaultSkills.Athletics));
+            target.HitPoints = Bounded(character.MaxHitPoints());
+            if (hero == null)
+                return;
+            target.Vigor = Bounded(hero.GetAttributeValue(DefaultCharacterAttributes.Vigor));
+            target.Control = Bounded(hero.GetAttributeValue(DefaultCharacterAttributes.Control));
+            target.Endurance = Bounded(hero.GetAttributeValue(DefaultCharacterAttributes.Endurance));
+            target.PerkIds = PerkObject.All
+                .Where(perk => perk?.Skill != null && ArenaPerkSkills.Contains(perk.Skill.StringId) && hero.GetPerkValue(perk))
+                .Select(perk => perk.StringId)
+                .Where(id => !string.IsNullOrWhiteSpace(id) && id.Length <= 64)
+                .Take(CoopTournamentOpening.MaximumPerks).ToArray();
+        }
+
         private static void CopyBracket(TournamentRound[] rounds, CultureObject culture, CoopTournamentOpening opening)
         {
             TournamentParticipant[] participants = rounds[0].Matches
                 .SelectMany(match => match.Participants).ToArray();
             var participantIds = new Dictionary<TournamentParticipant, int>();
             opening.Participants = new CoopTournamentParticipant[participants.Length];
+            var leaderboard = TaleWorlds.CampaignSystem.Campaign.Current.TournamentManager.GetLeaderboard();
+            opening.LeaderboardMax = Math.Min(100000, leaderboard.Count == 0 ? 0 : Math.Max(0, leaderboard.Max(entry => entry.Value)));
             for (int index = 0; index < participants.Length; index++)
             {
                 TournamentParticipant participant = participants[index];
@@ -249,8 +351,19 @@ namespace CoopSpectator.Campaign
                     Name = character.Name.ToString(),
                     Body = character.GetBodyProperties(character.Equipment, id).ToString(),
                     IsFemale = character.IsFemale,
-                    ArmorCode = armor.CalculateEquipmentCode()
+                    ArmorCode = armor.CalculateEquipmentCode(),
+                    Level = Math.Max(0, Math.Min(4096, character.Level)),
+                    LeaderboardWins = !character.IsHero ? 0 : Math.Max(0, Math.Min(opening.LeaderboardMax,
+                        leaderboard.Where(entry => entry.Key == character.HeroObject).Select(entry => entry.Value).LastOrDefault())),
+                    Skills = CoopTournamentOpening.SkillIds.Select(skill =>
+                    {
+                        SkillObject found = MBObjectManager.Instance.GetObject<SkillObject>(skill);
+                        if (found == null)
+                            throw new InvalidDataException("A combat skill is missing from the campaign.");
+                        return Math.Max(0, Math.Min(4096, character.GetSkillValue(found)));
+                    }).ToArray()
                 };
+                CaptureCombatProfile(character, opening.Participants[index]);
             }
 
             var random = new Random(Guid.ParseExact(opening.OpeningId, "N").GetHashCode());

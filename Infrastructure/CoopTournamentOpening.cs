@@ -6,7 +6,7 @@ namespace CoopSpectator.Infrastructure
 {
     internal sealed class CoopTournamentOpening
     {
-        public const int Version = 2;
+        public const int Version = 4;
         public const int ParticipantCount = 16;
         public const int RoundCount = 4;
         public const int MaxBytes = 64 * 1024;
@@ -23,8 +23,16 @@ namespace CoopSpectator.Infrastructure
         public long? CreationTicks { get; set; }
         public int HostParticipantId { get; set; }
         public ulong HostSteamId { get; set; }
+        // Bet inputs (native TournamentBehavior.CalculateBet / GetMaximumBet).
+        public int LeaderboardMax { get; set; }
+        public int MaximumBet { get; set; }
+        public int HeroGold { get; set; }
         public CoopTournamentParticipant[] Participants { get; set; }
         public CoopTournamentMatch[][] Rounds { get; set; }
+        // Townsfolk of the settlement for the arena stands. Absent in older captures: the stands then stay empty.
+        public CoopTournamentAudienceLook[] Audience { get; set; }
+        public uint AudienceColor1 { get; set; }
+        public uint AudienceColor2 { get; set; }
 
         internal string BattleId => BattleIdFor(OpeningId);
         internal string ResultId => ResultIdFor(OpeningId);
@@ -88,10 +96,25 @@ namespace CoopSpectator.Infrastructure
             return openingParticipants.Count == ParticipantCount;
         }
 
+        internal const int MaximumBetLimit = 65535;
+        internal const int MaximumPerks = 192;
+        internal const int MaximumAudienceLooks = 36;
+
+        internal bool HasBoundedAudience() =>
+            Audience == null || Audience.Length <= MaximumAudienceLooks && Audience.All(look =>
+                look != null && !string.IsNullOrWhiteSpace(look.Body) && look.Body.Length <= 1024 &&
+                look.ArmorCode != null && look.ArmorCode.Length <= 1024 && look.Weight > 0f && look.Weight <= 1f);
+        internal static readonly string[] SkillIds = { "OneHanded", "TwoHanded", "Polearm", "Bow", "Crossbow", "Throwing", "Riding" };
+
         public bool CanOpenArena() =>
-            IsValid() && HostSteamId != 0 && IsBoundedText(CultureId) &&
+            IsValid() && HostSteamId != 0 && IsBoundedText(CultureId) && HasBoundedAudience() &&
+            LeaderboardMax >= 0 && LeaderboardMax <= 100000 && MaximumBet >= 0 && MaximumBet <= MaximumBetLimit && HeroGold >= 0 &&
+            Participants.All(participant => participant.Level >= 0 && participant.Level <= 4096 &&
+                participant.LeaderboardWins >= 0 && participant.LeaderboardWins <= LeaderboardMax) &&
             Participants.All(participant => !string.IsNullOrWhiteSpace(participant.Body) && participant.Body.Length <= 1024 &&
-                participant.ArmorCode != null && participant.ArmorCode.Length <= 1024) &&
+                participant.ArmorCode != null && participant.ArmorCode.Length <= 1024 &&
+                participant.Skills?.Length == SkillIds.Length && participant.Skills.All(value => value >= 0 && value <= 4096) &&
+                participant.HasBoundedCombatProfile()) &&
             Rounds.SelectMany(matches => matches).All(match =>
                 match.WeaponCodes?.Length == match.Teams[0].Capacity &&
                 match.WeaponCodes.All(code => !string.IsNullOrWhiteSpace(code) && code.Length <= 1024));
@@ -132,6 +155,15 @@ namespace CoopSpectator.Infrastructure
             !string.IsNullOrWhiteSpace(value) && value.Length <= 256;
     }
 
+    internal sealed class CoopTournamentAudienceLook
+    {
+        public string Body { get; set; }
+        public bool IsFemale { get; set; }
+        public string ArmorCode { get; set; }
+        // Native MissionAudienceHandler pick weight of the townsfolk type, shared by its variants.
+        public float Weight { get; set; }
+    }
+
     internal sealed class CoopTournamentParticipant
     {
         public int Id { get; set; }
@@ -140,6 +172,25 @@ namespace CoopSpectator.Infrastructure
         public string Body { get; set; }
         public bool IsFemale { get; set; }
         public string ArmorCode { get; set; }
+        // Values of SkillIds, in that order; input of the native skipped-match simulation.
+        public int[] Skills { get; set; }
+        public int Level { get; set; }
+        public int LeaderboardWins { get; set; }
+        // Combat profile of the fighter in the arena. Absent in older captures: the arena then keeps template stats.
+        public bool IsHero { get; set; }
+        public int Athletics { get; set; }
+        public int Vigor { get; set; }
+        public int Control { get; set; }
+        public int Endurance { get; set; }
+        public int HitPoints { get; set; }
+        public string[] PerkIds { get; set; }
+
+        internal bool HasBoundedCombatProfile() =>
+            IsBounded(Athletics) && IsBounded(Vigor) && IsBounded(Control) && IsBounded(Endurance) && IsBounded(HitPoints) &&
+            (PerkIds == null || PerkIds.Length <= CoopTournamentOpening.MaximumPerks &&
+                PerkIds.All(id => !string.IsNullOrWhiteSpace(id) && id.Length <= 64));
+
+        private static bool IsBounded(int value) => value >= 0 && value <= 4096;
     }
 
     internal sealed class CoopTournamentMatch

@@ -205,6 +205,18 @@ namespace CoopSpectator.UI
         public void ExecuteSetFocused() => ExecuteCommand(nameof(ExecuteSetFocused), Array.Empty<object>());
         public void ExecuteSetUnfocused() => ExecuteCommand(nameof(ExecuteSetUnfocused), Array.Empty<object>());
         public void ExecuteClearSelectedCharacterTuple() => ExecuteCommand(nameof(ExecuteClearSelectedCharacterTuple), Array.Empty<object>());
+        // Tournament screen commands; inert unless a local handler accepts them.
+        public void ExecuteJoinTournament() => ExecuteCommand(nameof(ExecuteJoinTournament), Array.Empty<object>());
+        public void ExecuteWatchRound() => ExecuteCommand(nameof(ExecuteWatchRound), Array.Empty<object>());
+        public void ExecuteBet() => ExecuteCommand(nameof(ExecuteBet), Array.Empty<object>());
+        public void ExecuteSkipRound() => ExecuteCommand(nameof(ExecuteSkipRound), Array.Empty<object>());
+        public void ExecuteSkipAllRounds() => ExecuteCommand(nameof(ExecuteSkipAllRounds), Array.Empty<object>());
+        public void ExecuteLeave() => ExecuteCommand(nameof(ExecuteLeave), Array.Empty<object>());
+        public void ExecuteJoin() => ExecuteCommand(nameof(ExecuteJoin), Array.Empty<object>());
+        public void ExecuteSelect() => ExecuteCommand(nameof(ExecuteSelect), Array.Empty<object>());
+        public void ExecuteSpectate() => ExecuteCommand(nameof(ExecuteSpectate), Array.Empty<object>());
+        public void ExecuteShowPrizeItemTooltip() => ExecuteCommand(nameof(ExecuteShowPrizeItemTooltip), Array.Empty<object>());
+        public void ExecuteHidePrizeItemTooltip() => ExecuteCommand(nameof(ExecuteHidePrizeItemTooltip), Array.Empty<object>());
         public void ExecuteBeginHint() => ExecuteCommand(nameof(ExecuteBeginHint), Array.Empty<object>());
         public void ExecuteEndHint() => ExecuteCommand(nameof(ExecuteEndHint), Array.Empty<object>());
         public new object GetViewModelAtPath(BindingPath path, bool isList) => GetViewModelAtPath(path);

@@ -17,7 +17,10 @@ namespace CoopSpectator.Infrastructure
         internal static bool TryResolveImage(MBObjectManager manager, string id, out ItemObject item)
         {
             return TryResolveCore(manager, id, candidate =>
-                candidate != null && candidate.IsInitialized && candidate.IsReady && candidate.ItemComponent != null &&
+                candidate != null && candidate.IsInitialized && candidate.IsReady &&
+                // Plain trade goods (pottery, grain, hides, hardwood) are complete
+                // native items without any ItemComponent; only their icon is drawn.
+                (candidate.ItemComponent != null || candidate.ItemType == ItemObject.ItemTypeEnum.Goods) &&
                 (candidate.WeaponComponent == null || candidate.Weapons != null && candidate.Weapons.Count > 0 && candidate.PrimaryWeapon != null) &&
                 (candidate.HorseComponent == null || candidate.HorseComponent.Monster != null), out item);
         }
