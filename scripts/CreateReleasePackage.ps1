@@ -26,6 +26,7 @@ $distRoot = Join-Path $repoRoot "dist"
 $clientModuleSource = Join-Path $repoRoot "Module\CoopSpectator"
 $dedicatedModuleSource = Join-Path $repoRoot "Module\CoopSpectatorDedicated"
 $portableLauncher = Join-Path $repoRoot "run_mp_with_mod_from_game_root.bat"
+$warhostLauncher = Join-Path $repoRoot "Warhost.cmd"
 $clientReadmeTemplate = Join-Path $distRoot "README_CLIENT_PACKAGE.txt"
 $releaseReadmeEnTemplate = Join-Path $distRoot "README_RELEASE_EN.md"
 $releaseReadmeUaTemplate = Join-Path $distRoot "README_RELEASE_UA.md"
@@ -422,7 +423,7 @@ function Validate-GitHubReleasePayload([string]$clientRoot, [string]$hostRoot)
     Assert-PathExists $githubReadmeEnTemplate "standalone English README"
     Assert-PathExists $githubReadmeUaTemplate "standalone Ukrainian README"
 
-    Assert-ExactChildNames $clientRoot @("Modules", "run_mp_with_mod_from_game_root.bat") "GitHub client package root"
+    Assert-ExactChildNames $clientRoot @("Modules", "Warhost.cmd") "GitHub client package root"
     Assert-ExactChildNames (Join-Path $clientRoot "Modules") @("CoopSpectator") "GitHub client Modules directory"
     Assert-ExactChildNames $hostRoot @("Modules") "GitHub host package root"
     Assert-ExactChildNames (Join-Path $hostRoot "Modules") @("CoopSpectatorDedicated") "GitHub host Modules directory"
@@ -472,7 +473,7 @@ function Create-GitHubReleaseAssets
     {
         New-Item -ItemType Directory -Path (Join-Path $githubClientDir "Modules") -Force | Out-Null
         Copy-DirectoryContent $clientModuleSource (Join-Path $githubClientDir "Modules\CoopSpectator")
-        Copy-Item -LiteralPath $portableLauncher -Destination (Join-Path $githubClientDir "run_mp_with_mod_from_game_root.bat") -Force
+        Copy-Item -LiteralPath $warhostLauncher -Destination (Join-Path $githubClientDir "Warhost.cmd") -Force
 
         New-Item -ItemType Directory -Path (Join-Path $githubHostDir "Modules") -Force | Out-Null
         Copy-HostPayload (Join-Path $githubHostDir "Modules")
@@ -552,7 +553,7 @@ function Validate-NexusReleasePayload([string]$clientZip, [string]$hostZip)
 
     $documentEntries = @($documents | ForEach-Object { $_.EntryName })
     $clientExclusions = @(
-        "run_mp_with_mod_from_game_root.bat",
+        "Warhost.cmd",
         "Modules/CoopSpectator/CoopShaderCacheModeSwitch.ps1")
     $hostExclusions = @()
 
@@ -696,7 +697,7 @@ function Create-NexusReleaseAssets
     try
     {
         New-FilteredZipArchive $githubClientZip $nexusClientTempZip @(
-            "run_mp_with_mod_from_game_root.bat",
+            "Warhost.cmd",
             "Modules/CoopSpectator/CoopShaderCacheModeSwitch.ps1") $documents
         New-FilteredZipArchive $githubHostZip $nexusHostTempZip @() $documents
 

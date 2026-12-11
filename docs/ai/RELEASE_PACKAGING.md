@@ -165,8 +165,13 @@ Root entries:
 
 ```text
 Modules/CoopSpectator/...
-run_mp_with_mod_from_game_root.bat
+Warhost.cmd
 ```
+
+`Warhost.cmd` is the only supported start since v0.5.0 (it replaced
+`run_mp_with_mod_from_game_root.bat` in the GitHub client archive on 2026-12-11).
+It needs `CoopPrepareContentProfile.ps1` and `CoopShaderCacheModeSwitch.ps1`
+from the module folder.
 
 The module includes `CoopShaderCacheModeSwitch.ps1`. Standalone README and
 CHANGELOG files remain separate GitHub release assets.
@@ -206,9 +211,14 @@ README_<version>_UA.md
 The Nexus client archive must not contain:
 
 ```text
-run_mp_with_mod_from_game_root.bat
+Warhost.cmd
 Modules/CoopSpectator/CoopShaderCacheModeSwitch.ps1
 ```
+
+OPEN (2026-12-11): the Nexus rules were written for the old `.bat`. They forbid
+`.ps1` files, but the module now ships `CoopPrepareContentProfile.ps1`, which
+`Warhost.cmd` requires. Nexus archives were NOT built for v0.5.0; decide the
+Nexus layout with the user before running `NexusAssetsOnly` or `ReleaseAssetsOnly`.
 
 The launcher is distributed separately on Nexus. Removing the shader-cache
 helper does not prevent the mod from loading, but Nexus users do not receive its
