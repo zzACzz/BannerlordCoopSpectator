@@ -69,6 +69,10 @@ namespace CoopSpectator.Infrastructure
         private static int _attemptCount;
         private static DateTime _nextRetryUtc = DateTime.MinValue;
         private static string _lastSummary = "not-attempted";
+        // The host client gets a new object manager for every battle. Attempt state of the previous
+        // manager must not put the new one on retry cooldown, or a battle started within the cooldown
+        // would decode network item references against the multiplayer-only item set.
+        private static WeakReference<MBObjectManager> _attemptObjectManager;
 
         public static string LastSummary => _lastSummary;
 
@@ -87,6 +91,16 @@ namespace CoopSpectator.Infrastructure
                 {
                     _lastSummary = "object-manager-null";
                     return false;
+                }
+
+                if (_attemptObjectManager == null ||
+                    !_attemptObjectManager.TryGetTarget(out MBObjectManager attemptObjectManager) ||
+                    !ReferenceEquals(attemptObjectManager, objectManager))
+                {
+                    _attemptObjectManager = new WeakReference<MBObjectManager>(objectManager);
+                    _loaded = false;
+                    _attempted = false;
+                    _nextRetryUtc = DateTime.MinValue;
                 }
 
                 bool hadCharacterSamplesBefore = HasResolvedCharacterSamples(objectManager, out string beforeCharacterSamples);

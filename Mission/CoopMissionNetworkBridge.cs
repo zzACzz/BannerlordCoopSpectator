@@ -7093,6 +7093,7 @@ namespace CoopSpectator.MissionBehaviors
             _expectedBattleSnapshotTransmissionIdByPeer.Clear();
             _acknowledgedBattleSnapshotTransmissionIdByPeer.Clear();
             CoopBattlePeerReconnectState.Reset("CoopMissionNetworkBridge.OnRemoveBehavior");
+            CreateAgentItemReferenceSummary.Flush("CoopMissionNetworkBridge.OnRemoveBehavior");
             LateJoinPeerBootstrapGatePatch.ClearAllDeferredPeerBootstrap(
                 "CoopMissionNetworkBridge.OnRemoveBehavior");
             ClearClientBattleSnapshotApplicationState("CoopMissionNetworkBridge.OnRemoveBehavior");

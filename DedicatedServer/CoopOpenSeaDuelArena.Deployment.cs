@@ -157,6 +157,26 @@ namespace CoopSpectator.DedicatedServer
             team.ResetTactic();
         }
 
+        // Stock gives raid defenders the campaign behaviour set only off-network,
+        // while its raid defence tactic sets BehaviorNavalRaidHoldChokePoint on
+        // every host and throws on the multiplayer set.
+        private static bool RaidDefenderUsesNetworkBehaviors() =>
+            GameNetwork.IsServer && OwnedDeployment(Mission.Current)?.IsNativeRaid != true;
+
+        private static IEnumerable<CodeInstruction> AdaptRaidDefenderBehaviors(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var isServer = AccessTools.PropertyGetter(typeof(GameNetwork), nameof(GameNetwork.IsServer));
+            if (code.Count(instruction => instruction.Calls(isServer)) != 1)
+                throw new InvalidOperationException("The original raid defender behaviour selection differs.");
+            foreach (var instruction in code)
+            {
+                if (instruction.Calls(isServer))
+                    instruction.operand = AccessTools.Method(typeof(CoopOpenSeaDuelArena), nameof(RaidDefenderUsesNetworkBehaviors));
+                yield return instruction;
+            }
+        }
+
         private static CoopOpenSeaDuelArena OwnedDeployment(Mission mission)
         {
             if (!GameNetwork.IsServer || mission == null || !ReferenceEquals(mission, Mission.Current)) return null;
@@ -331,6 +351,8 @@ namespace CoopSpectator.DedicatedServer
             if (_opening.IsRaid && !_nativeRaidDeploymentPatchInstalled)
             {
                 Patch(_deployRaidShips, nameof(AllowOriginalRaidShipDeployment));
+                Patch(AccessTools.DeclaredMethod(_naval.GetType("TaleWorlds.MountAndBlade.TeamAINavalRaidDefenderComponent", true),
+                    "OnUnitAddedToFormationForTheFirstTime"), transpiler: nameof(AdaptRaidDefenderBehaviors));
                 _nativeRaidDeploymentPatchInstalled = true;
             }
             if (!_opening.IsRaid && !_nativeFleetDeploymentPatchInstalled)

@@ -67,6 +67,7 @@
     <Compile Include="CoopOpenSeaDuelArena.TroopIdentity.cs" />
     <Compile Include="CoopOpenSeaDuelArena.OarGeometry.cs" />
     <Compile Include="..\Infrastructure\CoopOpenSeaOrderRole.cs" Link="Infrastructure\CoopOpenSeaOrderRole.cs" />
+    <Compile Include="..\Infrastructure\CoopOpenSeaFleetCommand.cs" Link="Infrastructure\CoopOpenSeaFleetCommand.cs" />
     <Compile Include="CoopOpenSeaDuelCrew.cs" />
     <Compile Include="CoopOpenSeaTroopCharacter.cs" />
     <Compile Include="CoopOpenSeaTroopSupplier.cs" />

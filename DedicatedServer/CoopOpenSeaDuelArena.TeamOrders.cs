@@ -36,9 +36,8 @@ namespace CoopSpectator.DedicatedServer
         private int ResolveNavalOrderRole(Agent agent, string entry, out int[] indices)
         {
             indices = Array.Empty<int>();
-            // The stock raid controller owns the approach and landing movement, but the
-            // client still needs a phase stamp to start the battle after fighter selection.
-            if (IsNativeRaid || agent == null || _orderAuthorityFailed || !CanAcceptNavalOrders) return 0;
+            if (agent == null || _orderAuthorityFailed || !CanAcceptNavalOrders) return 0;
+            if (IsNativeRaid) return ResolveRaidOrderRole(agent, entry, out indices);
             var team = agent.Team;
             if (team == null || !ReferenceEquals(team, team.Side == BattleSideEnum.Attacker ? Mission.AttackerTeam : Mission.DefenderTeam) ||
                 !CoopMissionNetworkBridge.TryResolveAuthorizedFormationIndices(Mission, team, entry, out var allowed, out string authority))
@@ -46,23 +45,51 @@ namespace CoopSpectator.DedicatedServer
 
             int role = authority == "campaign-commander" ? 1 : authority == "delegated-captain" ? 2 : 0;
             var fleet = _fleet.Select(ship => (Ship: ship, Formation: CurrentShipFormation(ship)))
-                .Where(pair => ReferenceEquals(pair.Formation?.Team, team));
-            if (_battleStarted)
-            {
-                var delegated = fleet.Select(pair => (pair.Formation.Index,
-                    Captain: GetDeploymentCommander(pair.Ship, pair.Formation)))
-                    .Where(pair => pair.Captain != null).ToArray();
-                allowed.RemoveAll(index => delegated.Any(pair => pair.Index == index && !ReferenceEquals(pair.Captain, agent)));
-                if (role != 1)
-                {
-                    allowed.AddRange(delegated.Where(pair => ReferenceEquals(pair.Captain, agent)).Select(pair => pair.Index));
-                    if (allowed.Count > 0) role = 2;
-                }
-            }
-            if (role == 0) return 0;
-            indices = fleet.Where(pair => allowed.Contains(pair.Formation.Index)).Select(pair => pair.Formation.Index)
-                .Distinct().OrderBy(index => index).ToArray();
-            return indices.Length == 0 ? 0 : role;
+                .Where(pair => ReferenceEquals(pair.Formation?.Team, team)).ToArray();
+            // Captains take over their ships when the battle starts.
+            var captains = fleet.Select(pair => (pair.Formation.Index,
+                Captain: _battleStarted ? GetDeploymentCommander(pair.Ship, pair.Formation) : null))
+                .Where(pair => pair.Captain != null).ToArray();
+            return CoopOpenSeaFleetCommand.Resolve(role, allowed, _battleStarted,
+                captains.Where(pair => !ReferenceEquals(pair.Captain, agent)).Select(pair => pair.Index),
+                captains.Where(pair => ReferenceEquals(pair.Captain, agent)).Select(pair => pair.Index),
+                fleet.Select(pair => pair.Formation.Index), out indices);
+        }
+
+        // A raid is commanded on land with the stock order controller, as in
+        // campaign, while the stock raid controller sails every ship. The
+        // seaborne side deploys by ship like a fleet: a ship's crew is one
+        // formation, and a captain commands his ships once the battle starts.
+        private int ResolveRaidOrderRole(Agent agent, string entry, out int[] indices)
+        {
+            indices = Array.Empty<int>();
+            var team = agent.Team;
+            if (string.IsNullOrWhiteSpace(entry) || team == null ||
+                !ReferenceEquals(team, team.Side == BattleSideEnum.Attacker ? Mission.AttackerTeam : Mission.DefenderTeam)) return 0;
+
+            // A landed crew keeps its formation after the hull is abandoned.
+            foreach (var ship in _fleet)
+                if (CurrentShipFormation(ship) is Formation crew) ship.RaidFormation = crew;
+            var captains = _fleet.Where(ship => _battleStarted && ReferenceEquals(ship.RaidFormation?.Team, team))
+                .Select(ship => (ship.RaidFormation.Index, Captain: RaidCaptain(ship, team)))
+                .Where(pair => pair.Captain != null).ToArray();
+            bool commander = BattleCommanderResolver.ResolveCommanderEntry(BattleSnapshotRuntimeState.GetState(),
+                ToCampaignSide(team.Side))?.EntryId == entry;
+            var formations = team.FormationsIncludingEmpty.Where(formation => ReferenceEquals(formation.Team, team) &&
+                formation.Index >= 0 && formation.Index < (int)FormationClass.NumberOfRegularFormations)
+                .Select(formation => formation.Index).ToArray();
+            return CoopOpenSeaFleetCommand.Resolve(commander ? 1 : 0, commander ? formations : Array.Empty<int>(), _battleStarted,
+                captains.Where(pair => !ReferenceEquals(pair.Captain, agent)).Select(pair => pair.Index),
+                captains.Where(pair => ReferenceEquals(pair.Captain, agent)).Select(pair => pair.Index),
+                formations, out indices);
+        }
+
+        private Agent RaidCaptain(FleetShip ship, Team team)
+        {
+            var captain = ship.DeploymentCommander;
+            return captain?.IsActive() == true && ReferenceEquals(captain.Team, team) &&
+                _active.TryGetValue(captain, out var record) && record.Crew.Entry.IsHero &&
+                captain.Origin is CoopOpenSeaTroopOrigin origin && _ownedOrigins.Contains(origin) ? captain : null;
         }
 
         private void UpdateAutonomousNavalCommander(FleetShip ship)
@@ -177,7 +204,7 @@ namespace CoopSpectator.DedicatedServer
                         prior.Role == role && prior.Phase == phase && prior.Formations.SequenceEqual(indices))
                         continue;
 
-                    var boundaries = role == 1 && phase == CoopBattlePhase.Deployment && indices.Length > 1
+                    var boundaries = !IsNativeRaid && role == 1 && phase == CoopBattlePhase.Deployment && indices.Length > 1
                         ? ReadDeploymentBoundaries(agent.Team) : Array.Empty<Vec2[]>();
                     var presentation = new CoopOpenSeaOrderAuthority(Binding.OpeningId, checked(++_orderAuthorityRevision),
                         owner, entry, side, role, indices, phase, boundaries);

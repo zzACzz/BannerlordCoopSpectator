@@ -70,6 +70,8 @@ namespace CoopSpectator.Campaign
                     opening.BlockadeKind = battle.EventType.ToString();
                     opening.BlockadePortId = battle.MapEventSettlement.StringId;
                 }
+                else if (IsRaidFleetRoute(battle))
+                    opening.RaidFleetVillageId = battle.MapEventSettlement.StringId;
                 if (CoopOpenSeaOpening.DuelLaunchEnabled)
                 {
                     PlayerId host = PlatformServices.Instance.PlayerId;
@@ -90,12 +92,34 @@ namespace CoopSpectator.Campaign
             }
         }
 
-        internal static bool SupportsFleetEncounter(MapEvent battle)
+        internal static bool SupportsFleetEncounter(MapEvent battle) =>
+            HasFleetEncounterShape(battle, IsRaidFleetRoute(battle));
+
+        // Result-time identity. Casualties may already have removed the sea
+        // presence that selected the raid fleet route, so only the shape remains.
+        internal static bool HasFleetEncounterShape(MapEvent battle) =>
+            HasFleetEncounterShape(battle, battle?.MapEventSettlement?.IsVillage == true);
+
+        private static bool HasFleetEncounterShape(MapEvent battle, bool raidFleet)
         {
             var settlement = battle?.MapEventSettlement;
             return battle != null && CoopOpenSeaOpening.SupportsFleetEncounter(battle.EventType.ToString(),
-                battle.IsNavalMapEvent, settlement != null, settlement?.HasPort == true);
+                battle.IsNavalMapEvent, settlement != null, settlement?.HasPort == true, raidFleet);
         }
+
+        // Stock EncounterAttackConsequence sends a village raid to the ordinary
+        // naval battle opener only after looting began and while every healthy
+        // mobile party on both sides is at sea. Never live-verified, so it
+        // launches only with COOPSPECTATOR_HOST_NAVAL_RAID=1.
+        internal static bool IsRaidFleetRoute(MapEvent battle) =>
+            battle?.MapEventSettlement?.IsVillage == true && battle.AttackerSide?.LeaderParty?.MapFaction != null &&
+            MapEventHelper.GetRaidContext(battle, out _, out bool raiderAtSea, out bool raiderOnLand,
+                out bool defendersAtSea, out bool defendersOnLand, out bool looting) &&
+            looting && raiderAtSea && defendersAtSea && !raiderOnLand && !defendersOnLand;
+
+        internal static bool CanLaunch(CoopOpenSeaOpening opening) =>
+            CoopOpenSeaOpening.DuelLaunchEnabled && opening?.CanOpenDuel() == true && opening.HostSteamId != 0 &&
+            (!opening.IsRaidFleet || CoopOpenSeaOpening.RaidFleetLaunchEnabled);
 
         // Same route conditions as the stock opener prefix: a wounded host may only
         // attack when the protected network battle will replace the stock mission.
@@ -103,7 +127,7 @@ namespace CoopSpectator.Campaign
             CoopOpenSeaOpening.DuelLaunchEnabled && CoopHostBattleParticipation.Enabled &&
             CoopCampaignMissionHost.OwnsCommands && CoopCampaignMissionHost.CanAttemptBattleStart &&
             battle?.IsPlayerMapEvent == true && ReferenceEquals(MobileParty.MainParty?.MapEvent, battle) &&
-            SupportsFleetEncounter(battle);
+            SupportsFleetEncounter(battle) && (CoopOpenSeaOpening.RaidFleetLaunchEnabled || !IsRaidFleetRoute(battle));
 
         internal static bool ObserveRaid(MapEvent battle, TroopRoster troops, BattleSideEnum navalSide, List<Ship> ships,
             out MissionInitializerRecord record, out CoopOpenSeaOpening captured)
@@ -175,6 +199,10 @@ namespace CoopSpectator.Campaign
             catch (Exception ex)
             {
                 ModLogger.Error("CoopOpenSeaOpening: naval raid capture failed.", ex);
+                // A raid switched off is host-only by design.
+                if (CoopOpenSeaOpening.RaidLaunchEnabled)
+                    UiFeedback.ShowMessageDeferred(CoopOpenSeaOpening.RaidCaptureFailureMessage(
+                        (ex as RaidPriorityModelException)?.ModelType));
             }
             return true;
         }
@@ -198,12 +226,24 @@ namespace CoopSpectator.Campaign
         private const BindingFlags PrivateInstance = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
         private static readonly MethodInfo CloneObject = typeof(object).GetMethod("MemberwiseClone", PrivateInstance);
         private static readonly FieldInfo PartyTroops = typeof(MapEventParty).GetField("_roster", PrivateInstance);
+        private static readonly PropertyInfo RaidPriorityBaseModel =
+            typeof(MBGameModel<TaleWorlds.CampaignSystem.ComponentInterfaces.TroopSupplierProbabilityModel>)
+                .GetProperty("BaseModel", BindingFlags.Instance | BindingFlags.NonPublic);
+
+        private sealed class RaidPriorityModelException : InvalidOperationException
+        {
+            internal readonly string ModelType;
+            internal RaidPriorityModelException(string modelType)
+                : base("The native raid priority model is replaced by " + modelType + ".") { ModelType = modelType; }
+        }
 
         private static CoopNavalTroop[] CaptureRaidTroopOrder(MapEventSide side, TroopRoster selected)
         {
             var model = TaleWorlds.CampaignSystem.Campaign.Current.Models.TroopSupplierProbabilityModel;
-            if (model?.GetType() != typeof(DefaultTroopSupplierProbabilityModel))
-                throw new InvalidOperationException("The native raid priority model is unavailable.");
+            string modelType = model?.GetType().FullName;
+            string baseType = model == null ? null : RaidPriorityBaseModel?.GetValue(model)?.GetType().FullName;
+            if (!CoopOpenSeaOpening.IsStockRaidPriorityModel(modelType, baseType))
+                throw new RaidPriorityModelException(modelType ?? "none");
 
             int localSeed = 1;
             var priorities = selected == null ? null : FlattenRaidRoster(selected, null, ref localSeed);

@@ -319,6 +319,28 @@ namespace CoopSpectator.Infrastructure
             return true;
         }
 
+        // For a server mission that does not rebuild this state from the roster (the naval arena): the
+        // dedicated process keeps the previous battle's sides and selections by peer index otherwise.
+        public static void ClearAllPeerSelectionsAndSides(string source)
+        {
+            int cleared =
+                _requestedSideByPeer.Count +
+                _assignedSideByPeer.Count +
+                _selectedTroopIdByPeer.Count +
+                _selectedEntryIdByPeer.Count;
+            _requestedSideByPeer.Clear();
+            _assignedSideByPeer.Clear();
+            _selectedTroopIdByPeer.Clear();
+            _selectedEntryIdByPeer.Clear();
+            if (cleared == 0)
+                return;
+
+            ModLogger.Info(
+                "CoopBattleAuthorityState: cleared all peer selections and sides. " +
+                "ClearedEntries=" + cleared +
+                " Source=" + source);
+        }
+
         public static void ClearPeerSelectionAndSide(MissionPeer missionPeer, string source)
         {
             NetworkCommunicator networkPeer = missionPeer?.GetNetworkPeer();

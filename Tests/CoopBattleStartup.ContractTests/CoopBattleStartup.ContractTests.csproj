@@ -12,6 +12,9 @@
     <Compile Include="OpenSeaOpeningTests.cs" />
     <Compile Include="..\..\Infrastructure\CoopOpenSeaOpening.cs" Link="CoopOpenSeaOpening.cs" />
     <Compile Include="..\..\Infrastructure\CoopOpenSeaSceneBinding.cs" Link="CoopOpenSeaSceneBinding.cs" />
+    <Compile Include="..\..\Infrastructure\CoopUnownedNavalMission.cs" Link="CoopUnownedNavalMission.cs" />
+    <Compile Include="..\..\Infrastructure\CoopOpenSeaStationHandoff.cs" Link="CoopOpenSeaStationHandoff.cs" />
+    <Compile Include="..\..\Infrastructure\CoopOpenSeaFleetCommand.cs" Link="CoopOpenSeaFleetCommand.cs" />
     <Compile Include="..\..\Infrastructure\CoopOpenSeaFleetState.cs" Link="CoopOpenSeaFleetState.cs" />
     <Compile Include="..\..\Infrastructure\CoopCampaignContentProfile.cs" Link="CoopCampaignContentProfile.cs" />
     <Compile Include="..\..\Network\Messages\BattleStartMessage.cs" Link="BattleStartMessage.cs" />

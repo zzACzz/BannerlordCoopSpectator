@@ -59,6 +59,23 @@ namespace CoopSpectator.GameMode
                 harmony.UnpatchAll(OrderPresentationId);
                 throw;
             }
+            // An optional presentation contract: a changed stock raid menu
+            // keeps its land orders without the two additions below.
+            try
+            {
+                var raidOrders = CoopOpenSeaClientViews.ResolveLoadedType("NavalDLC.View.VisualOrders.NavalRaidVisualOrderProvider, NavalDLC.View");
+                harmony.Patch(AccessTools.DeclaredMethod(raidOrders, "GetOrders") ??
+                    throw new MissingMethodException(raidOrders.FullName, "GetOrders"),
+                    postfix: new HarmonyMethod(typeof(CoopOpenSeaOrderPresentation), nameof(ShowRaidDeploymentOrders)),
+                    transpiler: new HarmonyMethod(typeof(CoopOpenSeaOrderPresentation), nameof(ShowRaidDelegateCommand)));
+                harmony.Patch(AccessTools.DeclaredMethod(placer, "CanGiveMovementOrder") ??
+                    throw new MissingMethodException(placer.FullName, "CanGiveMovementOrder"),
+                    postfix: new HarmonyMethod(typeof(CoopOpenSeaOrderPresentation), nameof(HoldRaidDeploymentMovement)));
+            }
+            catch (Exception ex)
+            {
+                Infrastructure.ModLogger.Error("CoopOpenSea: the raid order menu additions are unavailable.", ex);
+            }
 
             void Patch(Type type, string name, string adapter) => harmony.Patch(
                 AccessTools.DeclaredMethod(type, name) ?? throw new MissingMethodException(type.FullName, name),
@@ -170,6 +187,42 @@ namespace CoopSpectator.GameMode
                 __instance.IsTroopListShown = mission.GetMissionBehavior<CoopNavalOrderView>()?.IsCrewPanelOpen != true;
         }
 
+        // The stock raid menu hides "Delegate Command" in multiplayer. The
+        // second multiplayer test hides troop transfer and stays.
+        private static IEnumerable<CodeInstruction> ShowRaidDelegateCommand(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var calls = code.Where(i => i.Calls(AccessTools.PropertyGetter(typeof(GameNetwork), nameof(GameNetwork.IsMultiplayer)))).ToArray();
+            if (calls.Length != 2) throw new InvalidOperationException("The stock raid order menu contract differs.");
+            calls[0].operand = AccessTools.DeclaredMethod(typeof(CoopOpenSeaOrderPresentation), nameof(HidesRaidDelegateCommand));
+            return code;
+        }
+
+        private static bool HidesRaidDelegateCommand() => GameNetwork.IsMultiplayer &&
+            !OwnsOrderPresentation(Mission.Current?.GetMissionBehavior<MissionBehaviors.CoopOpenSeaDuelClient>());
+
+        // Raid hulls keep their authored routes: a ground point is no
+        // destination while captains and crews are assigned.
+        private static void HoldRaidDeploymentMovement(MissionBehavior __instance, ref bool __result)
+        {
+            if (__result && OwnsOrderPresentation(__instance) && __instance.Mission.IsNavalRaidBattle &&
+                __instance.Mission.GetMissionBehavior<MissionBehaviors.CoopOpenSeaDuelClient>().IsFleetDeploymentPresented)
+                __result = false;
+        }
+
+        // A raid fleet is deployed by captain and crew. Land orders start
+        // with the battle, when the server begins to accept them.
+        private static void ShowRaidDeploymentOrders(ref MBReadOnlyList<VisualOrderSet> __result)
+        {
+            var owner = Mission.Current?.GetMissionBehavior<MissionBehaviors.CoopOpenSeaDuelClient>();
+            if (!OwnsOrderPresentation(owner) || !owner.IsFleetDeploymentPresented) return;
+            var orders = new GenericVisualOrderSet("troop_visual_orders", new TextObject("{=bEmrKaHS}Orders"), true, false);
+            orders.AddOrder(CreateDeploymentCaptainAssignment());
+            orders.AddOrder(CreateDeploymentCrewTransfer());
+            orders.AddOrder(new ReturnVisualOrder());
+            __result = new MBList<VisualOrderSet> { orders };
+        }
+
         private static void GroupNavalTroopOrders(ref MBReadOnlyList<VisualOrderSet> __result)
         {
             var owner = Mission.Current?.GetMissionBehavior<MissionBehaviors.CoopOpenSeaDuelClient>();
@@ -266,12 +319,15 @@ namespace CoopSpectator.GameMode
         {
             yield return CreateDeploymentCaptainAssignment();
             yield return CreateDeploymentShipAssignment();
-            yield return new ActionVisualOrder("order_toggle_mount", (controller, _) =>
+            yield return CreateDeploymentCrewTransfer();
+        }
+
+        private static VisualOrder CreateDeploymentCrewTransfer() =>
+            new ActionVisualOrder("order_toggle_mount", (controller, _) =>
             {
                 var owner = Mission.Current?.GetMissionBehavior<MissionBehaviors.CoopOpenSeaDuelClient>();
                 if (OwnsOrderPresentation(owner)) owner.OpenDeploymentCrewTransfer(controller);
             }, new TextObject("{=coop_naval_crew_transfer}Transfer Crew"));
-        }
     }
 }
 #endif

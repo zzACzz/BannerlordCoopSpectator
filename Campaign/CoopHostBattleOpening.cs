@@ -60,7 +60,7 @@ namespace CoopSpectator.Campaign
                 if (battle != null && __args[0] is MissionInitializerRecord navalRecord)
                 {
                     __state = CoopHostOpenSeaOpening.CaptureOpening(navalRecord, battle, out var opening);
-                    if (CoopOpenSeaOpening.DuelLaunchEnabled && opening?.CanOpenDuel() == true && opening.HostSteamId != 0)
+                    if (CoopHostOpenSeaOpening.CanLaunch(opening))
                     {
                         if (!CoopHostBattleParticipation.TryRequireNativeLobby())
                         {

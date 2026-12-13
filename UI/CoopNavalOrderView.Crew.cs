@@ -177,9 +177,10 @@ namespace CoopSpectator.UI
 
         internal void Refresh(CoopNavalCrewShipVM[] ships, IEnumerable<CoopNavalCrewChoiceVM> choices,
             IEnumerable<CoopNavalCrewFighterVM> fighters, IEnumerable<Agent> captains, bool waiting, string selectedLabel,
-            bool canReserve, bool canRelease, bool reserveShip = false, bool restoreShip = false)
+            bool canReserve, bool canRelease, bool reserveShip = false, bool restoreShip = false, bool hasReserve = true)
         {
             Waiting = waiting;
+            HasReserve = hasReserve;
             CanReserve = canReserve && !waiting;
             CanRelease = canRelease && !waiting;
             IsReserveShip = restoreShip;
@@ -214,6 +215,8 @@ namespace CoopSpectator.UI
             OnPropertyChanged(nameof(SelectedLabel));
             OnPropertyChanged(nameof(IsReserveShip));
             OnPropertyChanged(nameof(CanChangeShip));
+            OnPropertyChanged(nameof(HasReserve));
+            OnPropertyChanged(nameof(ShowCrewReserve));
             OnPropertyChanged(nameof(ChangeShipText));
             OnPropertyChanged(nameof(HasCaptains));
             OnPropertyChanged(nameof(RosterHeading));
@@ -243,6 +246,9 @@ namespace CoopSpectator.UI
         [DataSourceProperty] public bool CanRelease { get; private set; }
         [DataSourceProperty] public bool IsReserveShip { get; private set; }
         [DataSourceProperty] public bool CanChangeShip { get; private set; }
+        // A raid has no ship or crew reserve: its controls are not offered at all.
+        [DataSourceProperty] public bool HasReserve { get; private set; } = true;
+        [DataSourceProperty] public bool ShowCrewReserve => HasReserve && !IsReserveShip;
         [DataSourceProperty] public bool HasCaptains => Captains.Count > 0;
         [DataSourceProperty] public string CaptainHint => new TextObject("{=coop_naval_captain_pick}Select a portrait, then a ship's captain slot.").ToString();
         [DataSourceProperty] public string RosterHeading => new TextObject("{=coop_naval_crew_roster_count}Troops ({COUNT})")
@@ -431,22 +437,26 @@ namespace CoopSpectator.UI
     internal sealed class CoopNavalCrewChoiceVM : ViewModel
     {
         private readonly string _ship, _other;
-        private readonly int _initial, _otherInitial;
+        private readonly int _initial, _otherInitial, _lowest, _highest;
         private readonly Action<int> _apply;
         private int _value;
         internal int ShipId { get; set; } = -1;
         internal int PartnerShipId { get; set; } = -1;
         internal string PartnerLabel => _other;
 
+        // A ship card draws its crew on the deck scale (0..capacity) so the
+        // fill shows the crew share; the transferable range only bounds input.
         internal CoopNavalCrewChoiceVM(string ship, string other, int initial, int otherInitial,
-            int minimum, int maximum, Action<int> apply)
+            int minimum, int maximum, Action<int> apply, int scale = -1)
         {
             _ship = ship;
             _other = other;
             _value = _initial = initial;
             _otherInitial = otherInitial;
-            Minimum = minimum;
-            Maximum = maximum;
+            _lowest = minimum;
+            _highest = maximum;
+            Minimum = scale < 0 ? minimum : 0;
+            Maximum = scale < 0 ? maximum : Math.Max(maximum, scale);
             _apply = apply;
         }
 
@@ -467,8 +477,13 @@ namespace CoopSpectator.UI
             get => _value;
             set
             {
-                int clamped = Math.Max(Minimum, Math.Min(Maximum, value));
-                if (_value == clamped) return;
+                int clamped = Math.Max(_lowest, Math.Min(_highest, value));
+                if (_value == clamped)
+                {
+                    // The widget keeps a refused drag position until it hears the value again.
+                    if (value != clamped) OnPropertyChanged(nameof(Value));
+                    return;
+                }
                 _value = clamped;
                 OnPropertyChanged(nameof(Value));
                 OnPropertyChanged(nameof(ShipCount));

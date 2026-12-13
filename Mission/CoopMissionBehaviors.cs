@@ -5084,6 +5084,49 @@ namespace CoopSpectator.MissionBehaviors
                 " Source=" + (refreshSource ?? "unknown"));
         }
 
+        // A server mission that does not run CoopMissionSpawnLogic as a behavior (the naval arena) still reaches
+        // these static agent-index caches through shared patches, and the dedicated process outlives the
+        // battle. Without this reset the next battle starts with the previous battle's agent-to-entry maps,
+        // and an identical snapshot key (the same save replayed) keeps the exhausted assignment queues.
+        internal static void ResetServerAgentEntryCachesForExternalMission(Mission mission, string source)
+        {
+            if (!GameNetwork.IsServer || mission == null)
+                return;
+
+            _materializedArmyEntryIdByAgentIndex.Clear();
+            ResetAuthoritativeMaterializedAgentEntryLedger(mission);
+            MarkAuthoritativeMaterializedAgentEntryCacheDirty();
+            _materializedArmySideByAgentIndex.Clear();
+            _materializedAgentInstanceByIndex.Clear();
+            _exactNativeClientVisualOverlayAppliedAgentIndices.Clear();
+            _exactNativeClientVisualOverlayIncludesWeaponsByAgentIndex.Clear();
+            _exactNativeClientVisualOverlayLoggedEntryIds.Clear();
+            _exactNativeClientVisualOverlayEntryIdByAgentIndex.Clear();
+            _exactNativeClientVisualOverlayAgentByIndex.Clear();
+            _pendingExactNativeClientVisualOverlaysByAgentIndex.Clear();
+            _exactNativeClientVisualOverlayEntryQueuesByAssignmentKey.Clear();
+            _exactNativeClientVisualOverlayQueueSnapshotKey = string.Empty;
+            ModLogger.Info(
+                "CoopMissionSpawnLogic: reset server agent entry caches for external mission. " +
+                "Mission=" + (mission.SceneName ?? "null") +
+                " Source=" + (source ?? "unknown"));
+        }
+
+        // Called when the client sees the first battle-map network message of a new mission. Per-agent-index
+        // caches of the previous battle would otherwise survive until the new battle snapshot is applied, and
+        // missions whose agents exist from mission start (naval) create all agents before that point.
+        internal static void ResetClientMissionRuntimeStateForMissionChange(Mission mission, string source)
+        {
+            if (GameNetwork.IsServer || mission == null)
+                return;
+
+            // The snapshot refresh of this mission already reset the state and then filled it; keep that.
+            if (ReferenceEquals(_lastClientBattleSnapshotRefreshMission, mission))
+                return;
+
+            ResetClientMissionRuntimeState(source);
+        }
+
         public static void ResetClientMissionRuntimeState(string source)
         {
             if (GameNetwork.IsServer)

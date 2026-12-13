@@ -68,24 +68,27 @@ namespace CoopSpectator.MissionBehaviors
             // an otherwise usable occupied station. Only expose the request here:
             // the original server handler and OnUse still validate and transfer it.
             if (__result || !GameNetwork.IsClient || !(gameObject is StandingPoint point)) return;
-            if (!ReplicaHelmPoints.TryGetValue(point, out var replica))
+            CoopOpenSeaDuelClient owner;
+            ClientShip ship;
+            if (ReplicaHelmPoints.TryGetValue(point, out var helm)) { owner = helm.Owner; ship = helm.Ship; }
+            else if (ReplicaStations.TryGetValue(point, out var station)) { owner = station.Owner; ship = station.Ship; }
+            else return;
+            var mission = owner.Mission;
+            if (!ReferenceEquals(owner, Active) || mission.MissionEnded || !owner.LiveReplica(ship)) return;
+            if (owner._controls.Ballista(ship.Root)?.StandingPoints.Contains(point) == true)
             {
-                __result = Active?.CanReplaceReplicaBallistaGunner(__instance, point) == true;
+                __result = owner.CanReplaceReplicaBallistaGunner(__instance, point);
                 return;
             }
-            if (replica.Ship.Removed) return;
-            var mission = replica.Owner.Mission;
-            var source = replica.Source;
-            var pilot = point.UserAgent;
-            if (mission == null || !ReferenceEquals(mission, Mission.Current) || mission.MissionEnded ||
-                !ReferenceEquals(mission.GetMissionBehavior<CoopOpenSeaDuelClient>(), replica.Owner) ||
-                !ReferenceEquals(__instance, mission.MainAgent) || !ReferenceEquals(__instance, replica.Actor) ||
-                __instance?.IsActive() != true || pilot?.IsActive() != true || ReferenceEquals(pilot, __instance) ||
-                !ReferenceEquals(pilot, replica.Pilot) || !ReferenceEquals(pilot.Mission, mission) ||
-                pilot.MissionPeer != null || pilot.Team == null || !ReferenceEquals(pilot.Team, __instance.Team) ||
-                source == null || source.Revision <= replica.ActorRevision || source.Revision <= replica.PilotRevision ||
-                source.Value.Actor != __instance.Index || source.Value.Pilot != pilot.Index || !source.Value.Allowed) return;
-            __result = true;
+            // One rule for every other ship station: a friendly NPC yields its
+            // place. The helm's per-player permission is the mirrored
+            // IsDisabledForPlayers flag, set by BeforeReplicaHelmTick.
+            var occupant = point.UserAgent;
+            __result = CoopOpenSeaStationHandoff.Offers(
+                __instance != null && ReferenceEquals(__instance, mission.MainAgent) && __instance.IsActive(),
+                occupant?.IsActive() == true && ReferenceEquals(occupant.Mission, mission),
+                ReferenceEquals(occupant, __instance), occupant?.MissionPeer != null,
+                occupant?.Team != null && ReferenceEquals(occupant.Team, __instance?.Team), point.IsDisabledForPlayers);
         }
 
         private ReplicaHelm ValidateReplicaHelm(ClientShip ship, CoopOpenSeaShipVisualState state)

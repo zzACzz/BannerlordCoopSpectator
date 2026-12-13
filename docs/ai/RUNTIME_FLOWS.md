@@ -28,8 +28,9 @@ village's level-one `village_center` scene. It checks the mounted War Sails
 resources first and uses the active SandBox scene resources for the base-game
 raid scenes. The authored naval level needs the stock raid spawn prefab, the
 defender player marker and a continuous landing chain and jump marker for each
-deployed vessel. The test launcher can enable protected raid entry with
-`COOPSPECTATOR_HOST_NAVAL_RAID=1`. The server admits the same scenario and
+deployed vessel. Protected raid entry is on by default
+(`COOPSPECTATOR_HOST_NAVAL_RAID=0` keeps a raid on the host; `=1` also admits
+the never-run fleet battle inside a village raid). The server admits the same scenario and
 scene binding, verifies authored routes, and uses the stock raid planner and
 landing controller. The normal fleet duel remains the default naval opener.
 

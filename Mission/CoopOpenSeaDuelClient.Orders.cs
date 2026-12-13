@@ -100,9 +100,30 @@ namespace CoopSpectator.MissionBehaviors
                 (OrderType)_togglePositiveOrder.Invoke(__instance, null) != OrderType.AIControlOn) return;
             var mission = Mission.Current;
             var owner = mission?.GetMissionBehavior<CoopOpenSeaDuelClient>();
-            if (owner == null || !ReferenceEquals(owner.Mission, mission) || owner._isRaid) return;
-            __result = owner.IsOwnShipDelegated(formation);
+            if (owner == null || !ReferenceEquals(owner.Mission, mission)) return;
+            __result = owner._isRaid ? owner.IsRaidFormationDelegated(formation) : owner.IsOwnShipDelegated(formation);
         }
+
+        private readonly HashSet<Formation> _delegatedRaidFormations = new HashSet<Formation>();
+        private int _delegatedRaidRevision;
+
+        // Stock rule: any other order returns a delegated formation to its
+        // commander. The server binds a changed role as player-commanded.
+        internal void NoteRaidOrder(OrderType order, IEnumerable<Formation> formations)
+        {
+            if (!_isRaid || formations == null || !TryGetOrderAuthority(out _, out var authority) ||
+                authority.Phase != CoopBattlePhase.BattleActive) return;
+            if (_delegatedRaidRevision != authority.Revision) _delegatedRaidFormations.Clear();
+            _delegatedRaidRevision = authority.Revision;
+            foreach (var formation in formations.ToArray())
+            {
+                if (order == OrderType.AIControlOn) _delegatedRaidFormations.Add(formation);
+                else _delegatedRaidFormations.Remove(formation);
+            }
+        }
+
+        private bool IsRaidFormationDelegated(Formation formation) =>
+            _delegatedRaidRevision == _orderAuthority?.Revision && _delegatedRaidFormations.Contains(formation);
 
         // Stock rules: taking the helm, leaving the ship or any other order to
         // the own ship returns command to the player.
@@ -278,14 +299,18 @@ namespace CoopSpectator.MissionBehaviors
             }
         }
 
-        internal bool CanPlaceDeploymentShips(Team team) =>
+        // Raid hulls follow the landing routes authored in the scene; a raid
+        // fleet is deployed by captain and crew only.
+        internal bool CanPlaceDeploymentShips(Team team) => !_isRaid && HasDeploymentFleet(team);
+
+        private bool HasDeploymentFleet(Team team) =>
             team != null && ReferenceEquals(team, Mission.PlayerTeam) &&
             _orderAuthority?.Phase == CoopBattlePhase.Deployment && !Mission.MissionEnded &&
             _ships.Count(ship => ReferenceEquals(CurrentReplicaFormation(ship)?.Team, team) ||
                 ship.InReserve && !ship.Removed && ship.Side == team.Side) >= 2;
 
         internal bool CanManageDeploymentShips(Team team) =>
-            _orderAuthority?.Role == 1 && CanPlaceDeploymentShips(team);
+            _orderAuthority?.Role == 1 && HasDeploymentFleet(team);
 
         internal void OpenDeploymentCaptainSelection(OrderController controller)
         {
@@ -550,11 +575,12 @@ namespace CoopSpectator.MissionBehaviors
             var selectedSlider = panel.UpdateTransferPartners(selectedPartners);
             if (selectedSlider != null) choices.Add(selectedSlider);
             panel.Refresh(ships, choices, fighters, captains.Values, waiting, DeploymentShipLabel(selected.Ship, selected.Formation),
-                activeFighters[selected.Formation].Any(agent => _crewAssignments.ContainsKey(agent.Index) && !IsReservedCrew(agent)),
-                activeFighters[selected.Formation].Any(IsReservedCrew),
-                reserveShip: fleet.Length > 1 && !selected.Ship.DeploymentCrewLocked && !IsPlayerOccupant(selected.Formation.Captain) &&
+                !_isRaid && activeFighters[selected.Formation].Any(agent => _crewAssignments.ContainsKey(agent.Index) && !IsReservedCrew(agent)),
+                !_isRaid && activeFighters[selected.Formation].Any(IsReservedCrew),
+                reserveShip: !_isRaid && fleet.Length > 1 && !selected.Ship.DeploymentCrewLocked && !IsPlayerOccupant(selected.Formation.Captain) &&
                     !IsPlayerOccupant(_controls.Helm(selected.Ship.Root).PilotAgent) &&
-                    !activeFighters[selected.Formation].Any(agent => IsPlayerOccupant(agent) || IsReservedCrew(agent)));
+                    !activeFighters[selected.Formation].Any(agent => IsPlayerOccupant(agent) || IsReservedCrew(agent)),
+                hasReserve: !_isRaid);
             return true;
         }
 
@@ -562,6 +588,12 @@ namespace CoopSpectator.MissionBehaviors
         {
             if (_pendingCrewPanelOrder != 0 || _orderSequence == int.MaxValue || !IsFleetDeploymentPresented ||
                 !TryGetOrderAuthority(out var commander, out var authority)) return;
+            if (_isRaid && kind != CoopOpenSeaOrderKind.DeploymentSetCrewLock)
+            {
+                MBInformationManager.AddQuickInformation(new TextObject(
+                    "{=coop_naval_raid_fixed_ships}Raid ships follow fixed landing routes. Assign captains and crews instead."));
+                return;
+            }
             var ship = _ships.FirstOrDefault(candidate => candidate.ObjectId == shipId);
             var formation = CurrentReplicaFormation(ship);
             if (kind == CoopOpenSeaOrderKind.DeploymentRestoreShip)
@@ -622,7 +654,7 @@ namespace CoopSpectator.MissionBehaviors
                         return;
                     }
                     SendDeploymentCrew(controller, delta > 0 ? other : ship, delta > 0 ? ship : other, movers);
-                }) { ShipId = ship.ObjectId, PartnerShipId = other.ObjectId };
+                }, ship.Origin.MainDeckCrewCapacity) { ShipId = ship.ObjectId, PartnerShipId = other.ObjectId };
         }
 
         private Agent[] GetRegularDeploymentCrew(Formation formation) => Mission.AllAgents

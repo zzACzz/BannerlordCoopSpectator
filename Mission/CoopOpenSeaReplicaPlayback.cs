@@ -15,7 +15,10 @@ namespace CoopSpectator.MissionBehaviors
         internal const int MaxSamples = 32;
         internal const double Delay = 0.2;
         internal const double MaxLag = 0.5;
-        internal const double MaxHullPrediction = 0.1;
+        // The server publishes every 0.1 s plus one of its frames; the measured
+        // arrival gap is 0.11 s on average and up to 0.15 s. A 0.1 s bound held
+        // the hull for a few frames in most cycles and then jumped it forward.
+        internal const double MaxHullPrediction = 0.2;
         private readonly List<Sample> _samples = new List<Sample>();
         private string _opening;
         private int _root, _revision;
@@ -85,7 +88,7 @@ namespace CoopSpectator.MissionBehaviors
             float amount = target.Time == from.Time ? 0f :
                 (float)Math.Max(0.0, Math.Min(1.0, (_time - from.Time) / (target.Time - from.Time)));
             // Stock agents arrive independently of the cosmetic rowing buffer.
-            // Predict at most one server publish interval; a lost stream then
+            // Predict at most two server publish intervals; a lost stream then
             // holds instead of sailing indefinitely. No forces are simulated.
             _hullTime = Math.Min(_lastTime + MaxHullPrediction, Math.Max(_hullTime, _lastTime) + dt);
             var latest = _samples[_samples.Count - 1];

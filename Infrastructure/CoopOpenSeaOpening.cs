@@ -23,11 +23,15 @@ namespace CoopSpectator.Infrastructure
         internal const string DuelGameModeId = "CoopOpenSeaDuel";
         internal const string DuelScenario = "OpenSeaDuel";
         internal const string RaidScenario = "NavalRaid";
+        internal const string RaidFleetBattleType = "Raid";
         internal static readonly bool CaptureEnabled =
             Environment.GetEnvironmentVariable("COOPSPECTATOR_HOST_OPEN_SEA_CAPTURE") != "0";
         internal static readonly bool DuelLaunchEnabled = CaptureEnabled &&
             Environment.GetEnvironmentVariable("COOPSPECTATOR_HOST_OPEN_SEA_DUEL") != "0";
         internal static readonly bool RaidLaunchEnabled = DuelLaunchEnabled &&
+            Environment.GetEnvironmentVariable("COOPSPECTATOR_HOST_NAVAL_RAID") != "0";
+        // The fleet battle inside a village raid has never run live.
+        internal static readonly bool RaidFleetLaunchEnabled = RaidLaunchEnabled &&
             Environment.GetEnvironmentVariable("COOPSPECTATOR_HOST_NAVAL_RAID") == "1";
 
         public int Schema { get; set; }
@@ -40,6 +44,9 @@ namespace CoopSpectator.Infrastructure
         public string Terrain { get; set; }
         public string BlockadeKind { get; set; }
         public string BlockadePortId { get; set; }
+        // A fleet battle that interrupts a seaborne village raid keeps the raid
+        // map event: stock opens it through the ordinary naval battle opener.
+        public string RaidFleetVillageId { get; set; }
         public string RaidSettlementId { get; set; }
         public string RaidCampaignBattleType { get; set; }
         public string RaidNavalSide { get; set; }
@@ -68,6 +75,20 @@ namespace CoopSpectator.Infrastructure
         internal static bool IsNavalScenario(string kind) => kind == DuelScenario || kind == RaidScenario;
         internal static bool IsBlockadeKind(string kind) => kind == "BlockadeBattle" || kind == "BlockadeSallyOutBattle";
         internal bool IsBlockade => IsBlockadeKind(BlockadeKind);
+        internal bool IsRaidFleet => RaidFleetVillageId != null;
+        internal const string StockRaidPriorityModel =
+            "TaleWorlds.CampaignSystem.GameComponents.DefaultTroopSupplierProbabilityModel";
+        // The story campaign wraps the stock model and only re-ranks two story
+        // characters inside hideouts, so a village raid keeps the stock order.
+        internal const string StoryRaidPriorityModel =
+            "StoryMode.GameComponents.StoryModeTroopSupplierProbabilityModel";
+        internal static bool IsStockRaidPriorityModel(string model, string baseModel) =>
+            model == StockRaidPriorityModel || model == StoryRaidPriorityModel && baseModel == StockRaidPriorityModel;
+        internal static string RaidCaptureFailureMessage(string replacedModel) =>
+            "Coop: this sea raid could not be prepared for co-op. The host plays it alone; guests stay on the campaign map. " +
+            (replacedModel == null
+                ? "The cause is in the host game log (rgl_log); send it to the mod author."
+                : "Another mod replaces the troop spawn order (" + replacedModel + "). Disable that mod to play sea raids in co-op.");
         internal bool UsesRiverScene => Terrain == "River" || Terrain == "UnderBridge";
 
         internal bool CanOpenDuel() =>
@@ -91,16 +112,20 @@ namespace CoopSpectator.Infrastructure
         }
 
         internal bool MatchesCampaignBattleType(string type) => IsRaid ?
-            IsRaidBattleType(type) && type == RaidCampaignBattleType : IsBlockade ? type == BlockadeKind : type == "FieldBattle";
+            IsRaidBattleType(type) && type == RaidCampaignBattleType : IsBlockade ? type == BlockadeKind :
+            type == (IsRaidFleet ? RaidFleetBattleType : "FieldBattle");
 
         private static bool IsRaidBattleType(string type) => type == "Raid" || type == "FieldBattle" ||
             type == "IsForcingVolunteers" || type == "IsForcingSupplies";
 
-        internal bool MatchesFleetEncounter(string type, string settlementId, bool isNaval, bool isPort) =>
-            SupportsFleetEncounter(type, isNaval, settlementId != null, isPort) &&
-            MatchesCampaignBattleType(type) && settlementId == BlockadePortId;
+        internal bool MatchesFleetEncounter(string type, string settlementId, bool isNaval, bool isPort, bool isVillage) =>
+            SupportsFleetEncounter(type, isNaval, settlementId != null, isPort, isVillage && IsRaidFleet) &&
+            MatchesCampaignBattleType(type) && settlementId == (IsRaidFleet ? RaidFleetVillageId : BlockadePortId);
 
-        internal static bool SupportsFleetEncounter(string type, bool isNaval, bool hasSettlement, bool isPort) =>
+        // raidFleet: the settlement is a village whose raid stock resolves at sea.
+        // That map event sits on the village, so it is never a naval map event.
+        internal static bool SupportsFleetEncounter(string type, bool isNaval, bool hasSettlement, bool isPort, bool raidFleet) =>
+            raidFleet ? type == RaidFleetBattleType && hasSettlement :
             isNaval && (type == "FieldBattle" && !hasSettlement || IsBlockadeKind(type) && hasSettlement && isPort);
 
         internal bool MatchesSceneRegistry(XmlDocument registry)
@@ -225,6 +250,7 @@ namespace CoopSpectator.Infrastructure
         {
             if ((BlockadeKind != null || BlockadePortId != null) &&
                 (!IsBlockade || !HasText(BlockadePortId) || IsRaid)) return false;
+            if (RaidFleetVillageId != null && (!HasText(RaidFleetVillageId) || IsRaid || BlockadeKind != null)) return false;
             if (!IsRaid)
                 return RaidNavalSide == null && RaidCampaignBattleType == null && RaidSelection == null && RaidSelectedCount == 0 &&
                     RaidAttackerOrder == null && RaidDefenderOrder == null && SceneLevels != RaidLevel &&

@@ -40,7 +40,8 @@ namespace CoopSpectator.Campaign
             bool raid = scenario?.ScenarioKind == CoopOpenSeaOpening.RaidScenario;
             bool exactNavalEncounter = raid
                 ? CoopOpenSeaCampaignOutcome.MatchesRaidSettlementScene(battle, snapshot.MapScene)
-                : scenario?.ScenarioKind == CoopOpenSeaOpening.DuelScenario && battle?.IsNavalMapEvent == true;
+                : scenario?.ScenarioKind == CoopOpenSeaOpening.DuelScenario &&
+                    CoopHostOpenSeaOpening.HasFleetEncounterShape(battle);
             if (!exactNavalEncounter || scenario.CampaignBattleType != battle.EventType.ToString() || result.OpenSeaFleet == null ||
                 !ReferenceEquals(snapshot, _hostRestoredSnapshot) ||
                 !ReferenceEquals(result, _hostRestoredResult) ||

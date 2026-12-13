@@ -117,6 +117,19 @@ namespace CoopSpectator.Infrastructure
             finally { GeneralFlag.SetValue(team, wasGeneral); }
         }
 
+        // The original OrderController constructor hands every formation of a
+        // player-general team to the new controller's owner.
+        internal static void EnsureOwnedController(Team team, Agent agent)
+        {
+            bool wasGeneral = team.IsPlayerGeneral;
+            try
+            {
+                GeneralFlag.SetValue(team, false);
+                team.GetOrderControllerOf(agent);
+            }
+            finally { GeneralFlag.SetValue(team, wasGeneral); }
+        }
+
         private static void SetOwner(Formation formation, Agent agent, bool authoritative)
         {
             if (authoritative) formation.PlayerOwner = agent;

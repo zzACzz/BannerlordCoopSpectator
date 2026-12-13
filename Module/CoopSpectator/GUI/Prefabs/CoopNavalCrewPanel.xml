@@ -178,10 +178,10 @@
             <ListPanel WidthSizePolicy="StretchToParent" HeightSizePolicy="CoverChildren" VerticalAlignment="Bottom" MarginLeft="15" MarginRight="15" MarginBottom="12" StackLayout.LayoutMethod="VerticalTopToBottom">
               <Children>
                 <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="26" Brush="Party.Text.Tuple" Text="@WaitingText" IsVisible="@Waiting" />
-                <ButtonWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="37" IsEnabled="@CanChangeShip" Command.Click="ExecuteChangeShip" Brush="Popup.Done.Button" DoNotPassEventsToChildren="true">
+                <ButtonWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="37" IsVisible="@HasReserve" IsEnabled="@CanChangeShip" Command.Click="ExecuteChangeShip" Brush="Popup.Done.Button" DoNotPassEventsToChildren="true">
                   <Children><TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Brush="Popup.Button.Text" Text="@ChangeShipText" /></Children>
                 </ButtonWidget>
-                <ListPanel WidthSizePolicy="CoverChildren" HeightSizePolicy="CoverChildren" HorizontalAlignment="Center" StackLayout.LayoutMethod="HorizontalLeftToRight" IsHidden="@IsReserveShip">
+                <ListPanel WidthSizePolicy="CoverChildren" HeightSizePolicy="CoverChildren" HorizontalAlignment="Center" StackLayout.LayoutMethod="HorizontalLeftToRight" IsVisible="@ShowCrewReserve">
                   <Children>
                     <ButtonWidget WidthSizePolicy="Fixed" SuggestedWidth="198" HeightSizePolicy="Fixed" SuggestedHeight="37" IsEnabled="@CanReserve" Command.Click="ExecuteReserve" Brush="Popup.Done.Button" DoNotPassEventsToChildren="true">
                       <Children><TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Brush="Popup.Button.Text" Text="@ReserveText" /></Children>

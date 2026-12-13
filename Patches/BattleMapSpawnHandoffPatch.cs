@@ -4073,6 +4073,7 @@ namespace CoopSpectator.Patches
             if (!GameNetwork.IsClient || mission == null)
                 return;
 
+            string missionChangeSource;
             lock (DeferredClientBootstrapMissionLock)
             {
                 if (ReferenceEquals(_deferredClientBootstrapMission, mission))
@@ -4080,15 +4081,19 @@ namespace CoopSpectator.Patches
 
                 string previousSceneName = _deferredClientBootstrapMission?.SceneName ?? "null";
                 string currentSceneName = mission.SceneName ?? "null";
-                ResetRuntimeState(
+                missionChangeSource =
                     "deferred-client-bootstrap-mission-change:" +
                     previousSceneName +
                     "->" +
-                    currentSceneName,
+                    currentSceneName;
+                ResetRuntimeState(
+                    missionChangeSource,
                     preserveCommanderOrderControlState: true,
                     preserveDeferredClientBootstrapState: false);
                 _deferredClientBootstrapMission = mission;
             }
+
+            CoopMissionSpawnLogic.ResetClientMissionRuntimeStateForMissionChange(mission, missionChangeSource);
         }
 
         private static bool ShouldRunExactSiegeAssaultWithDeploymentMaterializationHandoff(Mission mission)

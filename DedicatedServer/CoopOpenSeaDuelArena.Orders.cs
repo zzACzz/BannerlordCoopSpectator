@@ -45,11 +45,28 @@ namespace CoopSpectator.DedicatedServer
             }
         }
 
-        private static bool AllowStockNavalOrderPacket(ref bool __result)
+        private static bool AllowStockNavalOrderPacket(NetworkCommunicator __0, ref bool __result)
         {
-            if (OwnedDeployment(Mission.Current) == null) return true;
+            var arena = OwnedDeployment(Mission.Current);
+            if (arena == null) return true;
+            // Raid troops take the stock land orders. The stock handlers run
+            // for the peer whose commander role this arena currently holds.
+            if (arena.IsNativeRaid && arena.HoldsRaidOrderRole(__0)) return true;
             __result = true;
             return false;
+        }
+
+        private bool HoldsRaidOrderRole(NetworkCommunicator peer)
+        {
+            var state = PeerState(peer);
+            var actor = ResolveSelectedNavalActor(peer);
+            if (actor == null || state?.OrderRole == null || !_battleStarted || Mission.MissionEnded ||
+                !OrderRoleMatches(state.OrderRole, actor, ResolveNavalOrderRole(actor, state.EntryId, out var indices), indices))
+                return false;
+            // The stock handlers look the sender's controller up by owner and
+            // would otherwise create a captain's controller as a team general.
+            CoopOpenSeaOrderRole.EnsureOwnedController(actor.Team, actor);
+            return true;
         }
 
         private void PrepareNavalOrderExecution()
@@ -116,7 +133,7 @@ namespace CoopSpectator.DedicatedServer
         internal bool ReceiveNavalOrder(NetworkCommunicator peer, CoopOpenSeaOrderMessage command)
         {
             var state = PeerState(peer);
-            if (IsNativeRaid || !GameNetwork.IsServer || Mission == null || Mission.MissionEnded || !ReferenceEquals(Mission, Mission.Current) || Mission.SceneName != Scene ||
+            if (!GameNetwork.IsServer || Mission == null || Mission.MissionEnded || !ReferenceEquals(Mission, Mission.Current) || Mission.SceneName != Scene ||
                 command?.IsValid() != true || command.OpeningId != Binding.OpeningId || state?.ReplicasReady != true ||
                 command.Sequence <= state.LastOrderSequence) return false;
             bool reportDeployment = command.IsDeploymentManagement || (!_battleStarted && command.IsPlacement) ||
@@ -139,7 +156,11 @@ namespace CoopSpectator.DedicatedServer
             if (!OrderRoleMatches(state.OrderRole, controlled, role, authorized)) return Complete(CoopOpenSeaDeploymentStatus.Unavailable);
             var team = controlled.Team;
             var controller = team.PlayerOrderController;
-            if (controller?.GetType() != _naval.GetType(NavalControllerName) || !ReferenceEquals(controller.Team, team))
+            // Raid ships sail the stock landing plan and raid troops take stock
+            // land orders. This message only assigns captains and crews.
+            if (IsNativeRaid ? command.Kind != CoopOpenSeaOrderKind.DeploymentCaptain && !command.IsCrewTransfer &&
+                    command.Kind != CoopOpenSeaOrderKind.DeploymentSetCrewLock
+                : controller?.GetType() != _naval.GetType(NavalControllerName) || !ReferenceEquals(controller.Team, team))
                 return Complete(CoopOpenSeaDeploymentStatus.Unavailable);
             var ships = command.Ships.Select(id => _fleet.FirstOrDefault(s => s.Root?.Id == id)).ToArray();
             var formations = ships.Select(CurrentShipFormation).ToArray();

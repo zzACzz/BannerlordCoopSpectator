@@ -841,6 +841,18 @@ namespace CoopSpectator.Patches
             out OrderController orderController,
             out bool isDeploymentOrderLease)
         {
+#if COOPSPECTATOR_DEDICATED
+            // A naval arena grants its own commander role. A raid village scene
+            // would otherwise pass the land battle scene test below.
+            if (Mission.Current?.GetMissionBehavior<DedicatedServer.CoopOpenSeaDuelArena>() != null)
+            {
+                team = null;
+                orderController = null;
+                isDeploymentOrderLease = false;
+                return false;
+            }
+#endif
+
             if (CoopMissionSpawnLogic.TryResolveCommanderDeploymentOrderLease(
                     networkPeer,
                     out team,

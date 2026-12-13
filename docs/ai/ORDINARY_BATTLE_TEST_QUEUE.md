@@ -416,8 +416,87 @@ these siege and hideout runs.
 | 5 | Coastal waters, one ship against four | Use `Бій 1 проти 4 кораблів меню`. The coastal fixture was used to verify rowing, helm, boarding and campaign return. [The latest confirmed progression run](../../artifacts/verification/coastal-combat-xp-aftermath-20261113/native40540/RESULT.md) verified hero experience after an ordinary save and reload. Compare the five hulls, reserve and casualty ownership, and verify grappling cancellation before attachment. |
 | 6 | River | Network entry is implemented. Verify the exact campaign scene, shared spawn path, river water, both fleets, fighter selection and campaign return. |
 | 7 | Under a bridge | Network entry is implemented for the matching official scene registration. Verify deployment at the crossing, navigation and boarding, fighter selection and campaign return. |
-| 8 | Naval raid | Start `Launch-CoopCampaign.cmd naval --raid` and start its server from the campaign. Verify commander and regular fighter selection, H, landing, combat on shore and exact campaign return. Use a normal coastal raid first. Repeat with an interrupted raid that brings a village relief fleet in from the sea after looting has begun. Check both host placements when matching fixtures are available. [Scene verification](../../artifacts/naval-resume-20261116/RESULT.md#naval-raid-scene-admission). |
+| 8 | Naval raid | Launches by default (`COOPSPECTATOR_HOST_NAVAL_RAID=0` keeps it on the host). Start the server from the campaign. Verify commander and regular fighter selection, H, landing, combat on shore and exact campaign return. With 2-3 ships verify the deployment crew panel (captains, crew transfer, crew lock), a captain commanding several ships after the start and the `Delegate Command` toggle. Use a normal coastal raid first. Repeat with an interrupted raid that brings a village relief fleet in from the sea after looting has begun. Check both host placements when matching fixtures are available. [Scene verification](../../artifacts/naval-resume-20261116/RESULT.md#naval-raid-scene-admission). |
 | 9 | Port blockade and sortie | Both campaign event types are admitted through fleet battle. Run each with the original port and verify selection, allied party ownership, fleet outcomes and the port's campaign continuation. |
+| 10 | Fleet battle inside a village raid | Implemented, never run live, launches only with `COOPSPECTATOR_HOST_NAVAL_RAID=1` (`CoopOpenSeaOpening.RaidFleetLaunchEnabled`; `Launch-CoopCampaign.cmd naval --raid` sets it). Stock `MenuHelper.EncounterAttackConsequence` opens `OpenNavalBattleMission` for a `Raid` map event when looting has begun and every healthy mobile party on both sides is at sea. The host must be on the raider side without being attacked directly: join an AI raid from the sea or sail in an army whose leader raids, then wait for a relief fleet to join the defenders. The opening records `RaidFleetVillageId`, keeps event type `Raid` and uses the ordinary fleet arena. Verify fleets, crews, ship outcomes and that the raid continues or ends as in stock. |
+
+Storyline set pieces call `NavalMissions.Open*` directly and have no network
+opening. `BattleDetector` recognises any stock naval battle that owns no
+protected opening by `NavalShipsLogic` (reason `naval-native-mission`), sends
+nothing to the dedicated server and tells the host to play it alone.
+
+Naval raid capture accepts the stock troop supplier model and the story
+campaign wrapper `StoryModeTroopSupplierProbabilityModel` over it
+(`CoopOpenSeaOpening.IsStockRaidPriorityModel`). Any other model keeps the raid
+on the host and shows the player which model blocks it. Live run 2026-12-12 failed here in a story campaign before this rule.
+
+Raid shore defenders: stock `TeamAINavalRaidDefenderComponent.
+OnUnitAddedToFormationForTheFirstTime` adds the campaign behaviour set only
+off-network; under `GameNetwork.IsServer` it adds the multiplayer set, and
+`TacticNavalRaidDefense.Defend` then throws `MBException: Behavior weight could
+not be set` as soon as the village scene has an eligible choke point (dedicated
+crash 2026-12-12 on `vlandia_village_m_navalraid`, 21 raiders against 37
+militia). `CoopOpenSeaDuelArena.AdaptRaidDefenderBehaviors` routes an owned raid
+to the campaign set. Confirmed live 2026-12-12: the raid ran to its result.
+
+Raid orders: a raid is commanded on land with the stock `OrderController` and
+stock order packets, not the ship order message. Server
+`CoopOpenSeaDuelArena.ResolveRaidOrderRole` grants role 1 to the campaign
+commander of a side from the deployment phase, over all regular formations of
+the team. `AllowStockNavalOrderPacket` passes stock order packets only after
+the battle start and only from a peer holding a role (`HoldsRaidOrderRole`);
+`CommanderDeploymentMissionNetworkComponentPatch.TryResolveOrderLease` skips
+naval arenas because raid village scenes match the land scene test. The client
+adds `NavalOrderTroopPlacer`, `MissionFormationTargetSelectionHandler` and
+`CoopNavalOrderView` in a raid too and keeps the stock team controllers
+(`CoopNavalOrderView.EnsureControllers`). Orders come from stock
+`NavalRaidVisualOrderProvider`. Orders after landing confirmed live 2026-12-12
+with one ship; orders from the battle start and ground-point orders
+(`NavalOrderTroopPlacer.CanUpdate`) not yet run live.
+
+Raid deployment and captains (never run live): the stock campaign raid has no
+order-of-battle screen and no captains. A raid commander with two or three
+ships gets the fleet crew panel in the deployment phase
+(`CoopOpenSeaDuelClient.IsFleetDeploymentPresented`): captain per ship, crew
+transfer and crew lock. Ship placement, facing, reserve and auto-place stay
+sea-battle only (`CanPlaceDeploymentShips` is false in a raid; server
+`ReceiveNavalOrder` admits only `DeploymentCaptain`, crew transfers and
+`DeploymentSetCrewLock` in a raid). The raid deployment menu holds only
+`Assign Captain` and `Transfer Crew`
+(`CoopOpenSeaOrderPresentation.ShowRaidDeploymentOrders`); a single-ship
+commander gets the order menu at the battle start. A moved AI troop gets the
+shore point of its new ship (`RetargetRaidLanding`, stock
+`AgentNavalAIComponent.ActivateSwimToShore`). After the start a ship's
+formation belongs to its captain: a player possessing that hero gets role 2
+over those formations, otherwise the formation stays AI-led. Each ship's
+formation is remembered in `FleetShip.RaidFormation` because a landed crew
+keeps its formation after the hull is abandoned. A role-2 sender gets a stock
+controller created outside the team-general flag
+(`CoopOpenSeaOrderRole.EnsureOwnedController`), else the stock constructor
+would hand it every formation.
+
+Captain rule, raids and sea battles (`CoopOpenSeaFleetCommand.Resolve`,
+contract test `OpenSeaOpeningTests.VerifyFleetCommand`): one hero may captain
+several ships, up to the whole fleet; the commander keeps the ships without a
+captain and those he captains himself. Captains take over at the battle start.
+
+Delegate Command in a raid: stock hides `order_toggle_ai` in multiplayer;
+`ShowRaidDelegateCommand` shows it in an owned raid. The server runs the stock
+`AIControlOn` / `AIControlOff` orders. Formation AI state is not replicated, so
+the client shows the state it last requested (`NoteRaidOrder`), cleared by any
+other order to the formation and by a changed order authority, as the server
+binds a changed role as player-commanded.
+
+Occupied ship stations: a network client never reports remote NPCs as AI, so
+stock hides the use key on every taken station, while the server's stock use
+handler still releases an AI user for a player. The client offers any ship
+station held by a friendly NPC (`CoopOpenSeaStationHandoff.Offers`, applied in
+`CoopOpenSeaDuelClient.AllowReplicaStationHandoff`); the ballista keeps its own
+rule and the helm additionally needs the mirrored per-player permission. In the
+2026-12-12 run the host got no use key on a helm held by a bot and sent no
+request; the failing client condition was not recorded. Repeat with
+`COOPSPECTATOR_NAVAL_CLIENT_CONTROL_TRACE=1` and read `helm=... disabled=` in
+the host log if the key is still missing.
 
 For each naval case, record the campaign save, scenario, player side, ship
 identities, party ownership and hull and sail health before starting. Compare

@@ -42,6 +42,11 @@ internal static class OpenSeaOpeningTests
             opening.ToMissionSide("Defender") == "Defender", "A regular fleet duel keeps its original mission sides.");
         VerifyDuelBinding(opening);
         VerifyBlockadeOpening(opening);
+        VerifyRaidFleetOpening(opening);
+        VerifyUnownedNavalMission();
+        VerifyRaidPriorityModel();
+        VerifyStationHandoff();
+        VerifyFleetCommand();
         VerifyNumericBinding(opening);
         VerifyFleetState(opening);
         VerifyFleetOutcome(opening);
@@ -82,14 +87,15 @@ internal static class OpenSeaOpeningTests
             Check(opening.CanOpenDuel() && opening.MatchesCampaignBattleType(kind) &&
                 !opening.MatchesCampaignBattleType("FieldBattle"), "A blockade preserves its event type and shipless allied crew.");
             string other = kind == "BlockadeBattle" ? "BlockadeSallyOutBattle" : "BlockadeBattle";
-            Check(opening.MatchesFleetEncounter(kind, "test_port", true, true) &&
-                !opening.MatchesFleetEncounter(other, "test_port", true, true) &&
-                !opening.MatchesFleetEncounter(kind, "other_port", true, true),
+            Check(opening.MatchesFleetEncounter(kind, "test_port", true, true, false) &&
+                !opening.MatchesFleetEncounter(other, "test_port", true, true, false) &&
+                !opening.MatchesFleetEncounter(kind, "other_port", true, true, false),
                 "Fleet writeback requires the same blockade subtype and port.");
-            Check(CoopOpenSeaOpening.SupportsFleetEncounter(kind, true, true, true) &&
-                !CoopOpenSeaOpening.SupportsFleetEncounter(kind, true, true, false) &&
-                !CoopOpenSeaOpening.SupportsFleetEncounter(kind, true, false, false) &&
-                !CoopOpenSeaOpening.SupportsFleetEncounter(kind, false, true, true),
+            Check(CoopOpenSeaOpening.SupportsFleetEncounter(kind, true, true, true, false) &&
+                !CoopOpenSeaOpening.SupportsFleetEncounter(kind, true, true, false, false) &&
+                !CoopOpenSeaOpening.SupportsFleetEncounter(kind, true, false, false, false) &&
+                !CoopOpenSeaOpening.SupportsFleetEncounter(kind, false, true, true, false) &&
+                !CoopOpenSeaOpening.SupportsFleetEncounter(kind, true, true, true, true),
                 "A blockade can open only as a naval encounter at a port.");
             opening.BlockadePortId = null;
         }
@@ -102,6 +108,124 @@ internal static class OpenSeaOpeningTests
         opening.AttackerCrew = originalCrew;
         Check(opening.CanOpenDuel() && opening.MatchesCampaignBattleType("FieldBattle") &&
             !opening.MatchesCampaignBattleType("BlockadeBattle"), "Legacy field openings retain the field encounter identity.");
+    }
+
+    // A relief fleet that interrupts a seaborne village raid fights inside the
+    // raid map event, which sits on the village and is not a naval map event.
+    private static void VerifyRaidFleetOpening(CoopOpenSeaOpening opening)
+    {
+        Check(CoopOpenSeaOpening.SupportsFleetEncounter("Raid", false, true, false, true) &&
+            !CoopOpenSeaOpening.SupportsFleetEncounter("Raid", false, true, false, false) &&
+            !CoopOpenSeaOpening.SupportsFleetEncounter("Raid", true, true, false, false) &&
+            !CoopOpenSeaOpening.SupportsFleetEncounter("Raid", false, false, false, true) &&
+            !CoopOpenSeaOpening.SupportsFleetEncounter("FieldBattle", true, true, false, true) &&
+            !CoopOpenSeaOpening.SupportsFleetEncounter("IsForcingSupplies", false, true, false, true),
+            "Only a village raid on the stock fleet route may open as a fleet battle.");
+        Check(CoopOpenSeaOpening.SupportsFleetEncounter("FieldBattle", true, false, false, false) &&
+            !CoopOpenSeaOpening.SupportsFleetEncounter("FieldBattle", false, false, false, false) &&
+            !CoopOpenSeaOpening.SupportsFleetEncounter("FieldBattle", true, true, false, false),
+            "An ordinary fleet battle stays a naval field battle without a settlement.");
+        Check(!opening.MatchesFleetEncounter("Raid", "test_village", false, false, true) &&
+            opening.MatchesFleetEncounter("FieldBattle", null, true, false, false),
+            "An ordinary fleet opening cannot write back into a village raid.");
+
+        opening.RaidFleetVillageId = "test_village";
+        Check(opening.IsRaidFleet && !opening.IsRaid && !opening.IsBlockade && opening.CanOpenDuel() &&
+            opening.ScenarioKind == CoopOpenSeaOpening.DuelScenario &&
+            opening.MatchesCampaignBattleType("Raid") && !opening.MatchesCampaignBattleType("FieldBattle"),
+            "A raid fleet opening is a fleet duel that keeps the raid event type.");
+        Check(opening.MatchesFleetEncounter("Raid", "test_village", false, false, true) &&
+            !opening.MatchesFleetEncounter("Raid", "other_village", false, false, true) &&
+            !opening.MatchesFleetEncounter("Raid", "test_village", false, false, false) &&
+            !opening.MatchesFleetEncounter("FieldBattle", null, true, false, false) &&
+            !opening.MatchesFleetEncounter("FieldBattle", "test_village", true, false, true),
+            "Raid fleet writeback requires the same village raid.");
+        VerifyDuelBinding(opening);
+
+        opening.BlockadeKind = "BlockadeBattle";
+        opening.BlockadePortId = "test_port";
+        Check(!opening.IsValid(), "One opening cannot be both a blockade and a raid fleet battle.");
+        opening.BlockadeKind = opening.BlockadePortId = null;
+        opening.RaidFleetVillageId = " ";
+        Check(!opening.IsValid(), "A raid fleet battle requires its village identity.");
+        opening.RaidFleetVillageId = null;
+        Check(opening.CanOpenDuel() && opening.MatchesCampaignBattleType("FieldBattle"),
+            "Clearing the village restores the ordinary fleet opening.");
+    }
+
+    private static void VerifyRaidPriorityModel()
+    {
+        const string stock = CoopOpenSeaOpening.StockRaidPriorityModel;
+        const string story = CoopOpenSeaOpening.StoryRaidPriorityModel;
+        Check(CoopOpenSeaOpening.IsStockRaidPriorityModel(stock, null) &&
+            CoopOpenSeaOpening.IsStockRaidPriorityModel(story, stock),
+            "The stock model and the story campaign wrapper over it keep the stock raid order.");
+        Check(!CoopOpenSeaOpening.IsStockRaidPriorityModel(story, null) &&
+            !CoopOpenSeaOpening.IsStockRaidPriorityModel(story, "Other.Mod.Model") &&
+            !CoopOpenSeaOpening.IsStockRaidPriorityModel("Other.Mod.Model", stock) &&
+            !CoopOpenSeaOpening.IsStockRaidPriorityModel(null, null),
+            "A foreign model, or a wrapper over one, cannot supply the raid order.");
+        string replaced = CoopOpenSeaOpening.RaidCaptureFailureMessage("Other.Mod.Model");
+        string unknown = CoopOpenSeaOpening.RaidCaptureFailureMessage(null);
+        Check(replaced.Contains("host plays it alone") && replaced.Contains("Other.Mod.Model") &&
+            replaced.Contains("Disable that mod") && unknown.Contains("host plays it alone") &&
+            unknown.Contains("rgl_log"), "A failed raid capture tells the players what to do.");
+    }
+
+    private static void VerifyStationHandoff()
+    {
+        Check(CoopOpenSeaStationHandoff.Offers(true, true, false, false, true, false),
+            "A station held by a friendly NPC is offered to the local fighter.");
+        Check(!CoopOpenSeaStationHandoff.Offers(false, true, false, false, true, false) &&
+            !CoopOpenSeaStationHandoff.Offers(true, false, false, false, true, false) &&
+            !CoopOpenSeaStationHandoff.Offers(true, true, true, false, true, false) &&
+            !CoopOpenSeaStationHandoff.Offers(true, true, false, true, true, false) &&
+            !CoopOpenSeaStationHandoff.Offers(true, true, false, false, false, false) &&
+            !CoopOpenSeaStationHandoff.Offers(true, true, false, false, true, true),
+            "Another player, an enemy, an inactive occupant or a station closed to players keeps its place.");
+    }
+
+    private static void VerifyFleetCommand()
+    {
+        int[] fleet = { 0, 1, 2 };
+        int[] none = new int[0];
+        Check(CoopOpenSeaFleetCommand.Resolve(1, fleet, true, none, none, fleet, out var all) == 1 && all.SequenceEqual(fleet),
+            "The side commander commands every ship while no captain is assigned.");
+        Check(CoopOpenSeaFleetCommand.Resolve(0, none, true, none, new[] { 2, 1 }, fleet, out var captain) == 2 &&
+            captain.SequenceEqual(new[] { 1, 2 }) &&
+            CoopOpenSeaFleetCommand.Resolve(1, fleet, true, new[] { 1, 2 }, none, fleet, out var rest) == 1 &&
+            rest.SequenceEqual(new[] { 0 }),
+            "One captain commands several ships and the commander keeps the rest.");
+        Check(CoopOpenSeaFleetCommand.Resolve(0, none, true, none, fleet, fleet, out var whole) == 2 && whole.SequenceEqual(fleet) &&
+            CoopOpenSeaFleetCommand.Resolve(1, fleet, true, fleet, none, fleet, out var left) == 0 && left.Length == 0,
+            "One captain may command the whole fleet, which leaves the commander without ships.");
+        Check(CoopOpenSeaFleetCommand.Resolve(1, fleet, true, new[] { 1 }, new[] { 2 }, fleet, out var own) == 1 &&
+            own.SequenceEqual(new[] { 0, 2 }),
+            "A commander who captains a ship himself keeps it.");
+        Check(CoopOpenSeaFleetCommand.Resolve(0, none, true, none, none, fleet, out var nobody) == 0 && nobody.Length == 0 &&
+            CoopOpenSeaFleetCommand.Resolve(0, none, true, none, new[] { 5 }, fleet, out var lost) == 0 && lost.Length == 0,
+            "A fighter without ships, or a captain of a ship that is gone, commands nothing.");
+        Check(CoopOpenSeaFleetCommand.Resolve(1, fleet, false, new[] { 1, 2 }, none, fleet, out var early) == 1 &&
+            early.SequenceEqual(fleet) &&
+            CoopOpenSeaFleetCommand.Resolve(0, none, false, none, new[] { 1, 2 }, fleet, out var waiting) == 0 && waiting.Length == 0,
+            "Captains take over at the battle start; until then the commander assigns the whole fleet.");
+    }
+
+    private static void VerifyUnownedNavalMission()
+    {
+        Check(CoopUnownedNavalMission.Matches(new[]
+            {
+                "TaleWorlds.MountAndBlade.MissionOptionsComponent", CoopUnownedNavalMission.ShipsLogicType
+            }), "A stock naval battle without a protected opening is recognized by its ship logic.");
+        Check(!CoopUnownedNavalMission.Matches(new[]
+            {
+                "TaleWorlds.MountAndBlade.BattleAgentLogic", null,
+                "NavalDLC.Missions.MissionLogics.CivilianPortShipSpawnMissionLogic", "SandBox.Missions.MissionLogics.HideoutMissionController"
+            }) && !CoopUnownedNavalMission.Matches(new string[0]) && !CoopUnownedNavalMission.Matches(null),
+            "Land battles and civilian port visits keep their existing routes.");
+        Check(CoopUnownedNavalMission.PlayerMessage.Contains("host plays it alone") &&
+            CoopUnownedNavalMission.PlayerMessage.Contains("guests stay on the campaign map"),
+            "The refusal tells the players what to do.");
     }
 
     private static void VerifyDuelBinding(CoopOpenSeaOpening opening)

@@ -633,7 +633,9 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
                     _hasSuppressedBattleStartForUnsupportedMission = true;
                     _nextBattleStartAttemptUtc = DateTime.MaxValue;
                     _nextBattleStartWaitLogUtc = DateTime.MaxValue;
-                    UiFeedback.ShowMessageDeferred("Coop: цей бій тимчасово не підтримується. Грай його локально на хості.");
+                    UiFeedback.ShowMessageDeferred(unsupportedReason == CoopUnownedNavalMission.Reason
+                        ? CoopUnownedNavalMission.PlayerMessage
+                        : "Coop: цей бій тимчасово не підтримується. Грай його локально на хості.");
                     ModLogger.Info(
                         "BattleDetector: suppressed coop battle start for unsupported mission. " +
                         "Reason=" + (unsupportedReason ?? "unknown") + " " +
@@ -694,6 +696,12 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
                     " SiegeState=" + (encounterSettlement?.CurrentSiegeState.ToString() ?? "none") +
                     " Settlement=" + (encounterSettlement?.StringId ?? "none") +
                     " EncounteredParty=" + (TryGetStringId(PlayerEncounter.EncounteredParty) ?? "none");
+
+                if (IsUnownedNavalMission(mission))
+                {
+                    reason = CoopUnownedNavalMission.Reason;
+                    return true;
+                }
 
                 if (isHideoutBattle || isHideoutSettlement || LooksLikeUnsupportedHideoutScene(missionScene))
                 {
@@ -791,6 +799,12 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
                 return false;
             }
         }
+
+        // Reached only by a native mission that owns no protected opening: a
+        // reserved naval battle never opens the stock mission on the host.
+        private static bool IsUnownedNavalMission(Mission mission) =>
+            CoopUnownedNavalMission.Matches(
+                mission?.MissionBehaviors?.Select(behavior => behavior?.GetType().FullName));
 
         private static bool LooksLikeUnsupportedHideoutScene(string sceneName)
         {

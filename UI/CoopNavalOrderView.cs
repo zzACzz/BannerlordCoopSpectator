@@ -85,6 +85,11 @@ namespace CoopSpectator.UI
                 if (placer?.OrderFlag == null) return;
                 EnsureControllers(agent.Team);
                 _role = new CoopOpenSeaOrderRole(agent.Team, agent, authority.Formations, authority.Role == 1, false);
+                if (Mission.IsNavalRaidBattle)
+                {
+                    _heardController = _role.Controller;
+                    _heardController.OnOrderIssued += HearRaidOrder;
+                }
                 _revision = authority.Revision;
                 _isDeploymentOrderView = deployment;
                 var creator = CoopOpenSeaClientViews.ResolveLoadedType("TaleWorlds.MountAndBlade.View.NavalViewCreator, NavalDLC.View");
@@ -174,12 +179,21 @@ namespace CoopSpectator.UI
             var side = Vec3.CrossProduct(Vec3.Up, up).NormalizedCopy();
             MissionScreen.UpdateFreeCamera(new MatrixFrame(new Mat3(side, Vec3.CrossProduct(up, side), up), eye));
             _deploymentShownFor = agent;
-            MBInformationManager.AddQuickInformation(new TextObject(
-                "{=coop_naval_fleet_placement}Fleet deployment. Select a ship to position it or assign its crew. Press H when ready to return to your fighter."));
+            MBInformationManager.AddQuickInformation(new TextObject(Mission.IsNavalRaidBattle
+                ? "{=coop_naval_raid_deployment}Raid deployment. Assign captains and crews to your ships. Press H when ready to return to your fighter."
+                : "{=coop_naval_fleet_placement}Fleet deployment. Select a ship to position it or assign its crew. Press H when ready to return to your fighter."));
         }
+
+        private OrderController _heardController;
+
+        private void HearRaidOrder(OrderType order, MBReadOnlyList<Formation> formations, OrderController controller,
+            params object[] parameters) =>
+            Mission?.GetMissionBehavior<CoopOpenSeaDuelClient>()?.NoteRaidOrder(order, formations);
 
         private void EnsureControllers(Team team)
         {
+            // A raid keeps the stock land controllers; their orders travel in stock packets.
+            if (Mission.IsNavalRaidBattle) return;
             if (_controllers.TryGetValue(team, out var controllers))
             {
                 if (!ReferenceEquals(team.MasterOrderController, controllers[0]) || !ReferenceEquals(team.PlayerOrderController, controllers[1]))
@@ -196,6 +210,8 @@ namespace CoopSpectator.UI
         {
             CloseCrewPanel();
             _lastCrewPanelSelection = -1;
+            if (_heardController != null) _heardController.OnOrderIssued -= HearRaidOrder;
+            _heardController = null;
             var view = _orderView;
             _orderView = null;
             try

@@ -51,15 +51,14 @@ namespace CoopSpectator.GameMode
                 Invoke(NavalCreator, "CreateNavalShipMarkerUIHandler", new[] { typeof(Mission) }, mission),
                 Construct("NavalDLC.View.MissionViews.NavalMissionShipHighlightView, NavalDLC.View")
             };
+            CoopOpenSeaOrderPresentation.Install();
+            views.Add((MissionBehavior)Activator.CreateInstance(
+                ResolveLoadedType("NavalDLC.View.MissionViews.Order.NavalOrderTroopPlacer, NavalDLC.View"), new object[] { null }));
+            views.Add(new MissionFormationTargetSelectionHandler());
+            // A raid is commanded on land: the stock raid view set has no ship targets.
             if (!mission.IsNavalRaidBattle)
-            {
-                CoopOpenSeaOrderPresentation.Install();
-                views.Add((MissionBehavior)Activator.CreateInstance(
-                    ResolveLoadedType("NavalDLC.View.MissionViews.Order.NavalOrderTroopPlacer, NavalDLC.View"), new object[] { null }));
-                views.Add(new MissionFormationTargetSelectionHandler());
                 views.Add(Invoke(NavalCreator, "CreateNavalShipTargetSelectionHandler", new[] { typeof(Mission) }, mission));
-                views.Add(new UI.CoopNavalOrderView());
-            }
+            views.Add(new UI.CoopNavalOrderView());
             if (views.Any(view => view == null) || views.Select(view => view.GetType()).Distinct().Count() != views.Count)
                 throw new InvalidOperationException("The native naval client view composition is missing or duplicated.");
             return views;

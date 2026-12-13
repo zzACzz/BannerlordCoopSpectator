@@ -30,17 +30,23 @@ namespace CoopSpectator.MissionBehaviors
             var peer = GameNetwork.MyPeer;
             var missionPeer = peer?.GetComponent<MissionPeer>();
             agent = missionPeer?.ControlledAgent;
-            // Raid ships follow the native landing plan. Phase and H start still use the server stamp.
-            if (_isRaid || !GameNetwork.IsClient || !ReferenceEquals(Mission.Current, Mission) || !_readySent || Mission.MissionEnded ||
-                _deploymentPresentationFailed || _fleetAssignmentFailed || _fleetAssignmentRevision <= 0 ||
+            if (!GameNetwork.IsClient || !ReferenceEquals(Mission.Current, Mission) || !_readySent || Mission.MissionEnded ||
                 authority == null || authority.Role == 0 || peer?.IsSynchronized != true ||
                 agent?.IsActive() != true || agent.Index != authority.OwnerIndex || !ReferenceEquals(agent, Mission.MainAgent) ||
                 !ReferenceEquals(agent.Team, missionPeer.Team) || !ReferenceEquals(agent.Team, Mission.PlayerTeam) ||
                 agent.Team.Side != authority.Side || (_orderAuthorityAgent != null && !ReferenceEquals(_orderAuthorityAgent, agent)) ||
                 !ReferenceEquals(agent.Team, authority.Side == BattleSideEnum.Attacker ? Mission.AttackerTeam : Mission.DefenderTeam)) return false;
             var state = authority;
-            bool ready = _ships.All(ship => ship.Removed || ship.InReserve || (LiveReplica(ship) && ship.Revision > 0)) &&
-                state.Formations.All(index => _ships.Any(ship => CurrentReplicaFormation(ship) is Formation formation &&
+            var team = agent.Team;
+            bool fleetReady = !_deploymentPresentationFailed && !_fleetAssignmentFailed && _fleetAssignmentRevision > 0 &&
+                _ships.All(ship => ship.Removed || ship.InReserve || (LiveReplica(ship) && ship.Revision > 0));
+            // A raid is commanded on land by formation, from the battle start.
+            // Before it the menu serves only the captain and crew assignment.
+            bool ready = _isRaid
+                ? state.Formations.All(index => team.FormationsIncludingEmpty.Any(formation => formation.Index == index)) &&
+                    (state.Phase != CoopBattlePhase.Deployment || (fleetReady && state.Role == 1 && HasDeploymentFleet(team) &&
+                        !ReferenceEquals(_fleetDeploymentConfirmedFor, agent)))
+                : fleetReady && state.Formations.All(index => _ships.Any(ship => CurrentReplicaFormation(ship) is Formation formation &&
                     formation.Team.Side == state.Side && formation.Index == index));
             if (ready) _orderAuthorityAgent = agent;
             return ready;

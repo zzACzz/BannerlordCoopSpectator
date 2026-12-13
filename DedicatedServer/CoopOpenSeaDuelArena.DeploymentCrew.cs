@@ -4,6 +4,7 @@ using System.Linq;
 using System.Reflection;
 using CoopSpectator.Infrastructure;
 using CoopSpectator.Network.Messages;
+using HarmonyLib;
 using NetworkMessages.FromServer;
 using TaleWorlds.Core;
 using TaleWorlds.Library;
@@ -17,6 +18,7 @@ namespace CoopSpectator.DedicatedServer
         private PropertyInfo _mainDeckCapacity, _totalCrewCapacity;
         private readonly HashSet<Agent> _manuallyAssignedCrew = new HashSet<Agent>();
         private readonly HashSet<Agent> _reservedDeploymentCrew = new HashSet<Agent>();
+        private bool _raidLandingContractReported;
 
         private bool CanEditDeploymentCrew(Team team, Formation formation) =>
             !_battleStarted && !_finishingDeployment && !Mission.IsDeploymentFinished && !Mission.MissionEnded &&
@@ -177,6 +179,7 @@ namespace CoopSpectator.DedicatedServer
                     if (changed) PublishCrewAssignment(mover);
                 }
                 PublishDeploymentCrewFrames(movers, frames);
+                if (IsNativeRaid) RetargetRaidLanding(movers, to);
                 _nextOrderAuthorityCheck = 0f;
                 _nextShipUpdate = 0f;
                 return CoopOpenSeaDeploymentStatus.Applied;
@@ -186,6 +189,29 @@ namespace CoopSpectator.DedicatedServer
                 Failure = "naval-deployment-crew-transfer-failed";
                 ModLogger.Error("CoopOpenSea: original crew transfer failed.", ex);
                 return CoopOpenSeaDeploymentStatus.Failed;
+            }
+        }
+
+        // The stock raid controller gives each troop its ship's shore point
+        // when the troop is built; a moved troop lands with its new ship.
+        // The transfer is already applied: a changed stock contract leaves
+        // the troop its first shore point instead of failing the battle.
+        private void RetargetRaidLanding(Agent[] movers, Formation crew)
+        {
+            var jumps = AccessTools.DeclaredField(_raidController.GetType(), "_jumpingFrames")?.GetValue(_raidController) as MatrixFrame[];
+            var type = _naval.GetType("NavalDLC.Missions.AgentNavalAIComponent", false);
+            var activate = type == null ? null : AccessTools.DeclaredMethod(type, "ActivateSwimToShore", new[] { typeof(MatrixFrame) });
+            if (jumps == null || activate == null || crew.Index < 0 || crew.Index >= jumps.Length)
+            {
+                if (!_raidLandingContractReported)
+                    ModLogger.Error("CoopOpenSea: the original raid landing contract differs; moved crews keep their first shore point.", null);
+                _raidLandingContractReported = true;
+                return;
+            }
+            foreach (var mover in movers)
+            {
+                var component = mover.IsAIControlled ? mover.Components.FirstOrDefault(item => item.GetType() == type) : null;
+                if (component != null) activate.Invoke(component, new object[] { jumps[crew.Index] });
             }
         }
 

@@ -229,7 +229,8 @@ namespace CoopSpectator.Infrastructure
             bool isNavalEncounter;
             try
             {
-                isNavalEncounter = battle.IsNavalMapEvent || PlayerEncounter.IsNavalEncounter();
+                isNavalEncounter = battle.IsNavalMapEvent || PlayerEncounter.IsNavalEncounter() ||
+                    CoopSpectator.Campaign.CoopHostOpenSeaOpening.IsRaidFleetRoute(battle);
             }
             catch
             {

@@ -247,7 +247,7 @@ namespace CoopSpectator.Campaign.LandBattle
                 bool raid = navalScenario.ScenarioKind == CoopOpenSeaOpening.RaidScenario;
                 bool nativeEncounter = raid
                     ? CoopOpenSeaCampaignOutcome.MatchesRaidSettlementScene(battle, snapshot.MapScene)
-                    : CoopHostOpenSeaOpening.SupportsFleetEncounter(battle);
+                    : CoopHostOpenSeaOpening.HasFleetEncounterShape(battle);
                 if (!battle.IsPlayerMapEvent || !nativeEncounter ||
                     navalScenario.CampaignBattleType != battle.EventType.ToString() ||
                     !CoopOpenSeaSceneBinding.TryDecodeForScenario(navalScenario, out var sceneBinding) ||

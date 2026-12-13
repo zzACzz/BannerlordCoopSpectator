@@ -331,6 +331,14 @@ namespace CoopSpectator.DedicatedServer
         {
             try
             {
+                // The dedicated process outlives the battle and nothing else resets this shared state for a
+                // naval mission. A leftover BattleActive phase turns the joining host into a late-join
+                // reconnect, and leftover agent-index and peer maps describe the previous battle.
+                const string resetSource = "CoopOpenSea mission start";
+                CoopBattlePhaseRuntimeState.Clear(resetSource);
+                CoopBattleAuthorityState.ClearAllPeerSelectionsAndSides(resetSource);
+                CoopSpectator.MissionBehaviors.CoopMissionSpawnLogic.ResetServerAgentEntryCachesForExternalMission(
+                    Mission, resetSource);
                 var attackerTeam = CreateCampaignTeam(BattleSideEnum.Attacker);
                 var defenderTeam = CreateCampaignTeam(BattleSideEnum.Defender);
                 _startupStep = "prepare-battle-power";
@@ -765,6 +773,7 @@ namespace CoopSpectator.DedicatedServer
             internal int ControlRevision, ControlSail;
             internal int PlacementRevision;
             internal int[] RaidJumpPointIds;
+            internal Formation RaidFormation;
             internal DeploymentShipReserve Reserve;
             internal Agent DeploymentCommander;
             internal Agent AutonomousCommander;

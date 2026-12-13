@@ -88,7 +88,7 @@ namespace CoopSpectator.Campaign
             return opening.IsRaid
                 ? settlement?.StringId == opening.RaidSettlementId && MatchesRaidSettlementScene(battle, opening.Scene)
                 : opening.MatchesFleetEncounter(battle.EventType.ToString(), settlement?.StringId,
-                    battle.IsNavalMapEvent, settlement?.HasPort == true);
+                    battle.IsNavalMapEvent, settlement?.HasPort == true, settlement?.IsVillage == true);
         }
 
         internal static bool MatchesRaidSettlementScene(MapEvent battle, string scene)

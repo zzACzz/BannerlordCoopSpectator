@@ -38,6 +38,7 @@ namespace CoopSpectator.DedicatedServer
             string json = Encoding.UTF8.GetString(bytes);
             var opening = JsonConvert.DeserializeObject<CoopOpenSeaOpening>(json);
             if (!binding.MatchesOpening(opening, digest) || opening.HostSteamId == 0 ||
+                (opening.IsRaidFleet && !CoopOpenSeaOpening.RaidFleetLaunchEnabled) ||
                 opening.ScenarioKind != snapshot.ScenarioContext.ScenarioKind ||
                 opening.Session != session || opening.CampaignId != snapshot.CampaignId ||
                 opening.OpeningId != snapshot.BattleInstanceId || opening.Scene != snapshot.MultiplayerScene ||

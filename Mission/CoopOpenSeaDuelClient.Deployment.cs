@@ -17,7 +17,7 @@ namespace CoopSpectator.MissionBehaviors
         private bool _deploymentPresentationFailed;
         private Agent _fleetDeploymentConfirmedFor;
 
-        internal bool IsFleetDeploymentPresented => !_isRaid && !_deploymentPresentationFailed && Mission.Mode == MissionMode.Deployment &&
+        internal bool IsFleetDeploymentPresented => !_deploymentPresentationFailed && Mission.Mode == MissionMode.Deployment &&
             _orderAuthority?.Role == 1 && !ReferenceEquals(_fleetDeploymentConfirmedFor, Mission.MainAgent) &&
             CanManageDeploymentShips(Mission.PlayerTeam);
 
