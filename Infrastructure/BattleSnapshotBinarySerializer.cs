@@ -8,7 +8,8 @@ namespace CoopSpectator.Infrastructure
     internal static class BattleSnapshotBinarySerializer
     {
         private const int Magic = 0x43534231; // "CSB1"
-        private const int SchemaVersion = 21;
+        // 22: naval snapshots carry the Mariner skill and the mariner flag of every entry.
+        private const int SchemaVersion = 22;
         private const int LandSchemaVersion = 20;
 
         public static bool TrySerialize(BattleSnapshotMessage snapshot, out byte[] payloadBytes)
@@ -23,9 +24,10 @@ namespace CoopSpectator.Infrastructure
                 using (var writer = new BinaryWriter(stream))
                 {
                     writer.Write(Magic);
-                    writer.Write(string.IsNullOrEmpty(snapshot.ScenarioContext?.NavalSceneBinding)
-                        ? LandSchemaVersion : SchemaVersion);
-                    WriteBattleSnapshot(writer, snapshot);
+                    int schemaVersion = string.IsNullOrEmpty(snapshot.ScenarioContext?.NavalSceneBinding)
+                        ? LandSchemaVersion : SchemaVersion;
+                    writer.Write(schemaVersion);
+                    WriteBattleSnapshot(writer, snapshot, schemaVersion);
                     writer.Flush();
                     payloadBytes = stream.ToArray();
                     return payloadBytes.Length > 0;
@@ -81,6 +83,7 @@ namespace CoopSpectator.Infrastructure
                         schemaVersion != 18 &&
                         schemaVersion != 19 &&
                         schemaVersion != LandSchemaVersion &&
+                        schemaVersion != 21 &&
                         schemaVersion != SchemaVersion)
                     {
                         ModLogger.Info(
@@ -102,7 +105,7 @@ namespace CoopSpectator.Infrastructure
             }
         }
 
-        private static void WriteBattleSnapshot(BinaryWriter writer, BattleSnapshotMessage snapshot)
+        private static void WriteBattleSnapshot(BinaryWriter writer, BattleSnapshotMessage snapshot, int schemaVersion)
         {
             WriteString(writer, snapshot.BattleId);
             WriteString(writer, snapshot.BattleInstanceId);
@@ -135,7 +138,7 @@ namespace CoopSpectator.Infrastructure
             WriteCampaignAtmosphere(writer, snapshot.CampaignAtmosphere);
             WriteBattleScenarioContext(writer, snapshot.ScenarioContext);
             WriteList(writer, snapshot.CraftedWeapons, WriteCraftedWeaponSnapshot);
-            WriteList(writer, snapshot.Sides, WriteBattleSide);
+            WriteList(writer, snapshot.Sides, (itemWriter, side) => WriteBattleSide(itemWriter, side, schemaVersion));
             WriteList(writer, snapshot.FrozenCaptainEntryIds, WriteString);
             WriteList(writer, snapshot.FrozenCaptainCombatGroups, WriteFrozenCaptainCombatGroup);
             writer.Write(snapshot.RequestedBattleSize);
@@ -508,7 +511,7 @@ namespace CoopSpectator.Infrastructure
             };
         }
 
-        private static void WriteBattleSide(BinaryWriter writer, BattleSideSnapshotMessage side)
+        private static void WriteBattleSide(BinaryWriter writer, BattleSideSnapshotMessage side, int schemaVersion)
         {
             WriteString(writer, side?.SideId);
             WriteString(writer, side?.SideText);
@@ -522,8 +525,8 @@ namespace CoopSpectator.Infrastructure
             writer.Write(side?.IsPlayerSide ?? false);
             writer.Write(side?.TotalManCount ?? 0);
             WriteList(writer, side?.MissionReadyEntryOrder, WriteString);
-            WriteList(writer, side?.Parties, WriteBattleParty);
-            WriteList(writer, side?.Troops, WriteTroopStack);
+            WriteList(writer, side?.Parties, (itemWriter, party) => WriteBattleParty(itemWriter, party, schemaVersion));
+            WriteList(writer, side?.Troops, (itemWriter, troop) => WriteTroopStack(itemWriter, troop, schemaVersion));
         }
 
         private static BattleSideSnapshotMessage ReadBattleSide(BinaryReader reader, int schemaVersion)
@@ -547,7 +550,7 @@ namespace CoopSpectator.Infrastructure
             };
         }
 
-        private static void WriteBattleParty(BinaryWriter writer, BattlePartySnapshotMessage party)
+        private static void WriteBattleParty(BinaryWriter writer, BattlePartySnapshotMessage party, int schemaVersion)
         {
             WriteString(writer, party?.PartyId);
             WriteString(writer, party?.PartyName);
@@ -555,7 +558,7 @@ namespace CoopSpectator.Infrastructure
             writer.Write(party?.HasMobileParty ?? false);
             writer.Write(party?.TotalManCount ?? 0);
             WriteBattlePartyModifier(writer, party?.Modifiers ?? new BattlePartyModifierSnapshotMessage());
-            WriteList(writer, party?.Troops, WriteTroopStack);
+            WriteList(writer, party?.Troops, (itemWriter, troop) => WriteTroopStack(itemWriter, troop, schemaVersion));
             WriteString(writer, party?.CombatGroupId);
         }
 
@@ -635,7 +638,7 @@ namespace CoopSpectator.Infrastructure
             };
         }
 
-        private static void WriteTroopStack(BinaryWriter writer, TroopStackInfo troop)
+        private static void WriteTroopStack(BinaryWriter writer, TroopStackInfo troop, int schemaVersion)
         {
             WriteString(writer, troop?.EntryId);
             WriteString(writer, troop?.SideId);
@@ -718,6 +721,11 @@ namespace CoopSpectator.Infrastructure
             writer.Write(troop?.ForceUnconscious ?? false);
             WriteList(writer, troop?.CaptainPerkEffects, WriteCaptainPerkEffect);
             writer.Write(troop?.CurrentHitPoints ?? 0);
+            if (schemaVersion >= 22)
+            {
+                writer.Write(troop?.SkillMariner ?? 0);
+                writer.Write(troop?.IsMariner ?? false);
+            }
         }
 
         private static TroopStackInfo ReadTroopStack(BinaryReader reader, int schemaVersion)
@@ -829,6 +837,12 @@ namespace CoopSpectator.Infrastructure
 
             if (schemaVersion >= 18)
                 troop.CurrentHitPoints = reader.ReadInt32();
+
+            if (schemaVersion >= 22)
+            {
+                troop.SkillMariner = reader.ReadInt32();
+                troop.IsMariner = reader.ReadBoolean();
+            }
 
             return troop;
         }

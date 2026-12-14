@@ -29,6 +29,7 @@
     <Compile Include="..\..\Infrastructure\CoopScoreboardBehaviorDependencyContract.cs" Link="CoopScoreboardBehaviorDependencyContract.cs" />
     <Compile Include="..\..\Infrastructure\CoopClientBootstrapResetContract.cs" Link="CoopClientBootstrapResetContract.cs" />
     <Compile Include="..\..\Infrastructure\CoopMaterializedAgentEntrySnapshotContract.cs" Link="CoopMaterializedAgentEntrySnapshotContract.cs" />
+    <Compile Include="..\..\Infrastructure\CoopNavalCombatPenalty.cs" Link="CoopNavalCombatPenalty.cs" />
     <Compile Include="..\..\Infrastructure\CoopUnitSelectionSearchContract.cs" Link="CoopUnitSelectionSearchContract.cs" />
     <Compile Include="..\..\Infrastructure\CoopMountedHeroMountLinkContract.cs" Link="CoopMountedHeroMountLinkContract.cs" />
     <Compile Include="..\..\Infrastructure\CoopClientWeaponRuntimeSafetyContract.cs" Link="CoopClientWeaponRuntimeSafetyContract.cs" />

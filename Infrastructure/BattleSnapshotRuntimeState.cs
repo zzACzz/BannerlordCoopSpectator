@@ -145,6 +145,8 @@ namespace CoopSpectator.Infrastructure
         public int SkillRiding { get; set; }
         public int SkillAthletics { get; set; }
         public int SkillRoguery { get; set; }
+        public int SkillMariner { get; set; }
+        public bool IsMariner { get; set; }
         public int BaseHitPoints { get; set; }
         public int CurrentHitPoints { get; set; }
         public List<string> PerkIds { get; set; } = new List<string>();
@@ -293,6 +295,8 @@ namespace CoopSpectator.Infrastructure
         public int SkillRiding { get; set; }
         public int SkillAthletics { get; set; }
         public int SkillRoguery { get; set; }
+        public int SkillMariner { get; set; }
+        public bool IsMariner { get; set; }
         public int BaseHitPoints { get; set; }
         public int CurrentHitPoints { get; set; }
         public List<string> PerkIds { get; set; } = new List<string>();
@@ -1764,6 +1768,8 @@ namespace CoopSpectator.Infrastructure
                         SkillRiding = entryProjection.SkillRiding,
                         SkillAthletics = entryProjection.SkillAthletics,
                         SkillRoguery = entryProjection.SkillRoguery,
+                        SkillMariner = entryProjection.SkillMariner,
+                        IsMariner = entryProjection.IsMariner,
                         BaseHitPoints = entryProjection.BaseHitPoints,
                         CurrentHitPoints = entryProjection.CurrentHitPoints,
                         PerkIds = entryProjection.PerkIds != null ? new List<string>(entryProjection.PerkIds) : new List<string>(),
@@ -1888,6 +1894,8 @@ namespace CoopSpectator.Infrastructure
                 SkillRiding = troop.SkillRiding,
                 SkillAthletics = troop.SkillAthletics,
                 SkillRoguery = troop.SkillRoguery,
+                SkillMariner = troop.SkillMariner,
+                IsMariner = troop.IsMariner,
                 BaseHitPoints = troop.BaseHitPoints,
                 CurrentHitPoints = troop.CurrentHitPoints,
                 PerkIds = troop.PerkIds != null ? new List<string>(troop.PerkIds) : new List<string>(),

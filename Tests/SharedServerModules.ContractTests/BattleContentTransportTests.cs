@@ -39,11 +39,17 @@ internal static class BattleContentTransportTests
                 NavalSceneBinding = navalBinding
             }
         };
+        var crewSide = new BattleSideSnapshotMessage();
+        crewSide.Troops.Add(new TroopStackInfo { CharacterId = "mariner-fixture", SkillMariner = 137, IsMariner = true });
+        duel.Sides.Add(crewSide);
         Check(BattleSnapshotBinarySerializer.TrySerialize(duel, out var duelBytes) &&
-            BitConverter.ToInt32(duelBytes, 4) == 21 &&
+            BitConverter.ToInt32(duelBytes, 4) == 22 &&
             BattleSnapshotBinarySerializer.TryDeserialize(duelBytes, out var receivedDuel) &&
             receivedDuel.ScenarioContext.NavalSceneBinding == navalBinding,
             "The full duel roster must preserve its pre-mission scene binding.");
+        Check(BattleSnapshotBinarySerializer.TryDeserialize(duelBytes, out var crewDuel) &&
+            crewDuel.Sides[0].Troops[0].SkillMariner == 137 && crewDuel.Sides[0].Troops[0].IsMariner,
+            "A naval roster must carry the Mariner skill and the mariner flag that decide the naval combat penalty.");
         Console.WriteLine("PASS content-aware binary battle snapshot transport: seven scenario shapes, schema20, exact Naval crafted dependency.");
     }
     private static void Check(bool value, string message) { if (!value) throw new InvalidOperationException(message); }

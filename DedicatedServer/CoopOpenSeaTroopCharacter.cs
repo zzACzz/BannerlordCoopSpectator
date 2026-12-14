@@ -53,7 +53,7 @@ namespace CoopSpectator.DedicatedServer
                 ["Polearm"] = entry.SkillPolearm, ["Bow"] = entry.SkillBow,
                 ["Crossbow"] = entry.SkillCrossbow, ["Throwing"] = entry.SkillThrowing,
                 ["Riding"] = entry.SkillRiding, ["Athletics"] = entry.SkillAthletics,
-                ["Roguery"] = entry.SkillRoguery
+                ["Roguery"] = entry.SkillRoguery, ["Mariner"] = entry.SkillMariner
             };
         }
 

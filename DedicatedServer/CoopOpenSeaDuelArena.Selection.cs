@@ -285,7 +285,9 @@ namespace CoopSpectator.DedicatedServer
             bool leftDetachment = target.Key.TryAttachToFormation();
             target.Key.ClearTargetFrame();
             target.Key.SetIsAIPaused(false);
-            target.Key.SetAutomaticTargetSelection(false);
+            // Automatic target selection stays on, as in the land possession. Turned off
+            // here, it did not come back when the fighter was later handed to AI: the
+            // fighter defended itself but never picked a target.
             target.Key.MovementInputVector = Vec2.Zero;
             target.Key.MovementFlags = Agent.MovementControlFlag.None;
             target.Key.SetOwningAgentMissionPeer(null);

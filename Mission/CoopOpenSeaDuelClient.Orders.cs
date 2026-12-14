@@ -338,6 +338,12 @@ namespace CoopSpectator.MissionBehaviors
         private static string GetDeploymentCrewEntry(Agent agent) =>
             CoopMissionSpawnLogic.TryGetMaterializedBattleResultEntryId(agent, out string entryId) ? entryId : null;
 
+        // A replica agent is built from a multiplayer template, so its own name is the
+        // template's. The campaign name lives in the roster entry.
+        internal static string DeploymentDisplayName(Agent agent) =>
+            BattleSnapshotRuntimeState.ResolveEntryDisplayName(
+                BattleSnapshotRuntimeState.GetEntryState(GetDeploymentCrewEntry(agent)), agent.Name.ToString());
+
         private bool IsPlayerOccupant(Agent agent) =>
             agent != null && (ReferenceEquals(agent, Mission.MainAgent) || agent.MissionPeer != null);
 
@@ -538,15 +544,17 @@ namespace CoopSpectator.MissionBehaviors
                     {
                         var type = string.IsNullOrEmpty(item.Entry?.OriginalCharacterId)
                             ? item.Entry?.CharacterId : item.Entry.OriginalCharacterId;
-                        return (Type: type, Individual: item.Entry?.IsHero != false || string.IsNullOrEmpty(type)
-                            ? item.Agent.Index : -1);
+                        // A fighter a player controls gets a row of its own, like a hero: the
+                        // server moves such a fighter only one at a time.
+                        return (Type: type, Individual: item.Entry?.IsHero != false || string.IsNullOrEmpty(type) ||
+                            IsPlayerOccupant(item.Agent) ? item.Agent.Index : -1);
                     });
                 foreach (var group in groups)
                 {
                     var sample = group.First();
                     var troopName = BattleSnapshotRuntimeState.ResolveEntryDisplayName(sample.Entry, sample.Agent.Name.ToString());
                     var eligible = group.Select(item => item.Agent)
-                        .Where(agent => CanTransferDeploymentCrew(agent, pair.Formation, commander))
+                        .Where(agent => CanTransferDeploymentCrew(agent, pair.Formation))
                         .OrderBy(agent => agent.Index).ToArray();
                     bool individual = group.Key.Individual >= 0;
                     int leaveAboard = individual && ReferenceEquals(sample.Agent, commander) ? 0 : 1;
@@ -558,7 +566,7 @@ namespace CoopSpectator.MissionBehaviors
                         var movers = eligible.Take(count).ToArray();
                         if (panel.SelectedShip != selected.Ship.ObjectId || count < 1 || count > max ||
                             !TryResolveCrewTransfer(controller, commander, pair.Ship, pair.Formation, selected.Ship, selected.Formation) ||
-                            movers.Any(agent => !CanTransferDeploymentCrew(agent, pair.Formation, commander)))
+                            movers.Any(agent => !CanTransferDeploymentCrew(agent, pair.Formation)))
                         {
                             CancelStaleCrewPanel();
                             return;
@@ -666,7 +674,7 @@ namespace CoopSpectator.MissionBehaviors
                 .SetTextVariable("SHIP", ship.Origin.Name).ToString();
 
         private bool CanCountDeploymentCrew(Agent agent, Formation formation) =>
-            CanTransferDeploymentCrew(agent, formation) && agent.Character?.IsHero != true &&
+            CanTransferDeploymentCrew(agent, formation) && !IsPlayerOccupant(agent) && agent.Character?.IsHero != true &&
             BattleSnapshotRuntimeState.GetEntryState(GetDeploymentCrewEntry(agent))?.IsHero != true;
 
         private void SendDeploymentCrew(OrderController controller, ClientShip source, ClientShip destination, Agent[] agents,
@@ -693,12 +701,12 @@ namespace CoopSpectator.MissionBehaviors
             ReferenceEquals(formation.Team, controller.Team) && ReferenceEquals(target.Team, controller.Team) &&
             authority.Formations.Contains(formation.Index) && authority.Formations.Contains(target.Index);
 
-        private bool CanTransferDeploymentCrew(Agent agent, Formation formation, Agent commander = null) =>
+        // Any fighter may change ships: heroes, a ship's captain, fighters that players
+        // control. Only the commander's own locks hold a fighter: a closed ship and a
+        // fighter kept on its ship.
+        private bool CanTransferDeploymentCrew(Agent agent, Formation formation) =>
             agent?.IsActive() == true && agent.IsHuman && ReferenceEquals(agent.Team, formation.Team) &&
-            ReferenceEquals(agent.Formation, formation) && !IsReservedCrew(agent) &&
-            ((!ReferenceEquals(agent, formation.Captain) && !IsPlayerOccupant(agent)) ||
-                ReferenceEquals(agent, commander) && agent.CurrentlyUsedGameObject == null &&
-                BattleSnapshotRuntimeState.GetEntryState(GetDeploymentCrewEntry(agent))?.IsPlayerCharacter == true);
+            ReferenceEquals(agent.Formation, formation) && !IsReservedCrew(agent);
 
         private static bool BeforeNavalSetOrder(OrderController __instance, OrderType __0)
         {

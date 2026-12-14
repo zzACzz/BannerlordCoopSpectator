@@ -42,6 +42,7 @@ internal static class Program
             ValidateRetryWaitsForDelay();
             ValidateRetryRunsAfterDelay();
             ValidateSupersededTransmissionIsReplaced();
+            ValidateNavalCombatPenaltyShare();
             ValidateSnapshotRefreshPreservesDeferredBootstrap();
             ValidateSnapshotReadyReplaysDeferredBootstrap();
             ValidateMissionBoundaryClearsDeferredBootstrap();
@@ -1152,6 +1153,23 @@ internal static class Program
                 "345=attacker-guard",
                 string.Empty),
             "A missing current roster must not discard the transmission that is waiting for acknowledgement.");
+    }
+
+    private static void ValidateNavalCombatPenaltyShare()
+    {
+        Assert(CoopNavalCombatPenalty.RemainingShare(isHero: false, isMariner: false, marinerSkill: 250) == 1f,
+            "A troop that is not a mariner takes the full naval penalty whatever its skill value.");
+        Assert(CoopNavalCombatPenalty.RemainingShare(isHero: false, isMariner: true, marinerSkill: 0) == 0f,
+            "A mariner troop takes no naval penalty.");
+        Assert(CoopNavalCombatPenalty.RemainingShare(isHero: true, isMariner: false, marinerSkill: 0) == 1f,
+            "A hero without the Mariner skill takes the full naval penalty.");
+        Assert(Math.Abs(CoopNavalCombatPenalty.RemainingShare(isHero: true, isMariner: false, marinerSkill: 100) - 0.5f) < 0.0001f,
+            "A hero negates half a percent of the naval penalty per Mariner level.");
+        Assert(CoopNavalCombatPenalty.RemainingShare(isHero: true, isMariner: false, marinerSkill: 200) == 0f &&
+               CoopNavalCombatPenalty.RemainingShare(isHero: true, isMariner: false, marinerSkill: 330) == 0f,
+            "The naval penalty never turns into a bonus above Mariner 200.");
+        Assert(CoopNavalCombatPenalty.RemainingShare(isHero: true, isMariner: true, marinerSkill: 40) > 0.79f,
+            "A hero is judged by the Mariner skill, not by the troop mariner flag.");
     }
 
     private static void ValidateSnapshotRefreshPreservesDeferredBootstrap()

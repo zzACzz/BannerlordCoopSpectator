@@ -76,6 +76,7 @@ namespace CoopSpectator.MissionModels
                 TryApplyExactRangedDrivenPropertyOverrides(agent, agentDrivenProperties);
             TryApplyExactPersonalDrivenPropertyOverrides(agent, agentDrivenProperties);
             TryApplyGlobalCaptainDrivenProperties(agent, agentDrivenProperties);
+            TryApplyNavalCombatPenalty(agent, agentDrivenProperties);
         }
 
         public override float GetDifficultyModifier()
@@ -178,6 +179,9 @@ namespace CoopSpectator.MissionModels
 
         public override int GetEffectiveSkill(Agent agent, SkillObject skill)
         {
+            if (IsMarinerSkill(skill) && TryResolveNavalEntryState(agent, out RosterEntryState navalEntry))
+                return Math.Max(0, navalEntry.SkillMariner);
+
             int fallbackSkill = _baseModel.GetEffectiveSkill(agent, skill);
             int resolvedSkill = fallbackSkill;
             if (TryResolveExactSkillOverride(agent, skill, fallbackSkill, out int exactSkill, out string entryId))
@@ -735,6 +739,102 @@ namespace CoopSpectator.MissionModels
         private static string FormatDiagnosticFloat(float value)
         {
             return value.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        private static bool IsMarinerSkill(SkillObject skill)
+        {
+            return string.Equals(skill?.StringId, "Mariner", StringComparison.Ordinal);
+        }
+
+        // The naval rules read the campaign entry of the agent, hero or troop.
+        private static bool TryResolveNavalEntryState(Agent agent, out RosterEntryState entryState)
+        {
+            entryState = null;
+            Mission mission = agent?.Mission;
+            if (mission == null ||
+                !agent.IsHuman ||
+                !(mission.IsNavalBattle || mission.IsNavalRaidBattle) ||
+                !UsesCampaignCombatRules(mission))
+            {
+                return false;
+            }
+
+            if (!CoopMissionSpawnLogic.TryResolveAuthoritativeTrackedEntryId(agent, out string entryId))
+                return false;
+
+            entryState = BattleSnapshotRuntimeState.GetEntryState(entryId);
+            return entryState != null;
+        }
+
+        // Stock NavalAgentStatCalculateModel.UpdateNavalHumanStats, without the naval perks.
+        // It runs last so the penalty scales the values the campaign profile already set, and
+        // the base model recomputes every touched property on each update, so nothing compounds.
+        private static void TryApplyNavalCombatPenalty(Agent agent, AgentDrivenProperties agentDrivenProperties)
+        {
+            if (agentDrivenProperties == null ||
+                agent?.Mission == null ||
+                !agent.Mission.IsNavalBattle ||
+                !TryResolveNavalEntryState(agent, out RosterEntryState entryState))
+            {
+                return;
+            }
+
+            float share = CoopNavalCombatPenalty.RemainingShare(
+                entryState.IsHero,
+                entryState.IsMariner,
+                entryState.SkillMariner);
+            TryLogNavalCombatPenalty(agent, entryState, share);
+            if (share <= 0f)
+                return;
+
+            WeaponComponentData weapon = ResolveCurrentWeapon(agent);
+            if (weapon != null && weapon.IsRangedWeapon)
+            {
+                float movementPenalty = 1f + CoopNavalCombatPenalty.MovementAndUnsteadyAccuracy * share;
+                agentDrivenProperties.WeaponMaxMovementAccuracyPenalty *= movementPenalty;
+                agentDrivenProperties.WeaponMaxUnsteadyAccuracyPenalty *= movementPenalty;
+                agentDrivenProperties.AiShooterErrorWoRangeUpdate += CoopNavalCombatPenalty.AiShooterError * share;
+                agentDrivenProperties.WeaponInaccuracy *= 1f + CoopNavalCombatPenalty.WeaponInaccuracy * share;
+                agentDrivenProperties.WeaponRotationalAccuracyPenaltyInRadians *=
+                    1f + CoopNavalCombatPenalty.RotationalAccuracy * share;
+                agentDrivenProperties.WeaponExternalAccelerationAccuracyPenalty +=
+                    CoopNavalCombatPenalty.ExternalAccelerationAccuracy * share;
+            }
+
+            agentDrivenProperties.MaxSpeedMultiplier *= 1f - CoopNavalCombatPenalty.MoveSpeed * share;
+            agentDrivenProperties.DamageMultiplierBonus -= CoopNavalCombatPenalty.Damage * share;
+        }
+
+        private static WeakReference<Mission> _navalPenaltyLoggedMission;
+        private static int _navalPenaltyLoggedKinds;
+
+        // Two lines per mission at most: the first penalized fighter and the first exempt
+        // one. Enough to see in a log that the naval rule reached the battle.
+        private static void TryLogNavalCombatPenalty(Agent agent, RosterEntryState entryState, float share)
+        {
+            Mission mission = agent.Mission;
+            if (_navalPenaltyLoggedMission == null ||
+                !_navalPenaltyLoggedMission.TryGetTarget(out Mission loggedMission) ||
+                !ReferenceEquals(loggedMission, mission))
+            {
+                _navalPenaltyLoggedMission = new WeakReference<Mission>(mission);
+                _navalPenaltyLoggedKinds = 0;
+            }
+
+            int kind = share > 0f ? 1 : 2;
+            if ((_navalPenaltyLoggedKinds & kind) != 0)
+                return;
+
+            _navalPenaltyLoggedKinds |= kind;
+            ModLogger.Info(
+                "CoopCampaignDerivedAgentStatCalculateModel: naval combat penalty " +
+                (share > 0f ? "applied" : "negated") +
+                ". Scene=" + (mission.SceneName ?? "null") +
+                " EntryId=" + (entryState.EntryId ?? "null") +
+                " IsHero=" + entryState.IsHero +
+                " IsMariner=" + entryState.IsMariner +
+                " Mariner=" + entryState.SkillMariner +
+                " Share=" + share.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture));
         }
 
         private static WeaponComponentData ResolveCurrentWeapon(Agent agent)

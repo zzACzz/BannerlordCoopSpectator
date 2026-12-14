@@ -281,6 +281,7 @@
     <Compile Include="..\Infrastructure\BattleSnapshotRuntimeState.cs" Link="Infrastructure\BattleSnapshotRuntimeState.cs" />
     <Compile Include="..\Infrastructure\CoopBattlePowerContract.cs" Link="Infrastructure\CoopBattlePowerContract.cs" />
     <Compile Include="..\Infrastructure\CoopMaterializedAgentEntrySnapshotContract.cs" Link="Infrastructure\CoopMaterializedAgentEntrySnapshotContract.cs" />
+    <Compile Include="..\Infrastructure\CoopNavalCombatPenalty.cs" Link="Infrastructure\CoopNavalCombatPenalty.cs" />
     <Compile Include="..\Infrastructure\CoopCampaignMapPrototypeContract.cs" Link="Infrastructure\CoopCampaignMapPrototypeContract.cs" />
     <Compile Include="..\Infrastructure\CoopCampaignMapHoverDecal.cs" Link="Infrastructure\CoopCampaignMapHoverDecal.cs" />
     <Compile Include="..\Infrastructure\CoopCampaignMapMovementTarget.cs" Link="Infrastructure\CoopCampaignMapMovementTarget.cs" />

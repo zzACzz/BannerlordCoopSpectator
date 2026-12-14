@@ -114,17 +114,19 @@ namespace CoopSpectator.DedicatedServer
                 var movers = command.Crew.Select(index => fromCrew.FirstOrDefault(agent => agent.Index == index)).ToArray();
                 bool single = command.Kind == CoopOpenSeaOrderKind.DeploymentAssignFighter;
                 bool byType = command.Kind == CoopOpenSeaOrderKind.DeploymentAssignTroopType;
+                // A ship keeps at least one fighter, except that the commander may leave
+                // with the fighter they control themselves.
                 if (command.Crew.Length >= fromCrew.Length &&
-                    !(single && fromCrew.Length == 1 && movers[0] != null &&
-                        _active.TryGetValue(movers[0], out var last) &&
-                        CanMoveControlledDeploymentHero(movers[0], commander, true, last.Crew.Entry.IsPlayerCharacter)))
+                    !(single && fromCrew.Length == 1 && movers[0] != null && ReferenceEquals(movers[0], commander)))
                     return CoopOpenSeaDeploymentStatus.SourceEmpty;
                 if (movers.Any(agent => agent?.IsActive() != true ||
                     !ReferenceEquals(agent.Team, team) || !ReferenceEquals(agent.Formation, from) ||
                     !_active.TryGetValue(agent, out var record) ||
                     !ReferenceEquals(record.Ship, source) || _reservedDeploymentCrew.Contains(agent) ||
-                    ((HumanControlledCrew(agent) || ReferenceEquals(agent, from.Captain)) &&
-                        !CanMoveControlledDeploymentHero(agent, commander, single, record.Crew.Entry.IsPlayerCharacter)) ||
+                    // Any fighter may change ships. A fighter a player controls and the
+                    // captain placed in the ship's captain slot move only one at a time, so
+                    // a group transfer never carries them along.
+                    ((HumanControlledCrew(agent) || ReferenceEquals(agent, source.DeploymentCommander)) && !single) ||
                     (!single && record.Crew.Entry.IsHero))) return CoopOpenSeaDeploymentStatus.CrewChanged;
                 if (byType)
                 {
@@ -161,6 +163,10 @@ namespace CoopSpectator.DedicatedServer
                 for (int i = 0; i < count; i++)
                 {
                     var mover = movers[i];
+                    // A player-held station, the helm included, is not released by the
+                    // original transfer the way an AI station is.
+                    if (HumanControlledCrew(mover) && mover.CurrentlyUsedGameObject != null)
+                        mover.StopUsingGameObject(true, Agent.StopUsingGameObjectFlags.AutoAttachAfterStoppingUsingGameObject);
                     if (!(bool)_moveCrew.Invoke(_navalAgents, new object[] { mover, target.Root }) ||
                         !ReferenceEquals(mover.Formation, to) || !_active.TryGetValue(mover, out var moved) ||
                         !ReferenceEquals(moved.Ship, target))
@@ -175,6 +181,8 @@ namespace CoopSpectator.DedicatedServer
                     throw new InvalidOperationException("Native transfer changed crew outside the selected group.");
                 foreach (var mover in movers)
                 {
+                    // As in the original transfer, a captain who leaves frees the slot.
+                    if (ReferenceEquals(source.DeploymentCommander, mover)) source.DeploymentCommander = null;
                     bool changed = single || byType ? _manuallyAssignedCrew.Add(mover) : _manuallyAssignedCrew.Remove(mover);
                     if (changed) PublishCrewAssignment(mover);
                 }
@@ -214,9 +222,6 @@ namespace CoopSpectator.DedicatedServer
                 if (component != null) activate.Invoke(component, new object[] { jumps[crew.Index] });
             }
         }
-
-        private static bool CanMoveControlledDeploymentHero(Agent agent, Agent commander, bool manual, bool playerCharacter) =>
-            manual && playerCharacter && ReferenceEquals(agent, commander) && agent.CurrentlyUsedGameObject == null;
 
         private void PublishCrewAssignment(Agent agent)
         {

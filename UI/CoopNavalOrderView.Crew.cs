@@ -201,7 +201,7 @@ namespace CoopSpectator.UI
                 Ships.Add(ship);
             }
             var eligible = captains.OrderByDescending(agent => agent == Mission.Current?.MainAgent)
-                .ThenBy(agent => agent.Name.ToString()).ToArray();
+                .ThenBy(CoopOpenSeaDuelClient.DeploymentDisplayName).ToArray();
             if (!eligible.Any(agent => agent.Index == _selectedCaptainIndex)) _selectedCaptainIndex = -1;
             Captains.Clear();
             foreach (var agent in eligible)
@@ -295,7 +295,7 @@ namespace CoopSpectator.UI
             Agent = agent;
             Selected = selected;
             Portrait = CoopNavalCrewFighterVM.CreatePortrait(agent);
-            Hint = new HintViewModel(new TextObject(agent.Name));
+            Hint = new HintViewModel(new TextObject(CoopOpenSeaDuelClient.DeploymentDisplayName(agent)));
             _select = select;
         }
         [DataSourceProperty] public bool Selected { get; private set; }
@@ -331,7 +331,8 @@ namespace CoopSpectator.UI
             IsActiveShip = count.HasValue;
             CaptainPortrait = CoopNavalCrewFighterVM.CreatePortrait(captain);
             CaptainHint = new HintViewModel(captain == null ? new TextObject("{=coop_naval_captain_assign}Assign Captain") :
-                new TextObject("{=coop_naval_captain_slot_hint}{HERO}\nDeselect the portrait to clear this slot.").SetTextVariable("HERO", captain.Name));
+                new TextObject("{=coop_naval_captain_slot_hint}{HERO}\nDeselect the portrait to clear this slot.")
+                    .SetTextVariable("HERO", CoopOpenSeaDuelClient.DeploymentDisplayName(captain)));
             LockHint = new HintViewModel(new TextObject(locked ? "{=coop_naval_crew_unlock}Unlock crew distribution" :
                 "{=coop_naval_crew_lock}Lock crew distribution"));
         }

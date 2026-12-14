@@ -603,6 +603,13 @@ namespace CoopSpectator.DedicatedServer
         public override void OnAgentRemoved(Agent affectedAgent, Agent affectorAgent, AgentState agentState, KillingBlow blow)
         {
             RecordResultRemoval(affectedAgent, affectorAgent, agentState);
+            // A player who handed a fighter to AI keeps watching that fighter. On land the
+            // spawn logic ends the watch when the fighter is removed; a naval mission has no
+            // spawn logic, so without this the player stays bound to a dead fighter and
+            // every later choice is refused.
+            if (affectedAgent != null)
+                CoopBattleAgentControlRuntimeState.TryMarkServerObservedAgentUnavailable(
+                    affectedAgent.Index, "CoopOpenSeaDuelArena.OnAgentRemoved", out _, out _);
         }
 
         private string CampaignWinnerSide(MissionResult nativeResult)

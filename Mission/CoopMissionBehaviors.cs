@@ -38713,6 +38713,11 @@ namespace CoopSpectator.MissionBehaviors
             agent.SetIsAIPaused(false);
             agent.SetAutomaticTargetSelection(true);
             agent.SetFiringOrder(FiringOrder.RangedWeaponUsageOrderEnum.FireAtWill);
+            // Battle troops are spawned alarmed and player control leaves the agent
+            // unalarmed, so the spawn state is given back. A stealth mission decides
+            // alarm on its own.
+            if (agent.Mission?.Mode != MissionMode.Stealth)
+                agent.SetWatchState(Agent.WatchState.Alarmed);
             agent.ForceAiBehaviorSelection();
         }
 
@@ -38723,7 +38728,9 @@ namespace CoopSpectator.MissionBehaviors
 
             agent.ClearTargetFrame();
             agent.SetIsAIPaused(false);
-            agent.SetAutomaticTargetSelection(false);
+            // Automatic target selection stays on. Turned off here, it does not come back
+            // when the fighter is handed to AI again: measured at sea, such a fighter
+            // defended itself but never picked a target.
             agent.MovementInputVector = Vec2.Zero;
             agent.MovementFlags = Agent.MovementControlFlag.None;
         }

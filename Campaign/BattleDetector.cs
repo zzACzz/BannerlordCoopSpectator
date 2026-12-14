@@ -9436,6 +9436,8 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
                 SkillRiding = troop.SkillRiding,
                 SkillAthletics = troop.SkillAthletics,
                 SkillRoguery = troop.SkillRoguery,
+                SkillMariner = troop.SkillMariner,
+                IsMariner = troop.IsMariner,
                 BaseHitPoints = troop.BaseHitPoints,
                 PerkIds = troop.PerkIds != null ? new List<string>(troop.PerkIds) : new List<string>(),
                 CaptainPerkEffects = troop.CaptainPerkEffects != null
@@ -13192,6 +13194,8 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
             troop.SkillRiding = TryGetCharacterSkillValue(characterObject, "Riding");
             troop.SkillAthletics = TryGetCharacterSkillValue(characterObject, "Athletics");
             troop.SkillRoguery = TryGetCharacterSkillValue(characterObject, "Roguery");
+            troop.SkillMariner = TryGetCharacterMarinerSkillValue(characterObject);
+            troop.IsMariner = TryGetCharacterIsMariner(characterObject);
             BackfillDerivedCombatAttributes(troop);
             troop.BaseHitPoints = TryGetCharacterBaseHitPoints(characterObject);
             troop.CharacterLevel = TryGetIntProperty(characterObject, "Level");
@@ -13386,6 +13390,35 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
             }
 
             return 0;
+        }
+
+        // Mariner is a War Sails skill, so it is not among DefaultSkills; without the
+        // DLC the object does not exist and the value stays 0.
+        private static int TryGetCharacterMarinerSkillValue(object instance)
+        {
+            SkillObject mariner = TryResolveSkillObject("Mariner");
+            if (mariner == null)
+                return 0;
+
+            foreach (object source in EnumerateCombatProfileSources(instance))
+            {
+                int value = TryConvertToInt(TryInvokeMethod(source, "GetSkillValue", mariner));
+                if (value > 0)
+                    return value;
+            }
+
+            return 0;
+        }
+
+        private static bool TryGetCharacterIsMariner(object instance)
+        {
+            foreach (object source in EnumerateCombatProfileSources(instance))
+            {
+                if (TryGetBoolProperty(source, "IsMariner"))
+                    return true;
+            }
+
+            return false;
         }
 
         private static int TryGetCharacterBaseHitPoints(object instance)
