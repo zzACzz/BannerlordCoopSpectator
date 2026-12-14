@@ -7,6 +7,11 @@ namespace CoopSpectator.Infrastructure
         private const int BattleDeathDisabled = 0;
         private const int BattleDeathPlayerProtected = 1;
 
+        // Same values as CoopOpenSeaOpening.DuelScenario and RaidScenario; kept
+        // here so this policy stays free of naval types.
+        private const string OpenSeaDuelScenario = "OpenSeaDuel";
+        private const string NavalRaidScenario = "NavalRaid";
+
         public static bool SupportsScenario(
             bool isSiegeBattle,
             bool isExactLandBattle,
@@ -15,7 +20,9 @@ namespace CoopSpectator.Infrastructure
             return isSiegeBattle ||
                    isExactLandBattle ||
                    CoopHideoutBossPhaseContract.IsHideoutScenario(scenarioKind) ||
-                   CoopHideoutAmbushContract.IsHideoutAmbushScenario(scenarioKind);
+                   CoopHideoutAmbushContract.IsHideoutAmbushScenario(scenarioKind) ||
+                   scenarioKind == OpenSeaDuelScenario ||
+                   scenarioKind == NavalRaidScenario;
         }
 
         public static bool AllowsHeroDeath(

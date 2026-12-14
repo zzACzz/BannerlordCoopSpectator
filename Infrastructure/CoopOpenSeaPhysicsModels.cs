@@ -34,6 +34,14 @@ namespace CoopSpectator.Infrastructure
                     .Invoke(game, new object[] { new GameModel[] { physics } });
                 manager = typeof(Game).GetMethod("AddGameHandler").MakeGenericMethod(managerType).Invoke(game, null);
                 modelsProperty.SetValue(manager, models);
+                // The original submodule makes this call for every game; here no
+                // submodule runs. Outside a campaign it creates the naval skills
+                // only, which the original collision outcome logic reads.
+                var initializeObjects = managerType.GetMethod("InitializeNavalGameObjects", new[] { typeof(Game) }) ??
+                    throw new MissingMethodException(managerType.FullName, "InitializeNavalGameObjects");
+                initializeObjects.Invoke(manager, new object[] { game });
+                if (managerType.GetProperty("NavalSkills")?.GetValue(manager) == null)
+                    throw new InvalidOperationException("The naval manager has no naval skills.");
             }
             else
             {

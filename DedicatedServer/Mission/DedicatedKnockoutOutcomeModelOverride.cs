@@ -249,7 +249,7 @@ namespace CoopSpectator.DedicatedServer.MissionOverrides
                 if (snapshot?.CasualtyRulesVersion != CampaignCasualtyProbabilityCalculator.CurrentRulesVersion ||
                     !CampaignCasualtyProbabilityCalculator.SupportsScenario(snapshot) ||
                     runtimeState == null ||
-                    !CoopMissionSpawnLogic.TryGetMaterializedBattleResultEntryId(affectedAgent, out string victimEntryId))
+                    !TryResolveRosterEntryId(affectedAgent, out string victimEntryId))
                 {
                     return false;
                 }
@@ -261,7 +261,7 @@ namespace CoopSpectator.DedicatedServer.MissionOverrides
                 RosterEntryState attackerEntry = null;
                 if (affectorAgent != null &&
                     affectorAgent.IsHuman &&
-                    CoopMissionSpawnLogic.TryGetMaterializedBattleResultEntryId(affectorAgent, out string attackerEntryId))
+                    TryResolveRosterEntryId(affectorAgent, out string attackerEntryId))
                 {
                     attackerEntry = BattleSnapshotRuntimeState.GetEntryState(attackerEntryId);
                 }
@@ -274,6 +274,18 @@ namespace CoopSpectator.DedicatedServer.MissionOverrides
                     damageType,
                     weaponFlags,
                     out deathProbability);
+            }
+
+            // Sea crews carry their roster entry on the origin the arena spawned them with.
+            private static bool TryResolveRosterEntryId(Agent agent, out string entryId)
+            {
+                if (agent?.Origin is CoopOpenSeaTroopOrigin seaCrew && !string.IsNullOrWhiteSpace(seaCrew.EntryId))
+                {
+                    entryId = seaCrew.EntryId;
+                    return true;
+                }
+
+                return CoopMissionSpawnLogic.TryGetMaterializedBattleResultEntryId(agent, out entryId);
             }
 
             private static bool ShouldForceBluntKnockout(Agent affectedAgent, DamageTypes damageType, WeaponFlags weaponFlags)

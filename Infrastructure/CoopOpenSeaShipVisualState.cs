@@ -14,7 +14,7 @@ namespace CoopSpectator.Infrastructure
         internal const int MaxSails = 64;
         internal const int MaxOars = 256;
         private static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);
-        public int Format { get; set; } = 5;
+        public int Format { get; set; } = 6;
         public string OpeningId { get; set; }
         public int RootId { get; set; }
         public int Revision { get; set; }
@@ -34,13 +34,17 @@ namespace CoopSpectator.Infrastructure
         [JsonProperty(NullValueHandling = NullValueHandling.Ignore)]
         public int[] RaidJumpPointIds { get; set; }
         public CoopOpenSeaHullFireImpact[] HullFireImpacts { get; set; } = Array.Empty<CoopOpenSeaHullFireImpact>();
+        public CoopOpenSeaCollisionImpact[] CollisionImpacts { get; set; } = Array.Empty<CoopOpenSeaCollisionImpact>();
 
-        internal bool IsValid() => Format == 5 && Helm?.IsValid() == true && Boarding?.IsValid(RootId) == true && Guid.TryParseExact(OpeningId, "N", out _) && RootId >= 0 &&
+        internal bool IsValid() => Format == 6 && Helm?.IsValid() == true && Boarding?.IsValid(RootId) == true && Guid.TryParseExact(OpeningId, "N", out _) && RootId >= 0 &&
             Revision > 0 && PlacementRevision >= 0 && PlacementRevision <= Revision &&
             Finite(Kinematics, 11) && Sails != null && Sails.Length <= MaxSails && HasValidRaidJumpPoints() &&
             HullFireImpacts != null && HullFireImpacts.Length <= 8 &&
             HullFireImpacts.All(hit => hit?.IsValid() == true) &&
             HullFireImpacts.Select(hit => hit.Sequence).Distinct().Count() == HullFireImpacts.Length &&
+            CollisionImpacts != null && CollisionImpacts.Length <= 8 &&
+            CollisionImpacts.All(hit => hit?.IsValid() == true) &&
+            CollisionImpacts.Select(hit => hit.Sequence).Distinct().Count() == CollisionImpacts.Length &&
             Sails.All(sail => sail?.IsValid() == true) && Sails.Select(sail => sail.Id).Distinct().Count() == Sails.Length &&
             !float.IsNaN(SampleTime) && SampleTime >= 0f && SampleTime <= 100000000f &&
             Rowing?.Length == 2 && Rowing.All(side => side?.IsValid() == true) &&
@@ -98,6 +102,18 @@ namespace CoopSpectator.Infrastructure
         public int Sequence { get; set; }
         public float[] LocalPosition { get; set; }
         internal bool IsValid() => Sequence > 0 && CoopOpenSeaShipVisualState.Finite(LocalPosition, 3, 512f);
+    }
+
+    // One hull impact strong enough for the original collision outcome logic.
+    internal sealed class CoopOpenSeaCollisionImpact
+    {
+        internal const float MaxForce = 100f;
+        public int Sequence { get; set; }
+        public float[] LocalPosition { get; set; }
+        // The original impact factor: collision energy relative to the ship's mass.
+        public float Force { get; set; }
+        internal bool IsValid() => Sequence > 0 && CoopOpenSeaShipVisualState.Finite(LocalPosition, 3, 512f) &&
+            !float.IsNaN(Force) && Force >= 1f && Force <= MaxForce;
     }
 
     internal enum CoopOpenSeaCutLooseState

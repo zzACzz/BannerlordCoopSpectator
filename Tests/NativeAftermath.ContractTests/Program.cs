@@ -193,6 +193,24 @@ internal static class Program
                 scenarioKind: "HideoutAmbush"),
             "Nighttime hideout ambushes must use campaign casualty rules.");
         Assert(
+            CampaignCasualtyPolicy.SupportsScenario(
+                isSiegeBattle: false,
+                isExactLandBattle: false,
+                scenarioKind: "OpenSeaDuel"),
+            "Sea battles must use campaign casualty rules.");
+        Assert(
+            CampaignCasualtyPolicy.SupportsScenario(
+                isSiegeBattle: false,
+                isExactLandBattle: false,
+                scenarioKind: "NavalRaid"),
+            "Coastal raids must use campaign casualty rules.");
+        Assert(
+            !CampaignCasualtyPolicy.SupportsScenario(
+                isSiegeBattle: false,
+                isExactLandBattle: false,
+                scenarioKind: "OpenSeaDuelExtra"),
+            "An unrelated scenario must not enter campaign casualty rules by a naval name prefix.");
+        Assert(
             !CampaignCasualtyPolicy.SupportsScenario(
                 isSiegeBattle: false,
                 isExactLandBattle: false,

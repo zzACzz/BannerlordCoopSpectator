@@ -383,6 +383,8 @@ namespace CoopSpectator.DedicatedServer
             InstallNavalOrderPacketGuards(harmony);
             InstallHelmBallistaCredit(harmony);
             InstallHullFireImpactPublication(harmony);
+            InstallCollisionDamageTrace(harmony);
+            InstallCollisionImpactPublication(harmony);
             CoopOpenSeaNativeControls.InstallClimbingLifecycle(harmony);
             _nativeDeploymentPatchesInstalled = true;
         }

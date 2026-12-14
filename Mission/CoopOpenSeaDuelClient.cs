@@ -175,6 +175,7 @@ namespace CoopSpectator.MissionBehaviors
             if (_offFleetReplicaCrew.Count > 0) HideOffFleetReplicaCrew();
             if (ControlTraceEnabled)
                 TraceControlState();
+            TickCollisionShake(dt);
             if (!GameNetwork.IsClient || GameNetwork.MyPeer?.IsSynchronized != true ||
                 _fleetAssignmentFailed || _fleetAssignmentRevision <= 0 ||
                 _ships.Any(ship => !ship.Removed && !ship.InReserve && (ship.Root == null || ship.Revision <= 0)))
@@ -618,6 +619,7 @@ namespace CoopSpectator.MissionBehaviors
             internal MatrixFrame DisplayedFrame;
             internal int PlaybackResets;
             internal int LastHullFireImpact;
+            internal int LastCollisionImpact;
             internal CoopOpenSeaVisualStateAssembler VisualAssembler;
             internal CoopOpenSeaShipVisualState VisualState;
             internal MissionObject[] VisualSails;
@@ -756,6 +758,7 @@ namespace CoopSpectator.MissionBehaviors
                 ship.VisualRowing = rowing;
                 ship.VisualState = state;
                 ApplyReplicaFire(ship, sails, state, igniteHull, igniteSails);
+                PresentReplicaCollisionImpacts(ship, state);
                 helm.Source = new ReplicaHelmState(state.Revision, state.Helm);
                 for (int index = 0; index < seats.Length; index++)
                     seats[index].Source = new ReplicaOarState(state.Revision, state.Seats[index]);

@@ -91,7 +91,8 @@ namespace CoopSpectator
                 if (currentMission.GetMissionBehavior<CoopOpenSeaDuelArena>() != null)
                 {
                     ResetDedicatedObserverMissionActivationState("coop-open-sea-mission");
-                    DedicatedKnockoutOutcomeModelOverride.RestoreIfNeeded();
+                    // Sea crews use the campaign killed-or-wounded rules like land troops.
+                    DedicatedKnockoutOutcomeModelOverride.UpdateForMission(currentMission);
                     return;
                 }
 

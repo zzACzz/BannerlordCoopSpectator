@@ -63,6 +63,7 @@
     <Compile Include="CoopOpenSeaDuelArena.Orders.cs" />
     <Compile Include="CoopOpenSeaDuelArena.Boarding.cs" />
     <Compile Include="CoopOpenSeaDuelArena.Ballista.cs" />
+    <Compile Include="CoopOpenSeaDuelArena.Collisions.cs" />
     <Compile Include="CoopOpenSeaDuelArena.TeamOrders.cs" />
     <Compile Include="CoopOpenSeaDuelArena.TroopIdentity.cs" />
     <Compile Include="CoopOpenSeaDuelArena.OarGeometry.cs" />

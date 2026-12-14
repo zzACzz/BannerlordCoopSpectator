@@ -201,11 +201,11 @@ namespace CoopSpectator.DedicatedServer
             foreach (var behavior in CreateOriginalOutcomeBehaviors()) yield return behavior;
             foreach (string name in new[] { "NavalTrajectoryPlanningLogic", "WaveParametersComputerLogic" })
                 yield return (MissionBehavior)Activator.CreateInstance(_naval.GetType(Logics + name, true));
+            // Original sea battles and raids both create this: crews stagger and
+            // oars lose their rhythm when hulls collide.
+            yield return (MissionBehavior)Activator.CreateInstance(_naval.GetType(Logics + "ShipCollisionOutcomeLogic", true), mission);
             if (_opening.IsRaid)
-            {
-                yield return (MissionBehavior)Activator.CreateInstance(_naval.GetType(Logics + "ShipCollisionOutcomeLogic", true), mission);
                 yield return new MissionBoundaryCrossingHandler(30f);
-            }
         }
 
         private static MethodInfo RequireMethod(Type type, string name, params Type[] parameters) =>
@@ -652,6 +652,8 @@ namespace CoopSpectator.DedicatedServer
             visualState.RaidJumpPointIds = ship.RaidJumpPointIds;
             visualState.HullFireImpacts = ship.FireImpacts
                 .Where(impact => Mission.CurrentTime - impact.Time <= 1f).Select(impact => impact.Impact).ToArray();
+            visualState.CollisionImpacts = ship.CollisionImpacts
+                .Where(impact => Mission.CurrentTime - impact.Time <= 1f).Select(impact => impact.Impact).ToArray();
             ship.LastVisualState = visualState;
             ship.LastBodyFrame = frame;
             ship.LastVisualTime = Mission.CurrentTime;
@@ -802,6 +804,9 @@ namespace CoopSpectator.DedicatedServer
             internal readonly Queue<(float Time, CoopOpenSeaHullFireImpact Impact)> FireImpacts =
                 new Queue<(float Time, CoopOpenSeaHullFireImpact Impact)>();
             internal int FireImpactSequence;
+            internal readonly Queue<(float Time, CoopOpenSeaCollisionImpact Impact)> CollisionImpacts =
+                new Queue<(float Time, CoopOpenSeaCollisionImpact Impact)>();
+            internal int CollisionImpactSequence;
             internal NetworkCommunicator HelmInputPeer;
             internal Agent HelmInputActor;
             internal CoopOpenSeaHelmInput HelmInput;
