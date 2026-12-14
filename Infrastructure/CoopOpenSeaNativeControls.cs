@@ -410,7 +410,7 @@ namespace CoopSpectator.Infrastructure
             var state = new CoopOpenSeaShipVisualState { OpeningId = opening, RootId = ship.Id.Id, Revision = revision,
                 SampleTime = Mission.Current.CurrentTime, Rowing = CaptureRowingState(ship), Seats = CaptureOarSeats(ship), Helm = CaptureHelm(ship),
                 Boarding = CaptureBoardingState(ship),
-                HullBurning = IsHullBurning(ship), SailsIgnited = AreSailsIgnited(sails),
+                HullBurning = IsHullBurning(ship), FireHealth = HullFireHealth(ship), SailsIgnited = AreSailsIgnited(sails),
                 Kinematics = new[] { linear.x, linear.y, linear.z, angular.x, angular.y, angular.z, center.x, center.y, center.z, wind.x, wind.y },
                 Sails = new CoopOpenSeaSailVisualState[sails.Length] };
             for (int index = 0; index < sails.Length; index++)

@@ -8,7 +8,7 @@ namespace CoopSpectator.Infrastructure
 {
     internal sealed partial class CoopOpenSeaNativeControls
     {
-        private PropertyInfo _fireHitPoints;
+        private PropertyInfo _fireHitPoints, _maxFireHitPoints;
         private MethodInfo _isSailBurning, _startSailFire, _startHullFire, _registerHullFireImpact;
         private FieldInfo _hullFireStarted;
         private Type _burningSystem;
@@ -16,6 +16,7 @@ namespace CoopSpectator.Infrastructure
         private void InitializeFirePresentation(Assembly naval)
         {
             _fireHitPoints = ShipType.GetProperty("FireHitPoints");
+            _maxFireHitPoints = ShipType.GetProperty("MaxFireHealth");
             _burningSystem = naval.GetType("ShipBurningSystem", true);
             _startHullFire = _burningSystem.GetMethod("StartFire", Type.EmptyTypes);
             _registerHullFireImpact = _burningSystem.GetMethod("RegisterBlow", new[] { typeof(Vec3) });
@@ -23,7 +24,8 @@ namespace CoopSpectator.Infrastructure
             var sail = naval.GetType("NavalDLC.Missions.ShipActuators.MissionSail", true);
             _isSailBurning = sail.GetMethod("IsBurning", Type.EmptyTypes);
             _startSailFire = sail.GetMethod("StartFire", Type.EmptyTypes);
-            if (_fireHitPoints?.PropertyType != typeof(float) || _startHullFire?.ReturnType != typeof(void) ||
+            if (_fireHitPoints?.PropertyType != typeof(float) || _maxFireHitPoints?.PropertyType != typeof(float) ||
+                _startHullFire?.ReturnType != typeof(void) ||
                 _hullFireStarted?.FieldType != typeof(bool) || _isSailBurning?.ReturnType != typeof(bool) ||
                 _startSailFire?.ReturnType != typeof(void) || _registerHullFireImpact?.ReturnType != typeof(void))
                 throw new MissingMemberException("The original naval fire presentation contract differs.");
@@ -32,6 +34,15 @@ namespace CoopSpectator.Infrastructure
         internal float HullFireHitPoints(MissionObject ship) => (float)_fireHitPoints.GetValue(ship);
 
         private bool IsHullBurning(MissionObject ship) => HullFireHitPoints(ship) <= 0f;
+
+        // Zero exactly when the original treats the hull as burning.
+        private float HullFireHealth(MissionObject ship)
+        {
+            float current = HullFireHitPoints(ship);
+            if (!(current > 0f)) return 0f;
+            float maximum = (float)_maxFireHitPoints.GetValue(ship);
+            return maximum > current ? Math.Max(current / maximum, float.Epsilon) : 1f;
+        }
 
         private bool AreSailsIgnited(MissionObject[] sails)
         {

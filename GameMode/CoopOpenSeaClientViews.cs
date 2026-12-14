@@ -108,6 +108,10 @@ namespace CoopSpectator.GameMode
             var directBallista = baseType.GetProperty("DirectlyControlledRangedSiegeWeapon",
                 BindingFlags.NonPublic | BindingFlags.Instance);
             _nativeSail = baseType.GetMethod("SetSailInput");
+            _nativeHudShip = controlType.GetField("_playerControlledShip",
+                BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
+            if (_nativeHudShip?.FieldType != shipType)
+                throw new MissingFieldException(controlType.FullName, "_playerControlledShip");
             _nativeSailControl = baseType.GetField("SailControl", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.DeclaredOnly);
             _nativePlayerShip = ResolveLoadedType("NavalDLC.Missions.MissionLogics.NavalShipsLogic, NavalDLC")
                 .GetProperty("PlayerControlledShip", BindingFlags.Instance | BindingFlags.Public);
@@ -137,6 +141,8 @@ namespace CoopSpectator.GameMode
                 foreach (string name in new[] { "GetIsRangedWeaponAvailable", "GetCanShootBallista" })
                     harmony.Patch(RequireMethod(controlType, name, typeof(bool)),
                         prefix: new HarmonyMethod(typeof(CoopOpenSeaClientViews), nameof(BeforeNativeBallistaAction)));
+                harmony.Patch(RequireMethod(controlType, "UpdateHitPoints", typeof(void)),
+                    transpiler: new HarmonyMethod(typeof(CoopOpenSeaClientViews), nameof(RouteFireHitPointsDisplay)));
                 harmony.Patch(RequireMethod(controlType, "UpdateShipValues", typeof(void)),
                     transpiler: new HarmonyMethod(typeof(CoopOpenSeaClientViews), nameof(RouteDirectBallistaDisplay)));
                 _inputGuardInstalled = true;
@@ -244,7 +250,36 @@ namespace CoopSpectator.GameMode
         }
 
         private static MethodInfo _nativeInput, _nativeOars, _nativeSail, _nativeBoarding, _nativeCutLoose, _nativeBallistaShot;
-        private static FieldInfo _nativeSailControl;
+        private static FieldInfo _nativeSailControl, _nativeHudShip;
+
+        // The original shows the fire hit points of the steered ship, which only
+        // the simulating side changes; a replica keeps its initial value.
+        private static IEnumerable<CodeInstruction> RouteFireHitPointsDisplay(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var reads = code.Where(instruction => (instruction.opcode == OpCodes.Call || instruction.opcode == OpCodes.Callvirt) &&
+                instruction.operand is MethodInfo method && method.Name == "get_FireHitPoints" &&
+                method.DeclaringType.FullName == "NavalDLC.Missions.Objects.MissionShip" &&
+                method.ReturnType == typeof(float)).ToArray();
+            if (reads.Length != 1)
+                throw new InvalidOperationException("The audited naval fire display read differs.");
+            var route = AccessTools.DeclaredMethod(typeof(CoopOpenSeaClientViews), nameof(FireHitPointsForDisplay));
+            foreach (var instruction in code)
+            {
+                yield return instruction;
+                if (!reads.Contains(instruction)) continue;
+                yield return new CodeInstruction(OpCodes.Ldarg_0);
+                yield return new CodeInstruction(OpCodes.Call, route);
+            }
+        }
+
+        private static float FireHitPointsForDisplay(float native, MissionBehavior view)
+        {
+            if (!Owns(view)) return native;
+            float replicated = view.Mission.GetMissionBehavior<CoopOpenSeaDuelClient>()
+                .ReplicaFireHitPoints(_nativeHudShip.GetValue(view) as MissionObject);
+            return float.IsNaN(replicated) ? native : replicated;
+        }
         private static PropertyInfo _nativePlayerShip, _nativeBallistaAiming;
 
         private static void AfterCanToggleCamera(MissionScreen __instance, ref bool __result)

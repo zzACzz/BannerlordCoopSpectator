@@ -14,7 +14,7 @@ namespace CoopSpectator.Infrastructure
         internal const int MaxSails = 64;
         internal const int MaxOars = 256;
         private static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);
-        public int Format { get; set; } = 6;
+        public int Format { get; set; } = 7;
         public string OpeningId { get; set; }
         public int RootId { get; set; }
         public int Revision { get; set; }
@@ -28,6 +28,8 @@ namespace CoopSpectator.Infrastructure
         public CoopOpenSeaHelmState Helm { get; set; }
         public CoopOpenSeaBoardingState Boarding { get; set; } = new CoopOpenSeaBoardingState();
         public bool HullBurning { get; set; }
+        // Remaining share of the hull's fire hit points; the hull burns at zero.
+        public float FireHealth { get; set; } = 1f;
         public bool SailsIgnited { get; set; }
         [JsonProperty(DefaultValueHandling = DefaultValueHandling.Ignore)]
         public bool RaidLanded { get; set; }
@@ -36,8 +38,9 @@ namespace CoopSpectator.Infrastructure
         public CoopOpenSeaHullFireImpact[] HullFireImpacts { get; set; } = Array.Empty<CoopOpenSeaHullFireImpact>();
         public CoopOpenSeaCollisionImpact[] CollisionImpacts { get; set; } = Array.Empty<CoopOpenSeaCollisionImpact>();
 
-        internal bool IsValid() => Format == 6 && Helm?.IsValid() == true && Boarding?.IsValid(RootId) == true && Guid.TryParseExact(OpeningId, "N", out _) && RootId >= 0 &&
+        internal bool IsValid() => Format == 7 && Helm?.IsValid() == true && Boarding?.IsValid(RootId) == true && Guid.TryParseExact(OpeningId, "N", out _) && RootId >= 0 &&
             Revision > 0 && PlacementRevision >= 0 && PlacementRevision <= Revision &&
+            FireHealth >= 0f && FireHealth <= 1f && HullBurning == (FireHealth == 0f) &&
             Finite(Kinematics, 11) && Sails != null && Sails.Length <= MaxSails && HasValidRaidJumpPoints() &&
             HullFireImpacts != null && HullFireImpacts.Length <= 8 &&
             HullFireImpacts.All(hit => hit?.IsValid() == true) &&

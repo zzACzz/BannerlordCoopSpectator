@@ -787,6 +787,15 @@ namespace CoopSpectator.MissionBehaviors
             }
         }
 
+        // The replica's own fire hit points never change: only the server
+        // simulates fire. NaN means the ship is not a known live replica.
+        internal float ReplicaFireHitPoints(MissionObject root)
+        {
+            var ship = root == null ? null : Find(root.Id);
+            return ship?.VisualState != null && ReferenceEquals(ship.Root, root)
+                ? ship.VisualState.FireHealth * ship.Origin.MaxFireHitPoints : float.NaN;
+        }
+
         private void ApplyReplicaFire(ClientShip ship, MissionObject[] sails, CoopOpenSeaShipVisualState state,
             bool igniteHull, bool igniteSails)
         {

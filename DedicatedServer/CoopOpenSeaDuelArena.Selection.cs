@@ -279,6 +279,10 @@ namespace CoopSpectator.DedicatedServer
             // remote None ownership on the server does not. Release every AI
             // station, including the helm, before ownership changes on either side.
             target.Key.StopUsingGameObject(true, Agent.StopUsingGameObjectFlags.AutoAttachAfterStoppingUsingGameObject);
+            // Deck standing places are a detachment without a machine. The original
+            // leaves it only for a local player; an agent left there is later handed
+            // to a station as if it still had its AI component.
+            bool leftDetachment = target.Key.TryAttachToFormation();
             target.Key.ClearTargetFrame();
             target.Key.SetIsAIPaused(false);
             target.Key.SetAutomaticTargetSelection(false);
@@ -303,7 +307,8 @@ namespace CoopSpectator.DedicatedServer
             // releases every anchor and resumes AI only after the start request.
             if (IsHost(peer)) _nativeEndLogic?.OnAgentControllerSetToPlayer(target.Key);
             ModLogger.Info("CoopOpenSea: possessed selected crew. Agent=" + target.Key.Index +
-                " Entry=" + selection.EntryId + " Side=" + ToCampaignSide(selection.Side) + " Opening=" + Binding.OpeningId);
+                " Entry=" + selection.EntryId + " Side=" + ToCampaignSide(selection.Side) +
+                " LeftDetachment=" + leftDetachment + " Opening=" + Binding.OpeningId);
             return true;
         }
 

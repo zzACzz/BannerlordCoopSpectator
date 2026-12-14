@@ -104,6 +104,11 @@ namespace CoopSpectator.GameMode
             yield return new AgentHumanAILogic();
 #else
             yield return ((CoopOpenSeaDuelClient)role).ShipsLogic;
+            // Replica ships enable their debris spawner on deployment finish, so the
+            // stock logic that caps and removes floating debris has to exist here too.
+            yield return (MissionBehavior)Activator.CreateInstance(
+                ((CoopOpenSeaDuelClient)role).ShipsLogic.GetType().Assembly.GetType(
+                    "NavalDLC.Missions.MissionLogics.NavalFloatsamLogic", true));
             var scoreboard = MissionBehaviorHelpers.TryCreateMissionScoreboardComponent();
             if (scoreboard == null)
                 throw new InvalidOperationException("The native client scoreboard is unavailable.");

@@ -41,6 +41,7 @@ internal static class Program
             ValidateBattleEndedRejectsPartialApplication();
             ValidateRetryWaitsForDelay();
             ValidateRetryRunsAfterDelay();
+            ValidateSupersededTransmissionIsReplaced();
             ValidateSnapshotRefreshPreservesDeferredBootstrap();
             ValidateSnapshotReadyReplaysDeferredBootstrap();
             ValidateMissionBoundaryClearsDeferredBootstrap();
@@ -1135,6 +1136,22 @@ internal static class Program
                 completedUtc.AddSeconds(3),
                 TimeSpan.FromSeconds(3)),
             "A rejected snapshot must become retryable when its retry delay expires.");
+    }
+
+    private static void ValidateSupersededTransmissionIsReplaced()
+    {
+        Assert(!CoopMaterializedAgentEntrySnapshotContract.IsUnacknowledgedTransmissionSuperseded(
+                "345=attacker-guard",
+                "345=attacker-guard"),
+            "An unacknowledged snapshot that still matches the roster must be repeated, not replaced.");
+        Assert(CoopMaterializedAgentEntrySnapshotContract.IsUnacknowledgedTransmissionSuperseded(
+                "345=attacker-guard",
+                "345=defender-pikeman"),
+            "An unacknowledged snapshot must be replaced once a reused agent index changes the roster.");
+        Assert(!CoopMaterializedAgentEntrySnapshotContract.IsUnacknowledgedTransmissionSuperseded(
+                "345=attacker-guard",
+                string.Empty),
+            "A missing current roster must not discard the transmission that is waiting for acknowledgement.");
     }
 
     private static void ValidateSnapshotRefreshPreservesDeferredBootstrap()

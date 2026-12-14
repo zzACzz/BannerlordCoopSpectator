@@ -5236,6 +5236,7 @@ namespace CoopSpectator.MissionBehaviors
         private string _lastClientInitialSiegeAssaultMaterializationReadinessSummary = string.Empty;
         private string _lastClientInitialSiegeAmbushMaterializationReadinessSummary = string.Empty;
         private string _clientAppliedBattleDataReadinessStage = string.Empty;
+        private CoopBattlePhase _clientReportedServerBattlePhase = CoopBattlePhase.None;
         private bool _delayedClientAgentControlDiagnosticsPending;
         private int _delayedClientAgentControlDiagnosticsTicksRemaining;
         private CoopBattleAgentControlState _delayedClientAgentControlDiagnosticsState;
@@ -7115,6 +7116,7 @@ namespace CoopSpectator.MissionBehaviors
             _lastClientVillageBattleDeploymentBoundaryReadyRevision = 0;
             _lastClientVillageBattleDeploymentBoundaryReadyHash = string.Empty;
             _clientAppliedBattleDataReadinessStage = string.Empty;
+            _clientReportedServerBattlePhase = CoopBattlePhase.None;
             _cachedMaterializedAgentEntryContentRevision = -1;
             _cachedMaterializedAgentEntrySnapshot = null;
             _cachedMaterializedAgentEntryComparisonJson = string.Empty;
@@ -15381,22 +15383,39 @@ namespace CoopSpectator.MissionBehaviors
                         return;
                     }
 
-                    completedTransmission.ResetForRetry();
-                    _pendingPayloadsByKey[transmissionKey] = completedTransmission;
-                    if (ExperimentalFeatures.EnableExactBattleAgentContractDiagnostics)
+                    if (CoopMaterializedAgentEntrySnapshotContract.IsUnacknowledgedTransmissionSuperseded(
+                            completedTransmission.ComparisonKey,
+                            comparisonJson))
                     {
+                        // Falls through to queue the current roster under a new transmission id.
+                        _completedMaterializedAgentEntryTransmissionByPeer.Remove(peer.Index);
+                        _completedMaterializedAgentEntryTransmissionUtcByPeer.Remove(peer.Index);
+                        _lastSentMaterializedAgentEntryPayloadByPeer.Remove(peer.Index);
                         ModLogger.Info(
-                            "CoopMissionNetworkBridge: retrying unacknowledged materialized-agent-entry snapshot. " +
+                            "CoopMissionNetworkBridge: replaced superseded unacknowledged materialized-agent-entry snapshot. " +
                             "Peer=" + (peer.UserName ?? "null") +
                             " TransmissionId=" + expectedTransmissionId +
                             " EntryCount=" + snapshot.EntryCount);
                     }
-                    TryContinueMaterializedAgentEntryPayloadTransmission(
-                        peer,
-                        transmissionKey,
-                        completedTransmission,
-                        snapshot.EntryCount);
-                    return;
+                    else
+                    {
+                        completedTransmission.ResetForRetry();
+                        _pendingPayloadsByKey[transmissionKey] = completedTransmission;
+                        if (ExperimentalFeatures.EnableExactBattleAgentContractDiagnostics)
+                        {
+                            ModLogger.Info(
+                                "CoopMissionNetworkBridge: retrying unacknowledged materialized-agent-entry snapshot. " +
+                                "Peer=" + (peer.UserName ?? "null") +
+                                " TransmissionId=" + expectedTransmissionId +
+                                " EntryCount=" + snapshot.EntryCount);
+                        }
+                        TryContinueMaterializedAgentEntryPayloadTransmission(
+                            peer,
+                            transmissionKey,
+                            completedTransmission,
+                            snapshot.EntryCount);
+                        return;
+                    }
                 }
             }
 
@@ -16729,6 +16748,15 @@ namespace CoopSpectator.MissionBehaviors
                         }
 
                         CoopBattlePhase currentPhase = CoopBattlePhaseRuntimeState.GetPhase();
+#if !COOPSPECTATOR_DEDICATED
+                        // The naval client keeps its own phase at Loading for the whole mission,
+                        // so the battle-time acknowledgement rule follows the phase the server reports.
+                        if (_clientReportedServerBattlePhase > currentPhase &&
+                            Mission.GetMissionBehavior<CoopOpenSeaDuelClient>() != null)
+                        {
+                            currentPhase = _clientReportedServerBattlePhase;
+                        }
+#endif
                         CoopMaterializedAgentEntrySnapshotAcknowledgementPhase acknowledgementPhase =
                             currentPhase >= CoopBattlePhase.BattleActive &&
                             currentPhase < CoopBattlePhase.BattleEnded
@@ -16775,6 +16803,12 @@ namespace CoopSpectator.MissionBehaviors
                     {
                         _clientAppliedBattleDataReadinessStage =
                             snapshot.BattleDataReadinessStage?.Trim() ?? string.Empty;
+                        if (Enum.TryParse(snapshot.BattlePhase, true, out CoopBattlePhase reportedServerPhase) &&
+                            Enum.IsDefined(typeof(CoopBattlePhase), reportedServerPhase))
+                        {
+                            _clientReportedServerBattlePhase = reportedServerPhase;
+                        }
+
                         TryApplyClientAuthoritativeBattlePhase(snapshot);
                         bool frozenCaptainStateApplied = false;
                         if (!string.IsNullOrWhiteSpace(snapshot.FrozenCaptainStateSignature))

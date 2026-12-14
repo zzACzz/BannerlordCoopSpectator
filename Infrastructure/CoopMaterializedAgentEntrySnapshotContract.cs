@@ -70,6 +70,21 @@ namespace CoopSpectator.Infrastructure
                    applyResult.AppliedMappingCount <= applyResult.TransportedMappingCount;
         }
 
+        // An unacknowledged transmission is repeated only while it still describes the
+        // current roster. Once the roster has moved on (a reinforcement reusing the agent
+        // index of a removed agent), a client that already sees the new agent can never
+        // apply the old mapping, so the current roster has to replace it.
+        public static bool IsUnacknowledgedTransmissionSuperseded(
+            string transmittedComparisonKey,
+            string currentComparisonKey)
+        {
+            return !string.IsNullOrWhiteSpace(currentComparisonKey) &&
+                   !string.Equals(
+                       transmittedComparisonKey ?? string.Empty,
+                       currentComparisonKey,
+                       StringComparison.Ordinal);
+        }
+
         public static bool IsRetryDue(
             DateTime completedUtc,
             DateTime nowUtc,

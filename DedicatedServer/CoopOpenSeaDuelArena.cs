@@ -199,7 +199,10 @@ namespace CoopSpectator.DedicatedServer
             }
             foreach (var behavior in CreateOriginalDeployment()) yield return behavior;
             foreach (var behavior in CreateOriginalOutcomeBehaviors()) yield return behavior;
-            foreach (string name in new[] { "NavalTrajectoryPlanningLogic", "WaveParametersComputerLogic" })
+            // NavalFloatsamLogic is the only owner of floating collision debris: every ship
+            // spawns planks on impact, and without this logic they are never removed and
+            // pile up in each hull's contact list until the physics callback stalls the server.
+            foreach (string name in new[] { "NavalTrajectoryPlanningLogic", "WaveParametersComputerLogic", "NavalFloatsamLogic" })
                 yield return (MissionBehavior)Activator.CreateInstance(_naval.GetType(Logics + name, true));
             // Original sea battles and raids both create this: crews stagger and
             // oars lose their rhythm when hulls collide.
