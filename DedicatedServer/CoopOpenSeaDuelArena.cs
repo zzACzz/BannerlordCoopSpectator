@@ -25,6 +25,7 @@ namespace CoopSpectator.DedicatedServer
         private static bool _prefabGuardInstalled;
         private static bool _abortCleanupGuardInstalled;
         private static bool _shipRemovalGuardInstalled;
+        private static bool _ropeVisualTickGuardInstalled;
         private static bool _remoteCrewCountPatchInstalled;
 #if COOPSPECTATOR_NATIVE_DATA_PROBE
         private static bool _nativeDataProbeUsed;
@@ -156,6 +157,16 @@ namespace CoopSpectator.DedicatedServer
                 new Harmony("com.coopspectator.open-sea-partial-ship-removal").Patch(removed,
                     transpiler: new HarmonyMethod(typeof(CoopOpenSeaDuelArena), nameof(GuardPartialShipOrderRemoval)));
                 _shipRemovalGuardInstalled = true;
+            }
+            if (!_ropeVisualTickGuardInstalled)
+            {
+                MethodInfo ropeTick = AccessTools.DeclaredMethod(
+                    _naval.GetType("NavalDLC.Missions.Objects.PulleySystem", true), "OnTickParallel2", new[] { typeof(float) });
+                if (ropeTick == null || ropeTick.ReturnType != typeof(void))
+                    throw new MissingMethodException("NavalDLC.Missions.Objects.PulleySystem", "OnTickParallel2");
+                new Harmony("com.coopspectator.open-sea-rope-visual-tick").Patch(ropeTick,
+                    prefix: new HarmonyMethod(typeof(CoopOpenSeaDuelArena), nameof(SkipRopeVisualTick)));
+                _ropeVisualTickGuardInstalled = true;
             }
 
             _ships = (MissionBehavior)Activator.CreateInstance(shipLogic);
@@ -312,6 +323,15 @@ namespace CoopSpectator.DedicatedServer
                 !ReferenceEquals(arena._deployment, __instance) ||
                 !ReferenceEquals(mission.DeploymentPlan, __instance);
         }
+
+        // Sail pulley ropes are presentation only. The original tick runs them
+        // only while visible, and its camera-distance LOD keeps them hidden on a
+        // server. A burning sail fades its pulleys by making them visible again,
+        // and the rope update then dereferences a rope mesh that does not exist
+        // without graphics (NullReferenceException on an engine parallel tick
+        // thread, which ends the process). Runs every tick on those threads:
+        // keep it stateless and silent.
+        private static bool SkipRopeVisualTick() => !GameNetwork.IsDedicatedServer;
 
         private static bool AllowMachineEndCleanup(UsableMachine __instance)
         {

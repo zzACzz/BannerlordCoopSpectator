@@ -342,11 +342,40 @@ namespace CoopSpectator.Campaign
             ModLogger.Info("CoopOpenSeaOpening: captured " + opening.Scene + " opening=" + opening.OpeningId + ".");
         }
 
-        private static CoopOpenSeaShip[] CaptureFleet(MapEvent battle, BattleSideEnum side) =>
-            battle.PartiesOnSide(side).Where(party => party.Party.MobileParty != null &&
+        private static CoopOpenSeaShip[] CaptureFleet(MapEvent battle, BattleSideEnum side)
+        {
+            var ships = battle.PartiesOnSide(side).Where(party => party.Party.MobileParty != null &&
                     (battle.IsBlockade || battle.IsBlockadeSallyOut || party.Party.MobileParty.IsCurrentlyAtSea))
                 .SelectMany(party => party.Party.Ships.Where(ship => ship != null && ship.HitPoints > 0f)
-                    .Select(ship => CaptureShip(party.Party, ship))).ToArray();
+                    .Select(ship => new KeyValuePair<PartyBase, Ship>(party.Party, ship))).ToList();
+            if (ships.Count > CoopOpenSeaOpening.MaxDeployedShipsPerSide)
+                ships = TrimToStockDeployment(battle, side, ships);
+            return ships.Select(ship => CaptureShip(ship.Key, ship.Value)).ToArray();
+        }
+
+        // A side with more living ships than a mission deploys is captured as the ships the stock
+        // opener would deploy, in its order. Ships left out keep their campaign state: the result is
+        // written back per captured ship. On any doubt the full fleet is kept, which fails the
+        // deployed-fleet check and leaves the battle in the campaign.
+        private static List<KeyValuePair<PartyBase, Ship>> TrimToStockDeployment(MapEvent battle, BattleSideEnum side,
+            List<KeyValuePair<PartyBase, Ship>> ships)
+        {
+            List<Ship> stock = CoopHostOpenSeaFleetSelection.TrySelectStockDeployment(battle, side, out string failure);
+            var trimmed = stock == null ? null : stock
+                .Select(ship => ships.FirstOrDefault(candidate => ReferenceEquals(candidate.Value, ship)))
+                .Where(candidate => candidate.Value != null).ToList();
+            if (trimmed == null || trimmed.Count == 0 || trimmed.Count > CoopOpenSeaOpening.MaxDeployedShipsPerSide)
+            {
+                ModLogger.Info("CoopOpenSeaOpening: fleet kept whole, the battle stays in the campaign. Side=" + side +
+                    " Ships=" + ships.Count + " Reason=" + (failure ?? "stock deployment selected " +
+                    (trimmed?.Count ?? 0) + " usable ships") + ".");
+                return ships;
+            }
+
+            ModLogger.Info("CoopOpenSeaOpening: fleet trimmed to the stock deployment. Side=" + side +
+                " Ships=" + ships.Count + " Deployed=" + trimmed.Count + ".");
+            return trimmed;
+        }
 
         private static void CaptureCrews(CoopOpenSeaOpening opening, MapEvent battle)
         {

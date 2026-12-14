@@ -404,6 +404,8 @@ namespace CoopSpectator.Campaign
                         !(GameStateManager.Current?.ActiveState is TaleWorlds.CampaignSystem.GameState.MapState) ||
                         !_checkpoint.TryVerifyResumedCampaign()) return;
 
+                    // Stock saves drop the sea sally subtype; put it back before any result check.
+                    PlayerPortSallyOutPatch.RestoreSallyTypeAfterCheckpointLoad(_snapshot?.ScenarioContext?.CampaignBattleType);
                     CoopHostPlatformTrace.Observe("battle-campaign-restored");
                     _restored = true;
                 }
