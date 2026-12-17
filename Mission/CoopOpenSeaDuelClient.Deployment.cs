@@ -4,9 +4,11 @@ using System.Linq;
 using CoopSpectator.Infrastructure;
 using CoopSpectator.Infrastructure.Automation;
 using CoopSpectator.Network.Messages;
+using CoopSpectator.UI;
 using HarmonyLib;
 using TaleWorlds.Core;
 using TaleWorlds.Library;
+using TaleWorlds.Localization;
 using TaleWorlds.MountAndBlade;
 
 namespace CoopSpectator.MissionBehaviors
@@ -21,9 +23,54 @@ namespace CoopSpectator.MissionBehaviors
             _orderAuthority?.Role == 1 && !ReferenceEquals(_fleetDeploymentConfirmedFor, Mission.MainAgent) &&
             CanManageDeploymentShips(Mission.PlayerTeam);
 
-        internal bool TryFinishLocalFleetDeployment()
+        // The original fleet screen does not let a battle start while one of several
+        // ships has fewer troops than this: such a ship cannot be operated.
+        internal const int MinimumShipCrew = 4;
+
+        internal bool TryFinishLocalFleetDeployment(bool unassignedAccepted = false) =>
+            TryFinishLocalFleetDeployment(unassignedAccepted, out _);
+
+        // "refused" tells a caller that the deployment is still open because the player
+        // has something to fix or to answer, so the battle must not be requested yet.
+        internal bool TryFinishLocalFleetDeployment(bool unassignedAccepted, out bool refused)
         {
-            if (!IsFleetDeploymentPresented || !TryGetOrderAuthority(out var agent, out _)) return false;
+            refused = false;
+            if (!IsFleetDeploymentPresented || !TryGetOrderAuthority(out var agent, out var authority)) return false;
+            if (!_isRaid)
+            {
+                var fleet = _ships.Select(ship => (Ship: ship, Formation: CurrentReplicaFormation(ship)))
+                    .Where(pair => ReferenceEquals(pair.Formation?.Team, agent.Team) &&
+                        authority.Formations.Contains(pair.Formation.Index)).ToArray();
+                var undercrewed = fleet.FirstOrDefault(pair => pair.Formation.CountOfUnits < MinimumShipCrew);
+                if (fleet.Length > 1 && undercrewed.Ship != null)
+                {
+                    MBInformationManager.AddQuickInformation(new TextObject(
+                        "{=coop_naval_ship_undercrewed}{SHIP} has fewer than {COUNT} troops and cannot be operated. Seat more troops on it or remove the ship from the battle.")
+                        .SetTextVariable("SHIP", DeploymentShipLabel(undercrewed.Ship, undercrewed.Formation))
+                        .SetTextVariable("COUNT", MinimumShipCrew));
+                    refused = true;
+                    return false;
+                }
+                int unassigned = UnassignedCrewCount(agent.Team);
+                if (unassigned > 0 && !unassignedAccepted)
+                {
+                    InformationManager.ShowInquiry(new InquiryData(
+                        new TextObject("{=coop_naval_unassigned_title}Troops without a ship").ToString(),
+                        new TextObject("{=coop_naval_unassigned_body}{COUNT} troops have no ship. They will sit out this battle unharmed. To take them along, go back and seat them, or use Seat unassigned.")
+                            .SetTextVariable("COUNT", unassigned).ToString(),
+                        true, true,
+                        new TextObject("{=coop_naval_unassigned_finish}Finish without them").ToString(),
+                        new TextObject("{=coop_naval_unassigned_back}Go back").ToString(),
+                        () =>
+                        {
+                            if (ReferenceEquals(Mission, Mission.Current) && !Mission.MissionEnded &&
+                                TryFinishLocalFleetDeployment(true))
+                                Mission.GetMissionBehavior<CoopNavalOrderView>()?.MarkCrewPanelDirty();
+                        }, null), false);
+                    refused = true;
+                    return false;
+                }
+            }
             _fleetDeploymentConfirmedFor = agent;
             Mission.SetMissionMode(MissionMode.Battle, false);
             return true;

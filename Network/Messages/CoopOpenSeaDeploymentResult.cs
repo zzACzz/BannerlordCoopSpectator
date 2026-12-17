@@ -65,6 +65,8 @@ namespace CoopSpectator.Network.Messages
         internal bool Manual { get; private set; }
         internal bool Reserved { get; private set; }
         internal bool OffFleet { get; private set; }
+        // A hidden fighter that waits below a ship's deck: it has a ship.
+        internal bool BelowDeck { get; private set; }
 
         public CoopOpenSeaCrewAssignment() { }
 
@@ -72,16 +74,21 @@ namespace CoopSpectator.Network.Messages
             : this(openingId, agent, manual, reserved, false) { }
 
         internal CoopOpenSeaCrewAssignment(string openingId, int agent, bool manual, bool reserved, bool offFleet)
+            : this(openingId, agent, manual, reserved, offFleet, false) { }
+
+        internal CoopOpenSeaCrewAssignment(string openingId, int agent, bool manual, bool reserved, bool offFleet,
+            bool belowDeck)
         {
             OpeningId = openingId;
             AgentIndex = agent;
             Manual = manual;
             Reserved = reserved;
             OffFleet = offFleet;
+            BelowDeck = belowDeck;
         }
 
         internal bool IsValid() => Guid.TryParseExact(OpeningId, "N", out _) && AgentIndex >= 0 &&
-            AgentIndex <= 65535 && (!Reserved || Manual && !OffFleet);
+            AgentIndex <= 65535 && (!Reserved || Manual && !OffFleet) && (!BelowDeck || OffFleet);
 
         protected override bool OnRead()
         {
@@ -91,6 +98,7 @@ namespace CoopSpectator.Network.Messages
             Manual = ReadBoolFromPacket(ref valid);
             Reserved = ReadBoolFromPacket(ref valid);
             OffFleet = ReadBoolFromPacket(ref valid);
+            BelowDeck = ReadBoolFromPacket(ref valid);
             return valid && IsValid();
         }
 
@@ -101,6 +109,7 @@ namespace CoopSpectator.Network.Messages
             WriteBoolToPacket(Manual);
             WriteBoolToPacket(Reserved);
             WriteBoolToPacket(OffFleet);
+            WriteBoolToPacket(BelowDeck);
         }
 
         protected override MultiplayerMessageFilter OnGetLogFilter() => MultiplayerMessageFilter.Mission;

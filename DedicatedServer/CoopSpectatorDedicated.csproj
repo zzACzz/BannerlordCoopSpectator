@@ -55,6 +55,7 @@
     <Compile Include="CoopOpenSeaDuelArena.Deployment.cs" />
     <Compile Include="CoopOpenSeaDuelArena.DeploymentShips.cs" />
     <Compile Include="CoopOpenSeaDuelArena.DeploymentCrew.cs" />
+    <Compile Include="CoopOpenSeaDuelArena.DeploymentPool.cs" />
     <Compile Include="CoopOpenSeaDuelArena.Outcomes.cs" />
     <Compile Include="CoopOpenSeaDuelArena.FleetLifetime.cs" />
     <Compile Include="CoopOpenSeaDuelArena.Helm.cs" />

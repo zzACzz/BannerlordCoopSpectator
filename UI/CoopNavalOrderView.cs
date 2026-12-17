@@ -64,6 +64,7 @@ namespace CoopSpectator.UI
                     _crewPanelDismissed = false;
                     _crewPanelSelectionToRestore = -1;
                     CloseCrewPanel();
+                    StopWatchingShipChoice();
                 }
                 if (_crewPanelLayer?.Input.IsKeyReleased(TaleWorlds.InputSystem.InputKey.Escape) == true &&
                     ReferenceEquals(ScreenManager.FocusedLayer, _crewPanelLayer))
@@ -164,16 +165,27 @@ namespace CoopSpectator.UI
             _shownBoundaries = null;
         }
 
+        private float _nextDeploymentOrderOpen;
+
         private void ShowFleetDeployment(CoopOpenSeaDuelClient owner, Agent agent)
         {
-            if (ReferenceEquals(_deploymentShownFor, agent) || !owner.IsFleetDeploymentPresented || !agent.Team.HasBots ||
+            if (!owner.IsFleetDeploymentPresented || !agent.Team.HasBots ||
                 !(_dataSourceField.GetValue(_orderView) is MissionOrderVM orders) || !orders.PlayerHasAnyTroopUnderThem)
                 return;
 
-            if (!orders.IsToggleOrderShown)
-                orders.OpenToggleOrder(fromHold: false, displayMessage: false);
-            if (!orders.IsToggleOrderShown || MissionScreen.CombatCamera == null ||
-                !owner.TryGetFleetDeploymentView(out var target, out var eye)) return;
+            // The order bar is the only way to choose a ship here. A new order view
+            // starts with it closed, and the original deployment closes it when the
+            // last ship is deselected, so it is opened again whenever it is closed.
+            if (!orders.IsToggleOrderShown && Mission.CurrentTime >= _nextDeploymentOrderOpen)
+            {
+                _nextDeploymentOrderOpen = Mission.CurrentTime + 0.5f;
+                _ownShipSelectionChange = true;
+                try { orders.OpenToggleOrder(fromHold: false, displayMessage: false); }
+                finally { _ownShipSelectionChange = false; }
+                if (orders.IsToggleOrderShown) orders.IsTroopListShown = _crewPanel == null;
+            }
+            if (ReferenceEquals(_deploymentShownFor, agent) || !orders.IsToggleOrderShown ||
+                MissionScreen.CombatCamera == null || !owner.TryGetFleetDeploymentView(out var target, out var eye)) return;
 
             var up = (eye - target).NormalizedCopy();
             var side = Vec3.CrossProduct(Vec3.Up, up).NormalizedCopy();
@@ -209,6 +221,7 @@ namespace CoopSpectator.UI
         private void ReleaseOrders()
         {
             CloseCrewPanel();
+            StopWatchingShipChoice();
             _lastCrewPanelSelection = -1;
             if (_heardController != null) _heardController.OnOrderIssued -= HearRaidOrder;
             _heardController = null;

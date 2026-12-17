@@ -235,7 +235,8 @@ namespace CoopSpectator.DedicatedServer
             try
             {
                 GameNetwork.WriteMessage(new CoopOpenSeaCrewAssignment(Binding.OpeningId, agent.Index,
-                    _manuallyAssignedCrew.Contains(agent), _reservedDeploymentCrew.Contains(agent), _offFleetCrew.Contains(agent)));
+                    _manuallyAssignedCrew.Contains(agent), _reservedDeploymentCrew.Contains(agent), _offFleetCrew.Contains(agent),
+                    _offFleetCrew.Contains(agent) && _belowDeckBodies.Contains(agent)));
             }
             finally { GameNetwork.EndModuleEventAsServer(); }
         }

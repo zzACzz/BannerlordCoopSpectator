@@ -36,6 +36,14 @@ namespace CoopSpectator.UI
         private void UpdateCrewPanel(CoopOpenSeaDuelClient owner)
         {
             int selected = owner.CrewPanelShipForSelection(_role.Controller);
+            if (_crewPanel == null && _crewPanelDismissed)
+            {
+                // After Back to placement any ship the player picks opens the panel
+                // again, the ship it showed included.
+                if (!ReferenceEquals(_shipChoiceWatch, _role.Controller)) WatchShipChoice(_role.Controller);
+                if (_shipChosenAfterDismiss && selected >= 0) OpenCrewPanel(selected);
+                return;
+            }
             if (selected >= 0 && selected != _lastCrewPanelSelection)
             {
                 _lastCrewPanelSelection = selected;
@@ -67,8 +75,9 @@ namespace CoopSpectator.UI
                 var owner = Mission.GetMissionBehavior<CoopOpenSeaDuelClient>();
                 if (owner == null) return;
                 _crewPanelDismissed = false;
+                StopWatchingShipChoice();
                 _crewPanel = new CoopNavalCrewPanelVM(selectedShip, DismissCrewPanel, MarkCrewPanelDirty, owner.SendCrewPanelAction,
-                    () => { if (owner.TryFinishLocalFleetDeployment()) CloseCrewPanel(); });
+                    () => { if (owner.TryFinishLocalFleetDeployment()) CloseCrewPanel(); }, owner.SendCrewPoolAction);
                 if (!owner.RefreshCrewPanel(_crewPanel))
                 {
                     _crewPanel = null;
@@ -97,6 +106,37 @@ namespace CoopSpectator.UI
         {
             _crewPanelDismissed = true;
             CloseCrewPanel();
+            WatchShipChoice(_role?.Controller);
+            // Opened again by ShowFleetDeployment on the next tick if it is closed.
+            _nextDeploymentOrderOpen = 0f;
+            var orders = _orderView != null ? _dataSourceField?.GetValue(_orderView) as MissionOrderVM : null;
+            ModLogger.Info("CoopOpenSea: crew panel closed for placement. OrderBar=" + (orders?.IsToggleOrderShown ?? false) +
+                " ShipCards=" + (orders?.IsTroopListShown ?? false));
+            MBInformationManager.AddQuickInformation(new TextObject(
+                "{=coop_naval_crew_panel_reopen}Select a ship to open crew distribution again. Press H when ready."));
+        }
+
+        private OrderController _shipChoiceWatch;
+        private bool _shipChosenAfterDismiss, _ownShipSelectionChange;
+
+        private void WatchShipChoice(OrderController controller)
+        {
+            StopWatchingShipChoice();
+            if (controller == null) return;
+            _shipChoiceWatch = controller;
+            controller.OnSelectedFormationsChanged += NoteShipChoice;
+        }
+
+        private void StopWatchingShipChoice()
+        {
+            if (_shipChoiceWatch != null) _shipChoiceWatch.OnSelectedFormationsChanged -= NoteShipChoice;
+            _shipChoiceWatch = null;
+            _shipChosenAfterDismiss = false;
+        }
+
+        private void NoteShipChoice()
+        {
+            if (!_ownShipSelectionChange) _shipChosenAfterDismiss = true;
         }
 
         private void CloseCrewPanel()
@@ -130,6 +170,7 @@ namespace CoopSpectator.UI
     {
         private readonly Action _close, _refresh, _finish;
         private readonly Action<int, CoopOpenSeaOrderKind> _send;
+        private readonly Action<int, CoopOpenSeaOrderKind, bool> _pool;
         private CoopNavalCrewFighterVM[] _fighters = Array.Empty<CoopNavalCrewFighterVM>();
         private CoopNavalCrewChoiceVM[] _transferPartners = Array.Empty<CoopNavalCrewChoiceVM>();
         private int _transferPartnerShip = -1;
@@ -137,13 +178,17 @@ namespace CoopSpectator.UI
         private string _search = string.Empty;
 
         internal CoopNavalCrewPanelVM(int selectedShip, Action close, Action refresh,
-            Action<int, CoopOpenSeaOrderKind> send, Action finish)
+            Action<int, CoopOpenSeaOrderKind> send, Action finish, Action<int, CoopOpenSeaOrderKind, bool> pool)
         {
             SelectedShip = selectedShip;
             _close = close;
             _refresh = refresh;
             _send = send;
             _finish = finish;
+            _pool = pool;
+            UnseatShipHint = new HintViewModel(new TextObject("{=coop_naval_crew_unseat_ship_hint}Takes this ship's crew off it, the troops below deck too. They wait without a ship until you seat them.\nOne fighter stays to hold the ship. Fighters that players control and pinned crew stay as well."));
+            UnseatAllHint = new HintViewModel(new TextObject("{=coop_naval_crew_unseat_all_hint}Takes the crew off every ship that is not locked.\nOne fighter stays on each ship. Fighters that players control and pinned crew stay as well."));
+            SeatRestHint = new HintViewModel(new TextObject("{=coop_naval_crew_seat_rest_hint}Puts every troop without a ship on the ships, decks first, by the game's own rules.\nIt does not bring back the earlier distribution."));
         }
 
         internal int SelectedShip { get; private set; }
@@ -177,10 +222,15 @@ namespace CoopSpectator.UI
 
         internal void Refresh(CoopNavalCrewShipVM[] ships, IEnumerable<CoopNavalCrewChoiceVM> choices,
             IEnumerable<CoopNavalCrewFighterVM> fighters, IEnumerable<Agent> captains, bool waiting, string selectedLabel,
-            bool canReserve, bool canRelease, bool reserveShip = false, bool restoreShip = false, bool hasReserve = true)
+            bool canReserve, bool canRelease, bool reserveShip = false, bool restoreShip = false, bool hasReserve = true,
+            int unassigned = 0, bool canUnseatShip = false, bool canUnseatAll = false)
         {
             Waiting = waiting;
             HasReserve = hasReserve;
+            Unassigned = unassigned;
+            CanUnseatShip = canUnseatShip && !waiting;
+            CanUnseatAll = canUnseatAll && !waiting;
+            CanSeatRest = unassigned > 0 && hasReserve && !waiting;
             CanReserve = canReserve && !waiting;
             CanRelease = canRelease && !waiting;
             IsReserveShip = restoreShip;
@@ -206,7 +256,7 @@ namespace CoopSpectator.UI
             Captains.Clear();
             foreach (var agent in eligible)
                 Captains.Add(new CoopNavalCrewCaptainVM(agent, agent.Index == _selectedCaptainIndex, SelectCaptain));
-            _fighters = fighters.OrderByDescending(fighter => fighter.Aboard).ThenBy(fighter => fighter.Name).ToArray();
+            _fighters = fighters.OrderBy(fighter => fighter.Section).ThenBy(fighter => fighter.Name).ToArray();
             FilterFighters();
             OnPropertyChanged(nameof(Waiting));
             OnPropertyChanged(nameof(CanEdit));
@@ -220,6 +270,10 @@ namespace CoopSpectator.UI
             OnPropertyChanged(nameof(ChangeShipText));
             OnPropertyChanged(nameof(HasCaptains));
             OnPropertyChanged(nameof(RosterHeading));
+            OnPropertyChanged(nameof(CanUnseatShip));
+            OnPropertyChanged(nameof(CanUnseatAll));
+            OnPropertyChanged(nameof(CanSeatRest));
+            OnPropertyChanged(nameof(SeatRestText));
         }
 
         private void SelectCaptain(int index)
@@ -231,8 +285,18 @@ namespace CoopSpectator.UI
         private void FilterFighters()
         {
             Fighters.Clear();
+            // The first row of each part of the list carries that part's heading.
+            int section = -1;
             foreach (var fighter in _fighters)
-                if (CoopUnitSelectionSearchContract.MatchesDisplayName(fighter.Name, _search)) Fighters.Add(fighter);
+            {
+                if (!CoopUnitSelectionSearchContract.MatchesDisplayName(fighter.Name, _search)) continue;
+                fighter.SetHeading(fighter.Section == section ? null : new TextObject(
+                    fighter.Section == 0 ? "{=coop_naval_crew_part_aboard}On this ship" :
+                    fighter.Section == 1 ? "{=coop_naval_crew_part_unassigned}Unassigned: seat on this ship" :
+                        "{=coop_naval_crew_part_others}On other ships: move to this ship").ToString());
+                section = fighter.Section;
+                Fighters.Add(fighter);
+            }
         }
 
         [DataSourceProperty] public MBBindingList<CoopNavalCrewShipVM> Ships { get; } = new MBBindingList<CoopNavalCrewShipVM>();
@@ -251,10 +315,25 @@ namespace CoopSpectator.UI
         [DataSourceProperty] public bool ShowCrewReserve => HasReserve && !IsReserveShip;
         [DataSourceProperty] public bool HasCaptains => Captains.Count > 0;
         [DataSourceProperty] public string CaptainHint => new TextObject("{=coop_naval_captain_pick}Select a portrait, then a ship's captain slot.").ToString();
-        [DataSourceProperty] public string RosterHeading => new TextObject("{=coop_naval_crew_roster_count}Troops ({COUNT})")
-            .SetTextVariable("COUNT", _fighters.Where(fighter => fighter.Aboard).Sum(fighter => fighter.Count)).ToString();
+        [DataSourceProperty] public string RosterHeading => new TextObject(Unassigned > 0
+                ? "{=coop_naval_crew_roster_unassigned}On deck {COUNT} · Unassigned {WAITING}" : "{=coop_naval_crew_roster_count}Troops ({COUNT})")
+            .SetTextVariable("COUNT", _fighters.Where(fighter => fighter.Aboard).Sum(fighter => fighter.Count))
+            .SetTextVariable("WAITING", Unassigned).ToString();
         [DataSourceProperty] public string ChangeShipText => new TextObject(IsReserveShip ?
-            "{=coop_naval_ship_restore}Return ship to fleet" : "{=coop_naval_ship_reserve}Move ship to reserve").ToString();
+            "{=coop_naval_ship_return}Return ship to battle" : "{=coop_naval_ship_remove}Remove ship from battle").ToString();
+        // Troops without a ship. "Reserve" is the game's own word for the troops below
+        // a ship's deck, so this panel calls nothing else by it.
+        internal int Unassigned { get; private set; }
+        [DataSourceProperty] public bool CanUnseatShip { get; private set; }
+        [DataSourceProperty] public bool CanUnseatAll { get; private set; }
+        [DataSourceProperty] public bool CanSeatRest { get; private set; }
+        [DataSourceProperty] public string UnseatShipText => new TextObject("{=coop_naval_crew_unseat_ship}Unseat crew").ToString();
+        [DataSourceProperty] public string UnseatAllText => new TextObject("{=coop_naval_crew_unseat_all}Unseat all crews").ToString();
+        [DataSourceProperty] public string SeatRestText => new TextObject("{=coop_naval_crew_seat_rest}Seat unassigned ({COUNT})")
+            .SetTextVariable("COUNT", Unassigned).ToString();
+        [DataSourceProperty] public HintViewModel UnseatShipHint { get; }
+        [DataSourceProperty] public HintViewModel UnseatAllHint { get; }
+        [DataSourceProperty] public HintViewModel SeatRestHint { get; }
         [DataSourceProperty] public string SearchText
         {
             get => _search;
@@ -269,8 +348,8 @@ namespace CoopSpectator.UI
         }
         [DataSourceProperty] public string CancelText => new TextObject("{=coop_naval_crew_back_to_placement}Back to placement").ToString();
         [DataSourceProperty] public string SearchHint => new TextObject("{=coop_naval_crew_search}Search fighters").ToString();
-        [DataSourceProperty] public string ReserveText => new TextObject("{=coop_naval_crew_reserve}Reserve crew").ToString();
-        [DataSourceProperty] public string ReleaseText => new TextObject("{=coop_naval_crew_release}Release reservation").ToString();
+        [DataSourceProperty] public string ReserveText => new TextObject("{=coop_naval_crew_pin}Pin crew to ship").ToString();
+        [DataSourceProperty] public string ReleaseText => new TextObject("{=coop_naval_crew_unpin}Unpin crew").ToString();
         [DataSourceProperty] public string AutoText => GameTexts.FindText("str_auto_deploy").ToString();
         [DataSourceProperty] public string DoneText => new TextObject("{=coop_naval_crew_done}Finish deployment").ToString();
         [DataSourceProperty] public string WaitingText => new TextObject("{=coop_naval_crew_waiting}Waiting for server confirmation").ToString();
@@ -284,6 +363,9 @@ namespace CoopSpectator.UI
                 CoopOpenSeaOrderKind.DeploymentRestoreShip : CoopOpenSeaOrderKind.DeploymentReserveShip);
         }
         public void ExecuteFinish() { if (!Waiting) _finish(); }
+        public void ExecuteUnseatShip() { if (CanUnseatShip) _pool(SelectedShip, CoopOpenSeaOrderKind.DeploymentUnseatShip, false); }
+        public void ExecuteUnseatAll() { if (CanUnseatAll) _pool(SelectedShip, CoopOpenSeaOrderKind.DeploymentUnseatShip, true); }
+        public void ExecuteSeatRest() { if (CanSeatRest) _pool(SelectedShip, CoopOpenSeaOrderKind.DeploymentSeatRest, true); }
     }
 
     internal sealed class CoopNavalCrewCaptainVM : ViewModel
@@ -323,7 +405,7 @@ namespace CoopSpectator.UI
             Reserved = reserved;
             Locked = locked;
             Count = count.GetValueOrDefault();
-            Label = count.HasValue ? name : new TextObject("{=coop_naval_reserve_ship_card_named}{SHIP} · Reserve")
+            Label = count.HasValue ? name : new TextObject("{=coop_naval_removed_ship_card}{SHIP} · Out of battle")
                 .SetTextVariable("SHIP", name).ToString();
             _select = select;
             _captain = chooseCaptain;
@@ -341,12 +423,19 @@ namespace CoopSpectator.UI
         [DataSourceProperty] public int Number { get; }
         [DataSourceProperty] public int Count { get; }
         [DataSourceProperty] public int Capacity { get; internal set; }
-        [DataSourceProperty] public string CrewCountText => new TextObject("{=coop_naval_crew_deck_count}Crew {COUNT} / {CAPACITY}")
-            .SetTextVariable("COUNT", Count).SetTextVariable("CAPACITY", Capacity).ToString();
+        // Troops below deck come up by themselves as places on the deck come free.
+        internal int BelowDeck { get; set; }
+        // The original fleet screen's rule: such a ship cannot be operated.
+        internal bool TooFewCrew { get; set; }
+        [DataSourceProperty] public string CrewCountText => new TextObject(BelowDeck > 0
+                ? "{=coop_naval_crew_deck_hold_count}Deck {COUNT}/{CAPACITY} · Below deck {BELOW}" : "{=coop_naval_crew_deck_only_count}Deck {COUNT}/{CAPACITY}")
+            .SetTextVariable("COUNT", Count).SetTextVariable("CAPACITY", Capacity).SetTextVariable("BELOW", BelowDeck).ToString();
         [DataSourceProperty] public int Reserved { get; }
-        [DataSourceProperty] public bool HasReserved => Reserved > 0;
-        [DataSourceProperty] public string ReservedText => new TextObject("{=coop_naval_crew_reserved_count}{COUNT} reserved")
-            .SetTextVariable("COUNT", Reserved).ToString();
+        [DataSourceProperty] public bool HasReserved => Reserved > 0 || TooFewCrew;
+        [DataSourceProperty] public string ReservedText => TooFewCrew
+            ? new TextObject("{=coop_naval_crew_too_few}Needs {COUNT} troops")
+                .SetTextVariable("COUNT", CoopOpenSeaDuelClient.MinimumShipCrew).ToString()
+            : new TextObject("{=coop_naval_crew_pinned_count}{COUNT} pinned").SetTextVariable("COUNT", Reserved).ToString();
         [DataSourceProperty] public bool Locked { get; }
         [DataSourceProperty] public bool CanChangeLock => _lock != null;
         [DataSourceProperty] public HintViewModel LockHint { get; }
@@ -384,14 +473,20 @@ namespace CoopSpectator.UI
         private readonly Agent _agent;
         private CharacterImageIdentifierVM _portrait;
         internal CoopNavalCrewFighterVM(string name, int ship, bool aboard, int count, int reserved,
-            int maximum, Action<int> move, Agent agent)
+            int maximum, Action<int> move, Agent agent, bool unassigned = false)
         {
             Name = name;
             Aboard = aboard;
+            Section = aboard ? 0 : unassigned ? 1 : 2;
             Count = count;
-            ShipText = new TextObject(reserved > 0 ? "{=coop_naval_crew_group_reserved}Ship {SHIP} · {COUNT} reserved" :
+            ShipText = unassigned ? new TextObject("{=coop_naval_crew_fighter_unassigned}Unassigned").ToString() :
+                new TextObject(reserved > 0 ? "{=coop_naval_crew_group_pinned}Ship {SHIP} · {COUNT} pinned" :
                 "{=coop_naval_crew_fighter_ship}Ship {SHIP}").SetTextVariable("SHIP", ship)
                 .SetTextVariable("COUNT", reserved).ToString();
+            MoveHint = new HintViewModel(new TextObject(
+                aboard ? "{=coop_naval_crew_row_unseat}Take off this ship. The troops wait without a ship until you seat them." :
+                unassigned ? "{=coop_naval_crew_row_seat}Seat on the selected ship." :
+                    "{=coop_naval_crew_row_move}Move to the selected ship."));
             _move = move;
             _agent = agent;
             if (move != null && maximum > 1)
@@ -421,7 +516,22 @@ namespace CoopSpectator.UI
             catch (Exception error) { ModLogger.Verbose("CoopOpenSea: fighter portrait unavailable: " + error.GetType().Name); return null; }
         }
         [DataSourceProperty] public string ShipText { get; }
-        [DataSourceProperty] public bool CanAssign => _move != null;
+        // One arrow per row: right brings the troops to the selected ship, left takes
+        // them off it.
+        [DataSourceProperty] public bool CanAssign => _move != null && !Aboard;
+        [DataSourceProperty] public bool CanUnseat => _move != null && Aboard;
+        [DataSourceProperty] public HintViewModel MoveHint { get; }
+        [DataSourceProperty] public string Heading { get; private set; } = string.Empty;
+        [DataSourceProperty] public bool HasHeading => Heading.Length > 0;
+        internal int Section { get; }
+        internal void SetHeading(string heading)
+        {
+            heading = heading ?? string.Empty;
+            if (Heading == heading) return;
+            Heading = heading;
+            OnPropertyChanged(nameof(Heading));
+            OnPropertyChanged(nameof(HasHeading));
+        }
         [DataSourceProperty] public bool CanChooseCount => Transfer != null;
         [DataSourceProperty] public bool Expanded { get; private set; }
         [DataSourceProperty] public CoopNavalCrewChoiceVM Transfer { get; }

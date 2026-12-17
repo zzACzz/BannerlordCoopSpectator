@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Linq;
 using System.Reflection;
+using CoopSpectator.Infrastructure;
 using CoopSpectator.Network.Messages;
 using TaleWorlds.Core;
 using TaleWorlds.MountAndBlade;
@@ -36,6 +37,21 @@ namespace CoopSpectator.DedicatedServer
                 ReferenceEquals(team.GetFormation((FormationClass)formation.Index), formation) ? formation : null;
         }
 
+        // Sent with every fleet state: a changed original contract reports no hold
+        // instead of failing the battle.
+        private bool _belowDeckCountFailed;
+
+        private int PublishedBelowDeckCount(FleetShip ship)
+        {
+            try { return Math.Min(CoopOpenSeaShipAssignment.MaxBelowDeck, BelowDeckCount(ship)); }
+            catch (Exception ex)
+            {
+                if (!_belowDeckCountFailed) ModLogger.Error("CoopOpenSea: the original below-deck crew count is unavailable.", ex);
+                _belowDeckCountFailed = true;
+                return 0;
+            }
+        }
+
         private void PublishFleetAssignments(NetworkCommunicator[] peers)
         {
             var ships = _fleet.Select(ship => {
@@ -50,7 +66,8 @@ namespace CoopSpectator.DedicatedServer
                 return new CoopOpenSeaShipAssignment(ship.Root.Id.Id, formation?.Team.Side ?? BattleSideEnum.None,
                     formation?.Index ?? -1, !live && !inReserve, captainIndex, inReserve,
                     GetDeploymentCommander(ship, formation)?.Index ?? -1,
-                    formation != null && !_battleStarted && ship.DeploymentCrewLocked);
+                    formation != null && !_battleStarted && ship.DeploymentCrewLocked,
+                    formation != null && !_battleStarted && !IsNativeRaid && _crewSpawned ? PublishedBelowDeckCount(ship) : 0);
             }).ToArray();
             bool changed = _publishedFleetAssignments == null || _publishedFleetAssignments.Ships.Length != ships.Length ||
                 !_publishedFleetAssignments.Ships.Zip(ships, (a, b) => a.Same(b)).All(same => same);

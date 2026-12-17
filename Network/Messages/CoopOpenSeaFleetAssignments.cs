@@ -17,6 +17,9 @@ namespace CoopSpectator.Network.Messages
         internal readonly int CaptainIndex;
         internal readonly int CommanderIndex;
         internal readonly bool CrewLocked;
+        // Troops waiting below this ship's deck. Sent for deployment only.
+        internal readonly int BelowDeck;
+        internal const int MaxBelowDeck = 1023;
 
         internal CoopOpenSeaShipAssignment(int objectId, BattleSideEnum side, int formation, bool removed, int captainIndex)
             : this(objectId, side, formation, removed, captainIndex, false) { }
@@ -26,18 +29,24 @@ namespace CoopSpectator.Network.Messages
 
         internal CoopOpenSeaShipAssignment(int objectId, BattleSideEnum side, int formation, bool removed, int captainIndex,
             bool inReserve, int commanderIndex, bool crewLocked)
+            : this(objectId, side, formation, removed, captainIndex, inReserve, commanderIndex, crewLocked, 0) { }
+
+        internal CoopOpenSeaShipAssignment(int objectId, BattleSideEnum side, int formation, bool removed, int captainIndex,
+            bool inReserve, int commanderIndex, bool crewLocked, int belowDeck)
         { ObjectId = objectId; Side = side; Formation = formation; Removed = removed; CaptainIndex = captainIndex;
-            InReserve = inReserve; CommanderIndex = commanderIndex; CrewLocked = crewLocked; }
+            InReserve = inReserve; CommanderIndex = commanderIndex; CrewLocked = crewLocked; BelowDeck = belowDeck; }
 
         internal bool IsValid() => ObjectId >= 0 && CaptainIndex >= -1 && CommanderIndex >= -1 &&
+            BelowDeck >= 0 && BelowDeck <= MaxBelowDeck &&
             (!InReserve || !Removed && Side == BattleSideEnum.None) &&
-            (Side == BattleSideEnum.None ? Formation == -1 && CaptainIndex == -1 && CommanderIndex == -1 && !CrewLocked : !Removed &&
+            (Side == BattleSideEnum.None ? Formation == -1 && CaptainIndex == -1 && CommanderIndex == -1 && !CrewLocked &&
+                BelowDeck == 0 : !Removed &&
                 (Side == BattleSideEnum.Attacker || Side == BattleSideEnum.Defender) && Formation >= 0 && Formation < 8);
 
         internal bool Same(CoopOpenSeaShipAssignment other) => other != null &&
             ObjectId == other.ObjectId && Side == other.Side && Formation == other.Formation &&
             Removed == other.Removed && CaptainIndex == other.CaptainIndex && InReserve == other.InReserve &&
-            CommanderIndex == other.CommanderIndex && CrewLocked == other.CrewLocked;
+            CommanderIndex == other.CommanderIndex && CrewLocked == other.CrewLocked && BelowDeck == other.BelowDeck;
     }
 
     [DefineGameNetworkMessageTypeForMod(GameNetworkMessageSendType.FromServer)]
@@ -49,6 +58,8 @@ namespace CoopSpectator.Network.Messages
         private static readonly CompressionInfo.Integer SideRange = new CompressionInfo.Integer(-1, 1, true);
         private static readonly CompressionInfo.Integer FormationRange = new CompressionInfo.Integer(-1, 7, true);
         private static readonly CompressionInfo.Integer CaptainRange = new CompressionInfo.Integer(-1, int.MaxValue, true);
+        private static readonly CompressionInfo.Integer BelowDeckRange =
+            new CompressionInfo.Integer(0, CoopOpenSeaShipAssignment.MaxBelowDeck, true);
 
         public CoopOpenSeaFleetAssignments() { }
         internal CoopOpenSeaFleetAssignments(string opening, int revision, CoopOpenSeaShipAssignment[] ships)
@@ -86,7 +97,8 @@ namespace CoopSpectator.Network.Messages
                 bool inReserve = ReadBoolFromPacket(ref valid);
                 int commander = ReadIntFromPacket(CaptainRange, ref valid);
                 bool locked = ReadBoolFromPacket(ref valid);
-                Ships[i] = new CoopOpenSeaShipAssignment(id, side, formation, removed, captain, inReserve, commander, locked);
+                int belowDeck = ReadIntFromPacket(BelowDeckRange, ref valid);
+                Ships[i] = new CoopOpenSeaShipAssignment(id, side, formation, removed, captain, inReserve, commander, locked, belowDeck);
             }
             return valid && count == Ships.Length && IsValid();
         }
@@ -106,6 +118,7 @@ namespace CoopSpectator.Network.Messages
                 WriteBoolToPacket(ship.InReserve);
                 WriteIntToPacket(ship.CommanderIndex, CaptainRange);
                 WriteBoolToPacket(ship.CrewLocked);
+                WriteIntToPacket(ship.BelowDeck, BelowDeckRange);
             }
         }
         protected override MultiplayerMessageFilter OnGetLogFilter() => MultiplayerMessageFilter.Mission;

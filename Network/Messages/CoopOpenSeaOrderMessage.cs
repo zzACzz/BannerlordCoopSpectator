@@ -11,7 +11,10 @@ namespace CoopSpectator.Network.Messages
     {
         Simple, Position, TwoPositions, Formation, Agent, DeploymentCaptain, DeploymentShip, DeploymentCrew,
         DeploymentAssignFighter, DeploymentReserveCrew, DeploymentReleaseCrew, DeploymentAutoPlace,
-        DeploymentReserveShip, DeploymentRestoreShip, DeploymentAssignTroopType, DeploymentSetCrewLock
+        DeploymentReserveShip, DeploymentRestoreShip, DeploymentAssignTroopType, DeploymentSetCrewLock,
+        // Fighters without a ship: empty a ship (or every ship), unseat chosen fighters,
+        // seat chosen fighters, seat everyone left by the original allocation.
+        DeploymentUnseatShip, DeploymentUnseatCrew, DeploymentSeatCrew, DeploymentSeatRest
     }
 
     [DefineGameNetworkMessageTypeForMod(GameNetworkMessageSendType.FromClient)]
@@ -20,7 +23,7 @@ namespace CoopSpectator.Network.Messages
         internal const int MaxSelectedShips = 64;
         internal const int MaxCrewTransfer = 64;
         private static readonly CompressionInfo.Integer CountRange = new CompressionInfo.Integer(0, MaxSelectedShips, true);
-        private static readonly CompressionInfo.Integer KindRange = new CompressionInfo.Integer(0, (int)CoopOpenSeaOrderKind.DeploymentSetCrewLock, true);
+        private static readonly CompressionInfo.Integer KindRange = new CompressionInfo.Integer(0, (int)CoopOpenSeaOrderKind.DeploymentSeatRest, true);
         private static readonly CompressionInfo.Integer OrderRange = new CompressionInfo.Integer(0, 63, true);
         private static readonly CompressionInfo.Integer IdRange = new CompressionInfo.Integer(-1, int.MaxValue, true);
         private static readonly CompressionInfo.Integer SequenceRange = new CompressionInfo.Integer(0, int.MaxValue, true);
@@ -58,14 +61,17 @@ namespace CoopSpectator.Network.Messages
         internal int[] Crew { get; private set; } = Array.Empty<int>();
         internal bool IsCrewTransfer => Kind == CoopOpenSeaOrderKind.DeploymentCrew ||
             Kind == CoopOpenSeaOrderKind.DeploymentAssignFighter || Kind == CoopOpenSeaOrderKind.DeploymentAssignTroopType;
-        internal bool IsDeploymentManagement => Kind >= CoopOpenSeaOrderKind.DeploymentCaptain && Kind <= CoopOpenSeaOrderKind.DeploymentSetCrewLock;
+        internal bool IsCrewPool => Kind >= CoopOpenSeaOrderKind.DeploymentUnseatShip && Kind <= CoopOpenSeaOrderKind.DeploymentSeatRest;
+        internal bool HasCrewList => IsCrewTransfer || Kind == CoopOpenSeaOrderKind.DeploymentUnseatCrew ||
+            Kind == CoopOpenSeaOrderKind.DeploymentSeatCrew;
+        internal bool IsDeploymentManagement => Kind >= CoopOpenSeaOrderKind.DeploymentCaptain && Kind <= CoopOpenSeaOrderKind.DeploymentSeatRest;
         internal bool IsPlacement => Kind == CoopOpenSeaOrderKind.Position || Kind == CoopOpenSeaOrderKind.TwoPositions;
 
         internal bool IsValid() => Guid.TryParseExact(OpeningId, "N", out _) && OwnerIndex >= 0 && Sequence > 0 &&
             Ships != null && Ships.Length > 0 && Ships.Length <= MaxSelectedShips &&
             Ships.All(IsShipId) && Ships.Distinct().Count() == Ships.Length && Supports(Kind, Order) &&
             IsFinitePosition(Position) && IsFinitePosition(SecondPosition) && HasValidTarget() &&
-            (IsCrewTransfer ?
+            (HasCrewList ?
                 Crew.Length > 0 && Crew.Length <= (Kind == CoopOpenSeaOrderKind.DeploymentAssignFighter ? 1 : MaxCrewTransfer) &&
                 Crew.All(index => index >= 0) &&
                 Crew.Distinct().Count() == Crew.Length : Crew.Length == 0);
@@ -94,6 +100,12 @@ namespace CoopSpectator.Network.Messages
                 case CoopOpenSeaOrderKind.DeploymentReserveShip:
                 case CoopOpenSeaOrderKind.DeploymentRestoreShip:
                     return Ships.Length == 1 && TargetShip.Id == -1 && TargetAgent == -1;
+                case CoopOpenSeaOrderKind.DeploymentUnseatCrew:
+                case CoopOpenSeaOrderKind.DeploymentSeatCrew:
+                case CoopOpenSeaOrderKind.DeploymentSeatRest:
+                    return Ships.Length == 1 && TargetShip.Id == -1 && TargetAgent == -1;
+                // The integer slot says whether one ship (0) or the whole fleet (1) is emptied.
+                case CoopOpenSeaOrderKind.DeploymentUnseatShip:
                 case CoopOpenSeaOrderKind.DeploymentSetCrewLock:
                     return Ships.Length == 1 && TargetShip.Id == -1 && (TargetAgent == 0 || TargetAgent == 1);
                 default:
@@ -131,6 +143,10 @@ namespace CoopSpectator.Network.Messages
                 case CoopOpenSeaOrderKind.DeploymentReserveShip:
                 case CoopOpenSeaOrderKind.DeploymentRestoreShip:
                 case CoopOpenSeaOrderKind.DeploymentSetCrewLock:
+                case CoopOpenSeaOrderKind.DeploymentUnseatShip:
+                case CoopOpenSeaOrderKind.DeploymentUnseatCrew:
+                case CoopOpenSeaOrderKind.DeploymentSeatCrew:
+                case CoopOpenSeaOrderKind.DeploymentSeatRest:
                 case CoopOpenSeaOrderKind.DeploymentCrew: return order == OrderType.Transfer;
                 default: return false;
             }
@@ -152,7 +168,7 @@ namespace CoopSpectator.Network.Messages
             TargetAgent = ReadIntFromPacket(IdRange, ref valid);
             Position = ReadVec3FromPacket(CompressionBasic.PositionCompressionInfo, ref valid);
             SecondPosition = ReadVec3FromPacket(CompressionBasic.PositionCompressionInfo, ref valid);
-            if (IsCrewTransfer)
+            if (HasCrewList)
             {
                 int crewCount = ReadIntFromPacket(CrewCountRange, ref valid);
                 Crew = new int[Math.Max(0, Math.Min(MaxCrewTransfer, crewCount))];
@@ -175,7 +191,7 @@ namespace CoopSpectator.Network.Messages
             WriteIntToPacket(TargetAgent, IdRange);
             WriteVec3ToPacket(Position, CompressionBasic.PositionCompressionInfo);
             WriteVec3ToPacket(SecondPosition, CompressionBasic.PositionCompressionInfo);
-            if (IsCrewTransfer)
+            if (HasCrewList)
             {
                 WriteIntToPacket(Crew.Length, CrewCountRange);
                 foreach (int index in Crew) WriteIntToPacket(index, IdRange);

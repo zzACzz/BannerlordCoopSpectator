@@ -6582,7 +6582,9 @@ namespace CoopSpectator.UI
             if (_startBattleHotkeyCooldown > 0f || !Input.IsKeyPressed(InputKey.H))
                 return;
 
-            if (!IsBattleSelectionOpen && Mission?.GetMissionBehavior<CoopOpenSeaDuelClient>()?.TryFinishLocalFleetDeployment() == true)
+            bool fleetDeploymentRefused = false;
+            if (!IsBattleSelectionOpen && (Mission?.GetMissionBehavior<CoopOpenSeaDuelClient>()
+                    ?.TryFinishLocalFleetDeployment(false, out fleetDeploymentRefused) == true || fleetDeploymentRefused))
             {
                 _startBattleHotkeyCooldown = StartBattleHotkeyCooldownSeconds;
                 _startBattleInstructionShown = false;

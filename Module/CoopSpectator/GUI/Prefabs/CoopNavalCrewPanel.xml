@@ -21,7 +21,7 @@
                                 <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="31" MarginLeft="11" MarginRight="60" Brush="Party.Text.Tuple" Brush.TextHorizontalAlignment="Left" Text="@Label" DoNotAcceptEvents="true" />
                               </Children>
                             </ButtonWidget>
-                            <TextWidget WidthSizePolicy="Fixed" SuggestedWidth="231" HeightSizePolicy="Fixed" SuggestedHeight="21" MarginTop="33" MarginLeft="12" Brush="Party.Text.Tuple" Brush.FontSize="19" Brush.TextHorizontalAlignment="Left" Text="@CrewCountText" IsVisible="@IsActiveShip" DoNotAcceptEvents="true" />
+                            <TextWidget WidthSizePolicy="Fixed" SuggestedWidth="231" HeightSizePolicy="Fixed" SuggestedHeight="21" MarginTop="33" MarginLeft="12" Brush="Party.Text.Tuple" Brush.FontSize="17" Brush.TextHorizontalAlignment="Left" Text="@CrewCountText" IsVisible="@IsActiveShip" DoNotAcceptEvents="true" />
                             <Widget WidthSizePolicy="Fixed" SuggestedWidth="231" HeightSizePolicy="Fixed" SuggestedHeight="28" MarginTop="55" MarginLeft="12" IsVisible="@HasTransferPartner" DoNotAcceptEvents="true">
                               <Children>
                                 <ButtonWidget WidthSizePolicy="Fixed" SuggestedWidth="24" HeightSizePolicy="Fixed" SuggestedHeight="24" Brush="ButtonLeftArrowBrush1" Command.Click="ExecutePreviousPartner" IsEnabled="@CanChangeTransferPartner" DoNotPassEventsToChildren="true" />
@@ -123,7 +123,7 @@
             <Widget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="48" MarginTop="123" MarginLeft="20" MarginRight="20" Sprite="General\CharacterCreation\name_input_area" IsHidden="@IsReserveShip">
               <Children><EditableTextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" MarginLeft="12" MarginRight="12" MarginTop="8" MarginBottom="8" Brush="Review.NameInput.Text" Text="@SearchText" DefaultSearchText="@SearchHint" KeyboardInfoText="Search fighters by name" MaxLength="64" /></Children>
             </Widget>
-            <ScrollablePanel WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" MarginTop="174" MarginBottom="192" MarginLeft="12" MarginRight="24" ClipRect="RosterClip" InnerPanel="RosterClip\Roster" VerticalScrollbar="..\RosterBar" AutoHideScrollBars="true" IsHidden="@IsReserveShip">
+            <ScrollablePanel WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" MarginTop="174" MarginBottom="234" MarginLeft="12" MarginRight="24" ClipRect="RosterClip" InnerPanel="RosterClip\Roster" VerticalScrollbar="..\RosterBar" AutoHideScrollBars="true" IsHidden="@IsReserveShip">
               <Children>
                 <Widget Id="RosterClip" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" ClipContents="true">
                   <Children>
@@ -131,9 +131,15 @@
                       <ItemTemplate>
                         <ListPanel WidthSizePolicy="StretchToParent" HeightSizePolicy="CoverChildren" StackLayout.LayoutMethod="VerticalTopToBottom" MarginBottom="2" DoNotAcceptEvents="true">
                           <Children>
+                            <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="28" MarginLeft="6" MarginTop="4" Brush="Party.Text.Tuple" Brush.FontSize="18" Brush.TextHorizontalAlignment="Left" Text="@Heading" IsVisible="@HasHeading" DoNotAcceptEvents="true" />
                             <ButtonWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="63" Brush="Party.TroopTupple.Right" IsSelected="@Expanded" Command.Click="ExecuteToggle">
                               <Children>
-                                <ButtonWidget WidthSizePolicy="Fixed" SuggestedWidth="34" HeightSizePolicy="Fixed" SuggestedHeight="35" HorizontalAlignment="Left" VerticalAlignment="Center" Brush="ButtonRightArrowBrush1" Command.Click="ExecuteAssign" IsVisible="@CanAssign" />
+                                <ButtonWidget WidthSizePolicy="Fixed" SuggestedWidth="34" HeightSizePolicy="Fixed" SuggestedHeight="35" HorizontalAlignment="Left" VerticalAlignment="Center" Brush="ButtonRightArrowBrush1" Command.Click="ExecuteAssign" IsVisible="@CanAssign" DoNotPassEventsToChildren="true">
+                                  <Children><HintWidget DataSource="{MoveHint}" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Command.HoverBegin="ExecuteBeginHint" Command.HoverEnd="ExecuteEndHint" /></Children>
+                                </ButtonWidget>
+                                <ButtonWidget WidthSizePolicy="Fixed" SuggestedWidth="34" HeightSizePolicy="Fixed" SuggestedHeight="35" HorizontalAlignment="Left" VerticalAlignment="Center" Brush="ButtonLeftArrowBrush1" Command.Click="ExecuteAssign" IsVisible="@CanUnseat" DoNotPassEventsToChildren="true">
+                                  <Children><HintWidget DataSource="{MoveHint}" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Command.HoverBegin="ExecuteBeginHint" Command.HoverEnd="ExecuteEndHint" /></Children>
+                                </ButtonWidget>
                                 <BrushWidget WidthSizePolicy="Fixed" SuggestedWidth="114" HeightSizePolicy="StretchToParent" MarginLeft="34" Brush="Party.TroopBack" DoNotAcceptEvents="true">
                                   <Children><ImageIdentifierWidget DataSource="{Portrait}" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" MarginLeft="2" MarginRight="2" MarginTop="2" MarginBottom="2" AdditionalArgs="@AdditionalArgs" ImageId="@Id" TextureProviderName="@TextureProviderName" IsBig="true" DoNotAcceptEvents="true" /></Children>
                                 </BrushWidget>
@@ -172,7 +178,7 @@
                 </Widget>
               </Children>
             </ScrollablePanel>
-            <ScrollbarWidget Id="RosterBar" WidthSizePolicy="Fixed" SuggestedWidth="8" HeightSizePolicy="StretchToParent" HorizontalAlignment="Right" MarginTop="174" MarginBottom="192" MarginRight="12" Brush="MPClassLoadout.Scrollbar.Bed" AlignmentAxis="Vertical" Handle="RosterThumb" MaxValue="100" MinValue="0" IsHidden="@IsReserveShip">
+            <ScrollbarWidget Id="RosterBar" WidthSizePolicy="Fixed" SuggestedWidth="8" HeightSizePolicy="StretchToParent" HorizontalAlignment="Right" MarginTop="174" MarginBottom="234" MarginRight="12" Brush="MPClassLoadout.Scrollbar.Bed" AlignmentAxis="Vertical" Handle="RosterThumb" MaxValue="100" MinValue="0" IsHidden="@IsReserveShip">
               <Children><ImageWidget Id="RosterThumb" WidthSizePolicy="Fixed" SuggestedWidth="8" HeightSizePolicy="Fixed" SuggestedHeight="70" Brush="MPClassLoadout.Scrollbar.Handle" /></Children>
             </ScrollbarWidget>
             <ListPanel WidthSizePolicy="StretchToParent" HeightSizePolicy="CoverChildren" VerticalAlignment="Bottom" MarginLeft="15" MarginRight="15" MarginBottom="12" StackLayout.LayoutMethod="VerticalTopToBottom">
@@ -183,27 +189,63 @@
                 </ButtonWidget>
                 <ListPanel WidthSizePolicy="CoverChildren" HeightSizePolicy="CoverChildren" HorizontalAlignment="Center" StackLayout.LayoutMethod="HorizontalLeftToRight" IsVisible="@ShowCrewReserve">
                   <Children>
+                    <ButtonWidget WidthSizePolicy="Fixed" SuggestedWidth="198" HeightSizePolicy="Fixed" SuggestedHeight="37" IsEnabled="@CanUnseatShip" Command.Click="ExecuteUnseatShip" Brush="Popup.Done.Button" DoNotPassEventsToChildren="true">
+                      <Children>
+                        <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Brush="Popup.Button.Text" Text="@UnseatShipText" />
+                        <HintWidget DataSource="{UnseatShipHint}" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Command.HoverBegin="ExecuteBeginHint" Command.HoverEnd="ExecuteEndHint" />
+                      </Children>
+                    </ButtonWidget>
+                    <ButtonWidget WidthSizePolicy="Fixed" SuggestedWidth="198" HeightSizePolicy="Fixed" SuggestedHeight="37" IsEnabled="@CanUnseatAll" Command.Click="ExecuteUnseatAll" Brush="Popup.Done.Button" DoNotPassEventsToChildren="true">
+                      <Children>
+                        <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Brush="Popup.Button.Text" Text="@UnseatAllText" />
+                        <HintWidget DataSource="{UnseatAllHint}" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Command.HoverBegin="ExecuteBeginHint" Command.HoverEnd="ExecuteEndHint" />
+                      </Children>
+                    </ButtonWidget>
+                  </Children>
+                </ListPanel>
+                <ListPanel WidthSizePolicy="CoverChildren" HeightSizePolicy="CoverChildren" HorizontalAlignment="Center" StackLayout.LayoutMethod="HorizontalLeftToRight" IsVisible="@ShowCrewReserve">
+                  <Children>
                     <ButtonWidget WidthSizePolicy="Fixed" SuggestedWidth="198" HeightSizePolicy="Fixed" SuggestedHeight="37" IsEnabled="@CanReserve" Command.Click="ExecuteReserve" Brush="Popup.Done.Button" DoNotPassEventsToChildren="true">
-                      <Children><TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Brush="Popup.Button.Text" Text="@ReserveText" /></Children>
+                      <Children>
+                        <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Brush="Popup.Button.Text" Text="@ReserveText" />
+                      </Children>
                     </ButtonWidget>
                     <ButtonWidget WidthSizePolicy="Fixed" SuggestedWidth="198" HeightSizePolicy="Fixed" SuggestedHeight="37" IsEnabled="@CanRelease" Command.Click="ExecuteRelease" Brush="Popup.Done.Button" DoNotPassEventsToChildren="true">
-                      <Children><TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Brush="Popup.Button.Text" Text="@ReleaseText" /></Children>
+                      <Children>
+                        <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Brush="Popup.Button.Text" Text="@ReleaseText" />
+                      </Children>
                     </ButtonWidget>
                   </Children>
                 </ListPanel>
                 <ListPanel WidthSizePolicy="CoverChildren" HeightSizePolicy="CoverChildren" HorizontalAlignment="Center" StackLayout.LayoutMethod="HorizontalLeftToRight">
                   <Children>
                     <ButtonWidget WidthSizePolicy="Fixed" SuggestedWidth="198" HeightSizePolicy="Fixed" SuggestedHeight="37" IsHidden="@IsReserveShip" IsEnabled="@CanEdit" Command.Click="ExecuteAuto" Brush="Popup.Done.Button" DoNotPassEventsToChildren="true">
-                      <Children><TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Brush="Popup.Button.Text" Text="@AutoText" /></Children>
+                      <Children>
+                        <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Brush="Popup.Button.Text" Text="@AutoText" />
+                      </Children>
                     </ButtonWidget>
-                    <ButtonWidget WidthSizePolicy="Fixed" SuggestedWidth="198" HeightSizePolicy="Fixed" SuggestedHeight="37" IsEnabled="@CanEdit" Command.Click="ExecuteFinish" Brush="Popup.Done.Button" DoNotPassEventsToChildren="true">
-                      <Children><TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Brush="Popup.Button.Text" Text="@DoneText" /></Children>
+                    <ButtonWidget WidthSizePolicy="Fixed" SuggestedWidth="198" HeightSizePolicy="Fixed" SuggestedHeight="37" IsVisible="@HasReserve" IsEnabled="@CanSeatRest" Command.Click="ExecuteSeatRest" Brush="Popup.Done.Button" DoNotPassEventsToChildren="true">
+                      <Children>
+                        <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Brush="Popup.Button.Text" Text="@SeatRestText" />
+                        <HintWidget DataSource="{SeatRestHint}" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Command.HoverBegin="ExecuteBeginHint" Command.HoverEnd="ExecuteEndHint" />
+                      </Children>
                     </ButtonWidget>
                   </Children>
                 </ListPanel>
-                <ButtonWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="Fixed" SuggestedHeight="32" Command.Click="ExecuteCancel" Brush="Popup.Done.Button" DoNotPassEventsToChildren="true">
-                  <Children><TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Brush="Popup.Button.Text" Text="@CancelText" /></Children>
-                </ButtonWidget>
+                <ListPanel WidthSizePolicy="CoverChildren" HeightSizePolicy="CoverChildren" HorizontalAlignment="Center" StackLayout.LayoutMethod="HorizontalLeftToRight">
+                  <Children>
+                    <ButtonWidget WidthSizePolicy="Fixed" SuggestedWidth="198" HeightSizePolicy="Fixed" SuggestedHeight="37" Command.Click="ExecuteCancel" Brush="Popup.Done.Button" DoNotPassEventsToChildren="true">
+                      <Children>
+                        <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Brush="Popup.Button.Text" Text="@CancelText" />
+                      </Children>
+                    </ButtonWidget>
+                    <ButtonWidget WidthSizePolicy="Fixed" SuggestedWidth="198" HeightSizePolicy="Fixed" SuggestedHeight="37" IsEnabled="@CanEdit" Command.Click="ExecuteFinish" Brush="Popup.Done.Button" DoNotPassEventsToChildren="true">
+                      <Children>
+                        <TextWidget WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Brush="Popup.Button.Text" Text="@DoneText" />
+                      </Children>
+                    </ButtonWidget>
+                  </Children>
+                </ListPanel>
               </Children>
             </ListPanel>
           </Children>

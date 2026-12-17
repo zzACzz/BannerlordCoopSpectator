@@ -149,6 +149,7 @@ namespace CoopSpectator.MissionBehaviors
                     else SetReplicaReserve(pair.Ship, pair.State.InReserve);
                     pair.Ship.DeploymentCommanderIndex = pair.State.CommanderIndex;
                     pair.Ship.DeploymentCrewLocked = pair.State.CrewLocked;
+                    pair.Ship.DeploymentBelowDeck = pair.State.BelowDeck;
                 }
                 RefreshReplicaAgentFormations();
                 _fleetAssignmentRevision = state.Revision;

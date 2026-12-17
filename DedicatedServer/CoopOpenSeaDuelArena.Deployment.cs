@@ -601,7 +601,8 @@ namespace CoopSpectator.DedicatedServer
             try
             {
                 _finishingDeployment = true;
-                if (!IsNativeRaid) LoadOverflowCrewForBattle();
+                // Nobody is seated here. Fighters the commander left without a ship sit
+                // the battle out, as the original deployment leaves them.
                 // Let original deployment finish establish its own team state,
                 // then bind the selected remote commander again on the next tick.
                 ReleaseAllOrderRoles(true);

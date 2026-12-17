@@ -286,6 +286,8 @@ namespace CoopSpectator.MissionBehaviors
             {
                 case CoopOpenSeaDeploymentStatus.Applied: return null;
                 case CoopOpenSeaDeploymentStatus.Capacity:
+                    if (result.Available == 0)
+                        return new TextObject("{=coop_naval_order_no_places}There are no free places for more crew. Unseat some crew, unlock a locked ship or return a removed ship to the battle.");
                     return new TextObject("{=coop_naval_order_capacity}The destination ship can take {COUNT} more crew.")
                         .SetTextVariable("COUNT", result.Available);
                 case CoopOpenSeaDeploymentStatus.SourceEmpty:
@@ -449,10 +451,21 @@ namespace CoopSpectator.MissionBehaviors
                 var agent = Mission.MissionNetworkHelper.GetAgentFromIndex(assignment.AgentIndex, canBeNull: true);
                 if (agent?.IsActive() == true) agent.AgentVisuals.SetVisible(true);
             }
+            if (assignment.BelowDeck) _belowDeckReplicaCrew.Add(assignment.AgentIndex);
+            else _belowDeckReplicaCrew.Remove(assignment.AgentIndex);
             Mission.GetMissionBehavior<CoopNavalOrderView>()?.MarkCrewPanelDirty();
         }
 
         private readonly HashSet<int> _offFleetReplicaCrew = new HashSet<int>();
+        // Hidden fighters that wait below a ship's deck: they have a ship.
+        private readonly HashSet<int> _belowDeckReplicaCrew = new HashSet<int>();
+
+        private bool IsUnassignedCrew(Agent agent) => agent?.IsActive() == true && agent.IsHuman &&
+            _offFleetReplicaCrew.Contains(agent.Index) && !_belowDeckReplicaCrew.Contains(agent.Index);
+
+        private int UnassignedCrewCount(Team team) => _offFleetReplicaCrew.Count(index =>
+            Mission.MissionNetworkHelper.GetAgentFromIndex(index, canBeNull: true) is Agent agent &&
+            IsUnassignedCrew(agent) && ReferenceEquals(agent.Team, team));
 
         private void HideOffFleetReplicaCrew()
         {
@@ -461,7 +474,9 @@ namespace CoopSpectator.MissionBehaviors
                 var agent = Mission.MissionNetworkHelper.GetAgentFromIndex(index, canBeNull: true);
                 if (agent?.IsActive() == true) agent.AgentVisuals.SetVisible(false);
             }
-            if (Mission.IsDeploymentFinished) _offFleetReplicaCrew.Clear();
+            if (!Mission.IsDeploymentFinished) return;
+            _offFleetReplicaCrew.Clear();
+            _belowDeckReplicaCrew.Clear();
         }
 
         private bool IsReservedCrew(Agent agent) =>
@@ -484,6 +499,12 @@ namespace CoopSpectator.MissionBehaviors
             var activeFighters = Mission.AllAgents.Where(agent => agent.IsHuman && agent.IsActive() &&
                 ReferenceEquals(agent.Team, commander.Team) && !_offFleetReplicaCrew.Contains(agent.Index))
                 .ToLookup(agent => agent.Formation);
+            var unassigned = _isRaid ? Array.Empty<Agent>() : Mission.AllAgents.Where(agent => IsUnassignedCrew(agent) &&
+                ReferenceEquals(agent.Team, commander.Team)).OrderBy(agent => agent.Index).ToArray();
+            // Emptying leaves one fighter aboard, so a ship held by a single fighter
+            // has nobody to give unless troops wait below its deck.
+            bool canUnseatAll = !_isRaid && fleet.Any(pair => !pair.Ship.DeploymentCrewLocked &&
+                (pair.Formation.CountOfUnits > 1 || pair.Ship.DeploymentBelowDeck > 0));
             var captains = fleet.SelectMany(pair => activeFighters[pair.Formation])
                 .Where(agent => IsDeploymentHero(agent, commander.Team))
                 .ToDictionary(agent => agent.Index);
@@ -504,7 +525,10 @@ namespace CoopSpectator.MissionBehaviors
                 captains.TryGetValue(pair.Ship.DeploymentCommanderIndex, out var captain) ? captain : null,
                 waiting ? (Action)null : () => SendDeploymentCaptain(controller, pair.Ship, pair.Formation, panel.SelectedCaptain),
                 waiting ? (Action)null : () => SendCrewPanelAction(pair.Ship.ObjectId, CoopOpenSeaOrderKind.DeploymentSetCrewLock))
-                { Capacity = pair.Ship.Origin.MainDeckCrewCapacity })
+                {
+                    Capacity = pair.Ship.Origin.MainDeckCrewCapacity, BelowDeck = pair.Ship.DeploymentBelowDeck,
+                    TooFewCrew = !_isRaid && fleet.Length > 1 && pair.Formation.CountOfUnits < MinimumShipCrew
+                })
                 .Concat(reserve.Select(ship => new CoopNavalCrewShipVM(ship.ObjectId,
                     ship.Origin.Name.ToString(), null, ship.Slot + 1, 0, false, panel.SelectShip, null, null, null))).ToArray();
             var fighters = new List<CoopNavalCrewFighterVM>();
@@ -513,7 +537,8 @@ namespace CoopSpectator.MissionBehaviors
             {
                 panel.UpdateTransferPartners(selectedPartners);
                 panel.Refresh(ships, Array.Empty<CoopNavalCrewChoiceVM>(), fighters, captains.Values, waiting,
-                    selectedReserve.Origin.Name.ToString(), false, false, restoreShip: true);
+                    selectedReserve.Origin.Name.ToString(), false, false, restoreShip: true,
+                    unassigned: unassigned.Length, canUnseatAll: canUnseatAll);
                 return true;
             }
             var choices = new List<CoopNavalCrewChoiceVM>();
@@ -576,9 +601,63 @@ namespace CoopSpectator.MissionBehaviors
                     }
                     var transfer = !aboard && !waiting && max > 0 && !pair.Ship.DeploymentCrewLocked &&
                         !selected.Ship.DeploymentCrewLocked ? (Action<int>)Transfer : null;
+                    // The selected ship's own fighters can be taken off it instead. A fighter
+                    // a player controls stays aboard, and so does the last fighter.
+                    var leaving = eligible.Where(agent => !IsPlayerOccupant(agent)).ToArray();
+                    int unseatMax = aboard && !_isRaid && !waiting && !pair.Ship.DeploymentCrewLocked
+                        ? Math.Max(0, Math.Min(Math.Min(leaving.Length, pair.Formation.CountOfUnits - 1),
+                            CoopOpenSeaOrderMessage.MaxCrewTransfer)) : 0;
+                    void Unseat(int count)
+                    {
+                        var movers = leaving.Take(count).ToArray();
+                        if (panel.SelectedShip != selected.Ship.ObjectId || count < 1 || count > unseatMax ||
+                            !ReferenceEquals(CurrentReplicaFormation(pair.Ship), pair.Formation) ||
+                            movers.Any(agent => !CanTransferDeploymentCrew(agent, pair.Formation)))
+                        {
+                            CancelStaleCrewPanel();
+                            return;
+                        }
+                        SendDeploymentPool(CoopOpenSeaOrderKind.DeploymentUnseatCrew, pair.Ship, movers);
+                    }
                     fighters.Add(new CoopNavalCrewFighterVM(troopName, pair.Formation.Index + 1, aboard,
-                        group.Count(), group.Count(item => IsReservedCrew(item.Agent)), Math.Max(0, max), transfer, sample.Agent));
+                        group.Count(), group.Count(item => IsReservedCrew(item.Agent)),
+                        aboard ? unseatMax : Math.Max(0, max),
+                        aboard ? (unseatMax > 0 ? (Action<int>)Unseat : null) : transfer, sample.Agent));
                 }
+            }
+            // Fighters without a ship are offered for the selected ship's free deck places.
+            int seats = selected.Ship.DeploymentCrewLocked ? 0 : Math.Max(0, Math.Min(
+                selected.Ship.Origin.MainDeckCrewCapacity - selected.Formation.CountOfUnits,
+                selected.Ship.Origin.TotalCrewCapacity - selected.Formation.CountOfUnits - selected.Ship.DeploymentBelowDeck));
+            var waitingGroups = unassigned
+                .Select(agent => (Agent: agent, Entry: BattleSnapshotRuntimeState.GetEntryState(GetDeploymentCrewEntry(agent))))
+                .GroupBy(item =>
+                {
+                    var type = string.IsNullOrEmpty(item.Entry?.OriginalCharacterId)
+                        ? item.Entry?.CharacterId : item.Entry.OriginalCharacterId;
+                    return (Type: type, Individual: item.Entry?.IsHero != false || string.IsNullOrEmpty(type) ? item.Agent.Index : -1);
+                });
+            foreach (var waitingGroup in waitingGroups)
+            {
+                var first = waitingGroup.First();
+                var candidates = waitingGroup.Select(item => item.Agent).ToArray();
+                int seatMax = Math.Min(Math.Min(candidates.Length, seats), CoopOpenSeaOrderMessage.MaxCrewTransfer);
+                void Seat(int count)
+                {
+                    var movers = candidates.Take(count).ToArray();
+                    if (panel.SelectedShip != selected.Ship.ObjectId || count < 1 || count > seatMax ||
+                        !ReferenceEquals(CurrentReplicaFormation(selected.Ship), selected.Formation) ||
+                        movers.Any(agent => !IsUnassignedCrew(agent)))
+                    {
+                        CancelStaleCrewPanel();
+                        return;
+                    }
+                    SendDeploymentPool(CoopOpenSeaOrderKind.DeploymentSeatCrew, selected.Ship, movers);
+                }
+                fighters.Add(new CoopNavalCrewFighterVM(
+                    BattleSnapshotRuntimeState.ResolveEntryDisplayName(first.Entry, first.Agent.Name.ToString()),
+                    0, false, candidates.Length, 0, Math.Max(0, seatMax),
+                    !waiting && seatMax > 0 ? (Action<int>)Seat : null, first.Agent, unassigned: true));
             }
             var selectedSlider = panel.UpdateTransferPartners(selectedPartners);
             if (selectedSlider != null) choices.Add(selectedSlider);
@@ -588,7 +667,10 @@ namespace CoopSpectator.MissionBehaviors
                 reserveShip: !_isRaid && fleet.Length > 1 && !selected.Ship.DeploymentCrewLocked && !IsPlayerOccupant(selected.Formation.Captain) &&
                     !IsPlayerOccupant(_controls.Helm(selected.Ship.Root).PilotAgent) &&
                     !activeFighters[selected.Formation].Any(agent => IsPlayerOccupant(agent) || IsReservedCrew(agent)),
-                hasReserve: !_isRaid);
+                hasReserve: !_isRaid, unassigned: unassigned.Length,
+                canUnseatShip: !_isRaid && !selected.Ship.DeploymentCrewLocked &&
+                    (selected.Formation.CountOfUnits > 1 || selected.Ship.DeploymentBelowDeck > 0),
+                canUnseatAll: canUnseatAll);
             return true;
         }
 
@@ -614,6 +696,33 @@ namespace CoopSpectator.MissionBehaviors
             SendNavalCommand(new CoopOpenSeaOrderMessage(_openingId, commander.Index, _orderSequence, kind,
                 OrderType.Transfer, new[] { new MissionObjectId(ship.ObjectId, true) }, MissionObjectId.Invalid, lockValue, Vec3.Zero, Vec3.Zero), true);
             Mission.GetMissionBehavior<CoopNavalOrderView>()?.MarkCrewPanelDirty();
+        }
+
+        private void SendDeploymentPool(CoopOpenSeaOrderKind kind, ClientShip ship, Agent[] agents, int scope = -1)
+        {
+            if (_pendingCrewPanelOrder != 0 || _orderSequence == int.MaxValue ||
+                !TryGetOrderAuthority(out var commander, out _)) return;
+            var command = new CoopOpenSeaOrderMessage(_openingId, commander.Index, ++_orderSequence, kind, OrderType.Transfer,
+                new[] { new MissionObjectId(ship.ObjectId, true) }, MissionObjectId.Invalid, scope, Vec3.Zero, Vec3.Zero,
+                agents?.Select(agent => agent.Index).ToArray());
+            _pendingCrewPanelOrder = command.Sequence;
+            SendNavalCommand(command, true);
+            Mission.GetMissionBehavior<CoopNavalOrderView>()?.MarkCrewPanelDirty();
+        }
+
+        // The crew panel's buttons for fighters without a ship.
+        internal void SendCrewPoolAction(int shipId, CoopOpenSeaOrderKind kind, bool wholeFleet)
+        {
+            if (_isRaid || !IsFleetDeploymentPresented || !TryGetOrderAuthority(out var commander, out var authority)) return;
+            bool Commanded(ClientShip candidate) => CurrentReplicaFormation(candidate) is Formation formation &&
+                ReferenceEquals(formation.Team, commander.Team) && authority.Formations.Contains(formation.Index);
+            var ship = _ships.FirstOrDefault(candidate => candidate.ObjectId == shipId && Commanded(candidate));
+            // An order for the whole fleet travels with any commanded ship.
+            if (ship == null && (wholeFleet || kind == CoopOpenSeaOrderKind.DeploymentSeatRest))
+                ship = _ships.FirstOrDefault(Commanded);
+            if (ship == null) return;
+            SendDeploymentPool(kind, ship, null,
+                kind == CoopOpenSeaOrderKind.DeploymentUnseatShip ? (wholeFleet ? 1 : 0) : -1);
         }
 
         internal int CrewPanelShipForSelection(OrderController controller) =>

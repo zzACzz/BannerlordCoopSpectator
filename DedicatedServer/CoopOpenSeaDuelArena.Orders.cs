@@ -186,6 +186,13 @@ namespace CoopSpectator.DedicatedServer
                 var status = ReceiveDeploymentCrew(state, team, ships[0], formations[0], authorized, command, out int free, controlled);
                 return Complete(status, free);
             }
+            if (command.IsCrewPool)
+            {
+                if (role != 1 || formations[0] == null || !authorized.Contains(formations[0].Index))
+                    return Complete(CoopOpenSeaDeploymentStatus.Unavailable);
+                var status = ReceiveDeploymentPool(team, ships[0], formations[0], authorized, command, out int free);
+                return Complete(status, free);
+            }
             if (command.Kind == CoopOpenSeaOrderKind.DeploymentReserveCrew ||
                 command.Kind == CoopOpenSeaOrderKind.DeploymentReleaseCrew ||
                 command.Kind == CoopOpenSeaOrderKind.DeploymentSetCrewLock ||

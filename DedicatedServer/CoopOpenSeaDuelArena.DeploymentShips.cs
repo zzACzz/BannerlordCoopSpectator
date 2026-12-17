@@ -102,6 +102,12 @@ namespace CoopSpectator.DedicatedServer
                 MoveReserveDeckCrew(team, ship, target, movers);
                 remaining.RemoveRange(0, movers.Length);
             }
+            // Fighters below deck get a body before the ship leaves, so everyone left
+            // without a ship can be seen and seated by hand.
+            PrepareDeploymentPool();
+            var teamCrew = PoolTeamCrew(team);
+            ClearDeploymentShip(team, teamCrew, ship);
+            remaining = ReadDeploymentCrew(ship).ToList();
             _poolDeploymentShip.Invoke(_ships, new object[] { formation });
             if (!NativePoolContains(ship) || IsLiveFleetShip(ship) || !IsVacantDeploymentFormation(formation))
                 throw new InvalidOperationException("The original deployment pool did not retain the removed hull.");
@@ -111,6 +117,7 @@ namespace CoopSpectator.DedicatedServer
                 _offFleetCrew.Add(agent);
                 PublishCrewAssignment(agent);
             }
+            RefreshBelowDeckBodies(team, teamCrew);
             PublishFleetAssignments(GameNetwork.NetworkPeers.Where(peer => IsSynchronizedNavalPeer(peer) &&
                 PeerState(peer) != null).ToArray());
             _nextOrderAuthorityCheck = _nextShipUpdate = 0f;
@@ -144,8 +151,14 @@ namespace CoopSpectator.DedicatedServer
                     !ReferenceEquals(agent, CurrentShipFormation(item.Source).Captain))
                     .OrderByDescending(reserve.DeckCrew.Contains).Take(item.Crew.Length - 1).ToArray()))
                 .ToArray();
-            var waiting = reserve.DeckCrew.Where(_offFleetCrew.Contains).ToArray();
-            if (waiting.Length == 0 && reserve.BelowDeckCrew.Length == 0 && donors.All(item => item.Crew.Length == 0))
+            // Only fighters still without a ship return with it: the commander may have
+            // seated the others elsewhere meanwhile.
+            PrepareDeploymentPool();
+            var teamCrew = PoolTeamCrew(team);
+            var waiting = reserve.DeckCrew.Where(agent => _offFleetCrew.Contains(agent) &&
+                IsUnassignedOrigin(teamCrew, agent.Origin)).ToArray();
+            var belowDeck = reserve.BelowDeckCrew.Where(origin => IsUnassignedOrigin(teamCrew, origin)).ToArray();
+            if (waiting.Length == 0 && belowDeck.Length == 0 && donors.All(item => item.Crew.Length == 0))
                 return false;
             _setDeploymentAssignment.Invoke(_ships, new object[] { team.TeamSide, formation.FormationIndex, ship.Origin });
             try
@@ -158,7 +171,7 @@ namespace CoopSpectator.DedicatedServer
             finally { _restoringReserve = null; }
             ship.Reserve = null;
             SetDeploymentCrewCount(ship, Math.Max(1, reserve.DesiredCrew));
-            foreach (var origin in waiting.Select(agent => agent.Origin).Concat(reserve.BelowDeckCrew))
+            foreach (var origin in waiting.Select(agent => agent.Origin).Concat(belowDeck).Distinct())
                 if (!(bool)_placeBelowDeckCrew.Invoke(_navalAgents, new object[] { origin, ship.Root }))
                     throw new InvalidOperationException("Could not return the original waiting crew to the restored hull.");
             SpawnWaitingDeploymentCrew(team);
@@ -173,6 +186,7 @@ namespace CoopSpectator.DedicatedServer
                 MoveReserveDeckCrew(team, donor.Source, ship, donor.Crew.Take(1).ToArray());
             }
             ship.PlacementRevision = checked(ship.PlacementRevision + 1);
+            RefreshBelowDeckBodies(team, teamCrew);
             PublishFleetAssignments(GameNetwork.NetworkPeers.Where(peer => IsSynchronizedNavalPeer(peer) &&
                 PeerState(peer) != null).ToArray());
             PublishPlacedShip(ship);
@@ -218,22 +232,12 @@ namespace CoopSpectator.DedicatedServer
             _spawnWaitingCrew.Invoke(_navalAgents, new object[] { team.TeamSide, false, spawned });
             foreach (var agent in spawned)
             {
+                _belowDeckBodies.Remove(agent);
                 if (_offFleetCrew.Remove(agent)) PublishCrewAssignment(agent);
                 if (!_active.TryGetValue(agent, out var entry)) continue;
                 var frame = (MatrixFrame)_nextCrewFrame.Invoke(entry.Ship.Root, null);
                 _teleportCrew.Invoke(null, new object[] { agent, frame });
                 PublishDeploymentCrewFrames(new[] { agent }, new[] { frame });
-            }
-        }
-
-        private void LoadOverflowCrewForBattle()
-        {
-            foreach (var team in _fleet.Where(ship => ship.Reserve != null).Select(ship => ship.Reserve.Team).Distinct())
-            {
-                foreach (var ship in _fleet.Where(item => ReferenceEquals(CurrentShipFormation(item)?.Team, team)))
-                    SetDeploymentCrewCount(ship, (int)_totalCrewCapacity.GetValue(ship.Root));
-                _allocateWaitingCrew.Invoke(_navalAgents, new object[] { team.TeamSide, false });
-                SpawnWaitingDeploymentCrew(team);
             }
         }
 

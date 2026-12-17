@@ -176,6 +176,7 @@ namespace CoopSpectator.MissionBehaviors
             if (ControlTraceEnabled)
                 TraceControlState();
             TickCollisionShake(dt);
+            ReleaseStaleShipCamera();
             if (!GameNetwork.IsClient || GameNetwork.MyPeer?.IsSynchronized != true ||
                 _fleetAssignmentFailed || _fleetAssignmentRevision <= 0 ||
                 _ships.Any(ship => !ship.Removed && !ship.InReserve && (ship.Root == null || ship.Revision <= 0)))
@@ -598,6 +599,7 @@ namespace CoopSpectator.MissionBehaviors
         {
             internal int DeploymentCommanderIndex = -1;
             internal bool DeploymentCrewLocked;
+            internal int DeploymentBelowDeck;
             internal readonly int ObjectId;
             internal readonly CoopOpenSeaShipObjectMap ObjectMap;
             internal readonly CoopNavalShipOrigin Origin;
