@@ -51,11 +51,13 @@ namespace CoopSpectator.MissionModels
         public override void InitializeAgentStatsAfterDeploymentFinished(Agent agent)
         {
             _baseModel.InitializeAgentStatsAfterDeploymentFinished(agent);
+            CoopNavalCrewShips.ApplyDeploymentEndStats(agent);
         }
 
         public override void InitializeMissionEquipmentAfterDeploymentFinished(Agent agent)
         {
             _baseModel.InitializeMissionEquipmentAfterDeploymentFinished(agent);
+            CoopNavalCrewShips.ApplyDeploymentEndEquipment(agent);
         }
 
         public override void UpdateAgentStats(Agent agent, AgentDrivenProperties agentDrivenProperties)
@@ -273,7 +275,7 @@ namespace CoopSpectator.MissionModels
 
         public override float GetBreatheHoldMaxDuration(Agent agent, float baseBreatheHoldMaxDuration)
         {
-            return _baseModel.GetBreatheHoldMaxDuration(agent, baseBreatheHoldMaxDuration);
+            return CoopNavalCrewShips.BreathHoldDuration(agent, _baseModel.GetBreatheHoldMaxDuration(agent, baseBreatheHoldMaxDuration));
         }
 
         public override string GetMissionDebugInfoForAgent(Agent agent)
@@ -766,43 +768,32 @@ namespace CoopSpectator.MissionModels
             return entryState != null;
         }
 
-        // Stock NavalAgentStatCalculateModel.UpdateNavalHumanStats, without the naval perks.
-        // It runs last so the penalty scales the values the campaign profile already set, and
-        // the base model recomputes every touched property on each update, so nothing compounds.
+        // Stock NavalAgentStatCalculateModel.UpdateNavalHumanStats, without the naval perks,
+        // plus the Siren, Hawk and Boar figureheads. It runs last so the penalty scales the
+        // values the campaign profile already set. The multiplayer base model does not reset
+        // every property it touches (DamageMultiplierBonus among them), so the change is
+        // applied by CoopNavalCrewShips from the value before the previous naval change.
         private static void TryApplyNavalCombatPenalty(Agent agent, AgentDrivenProperties agentDrivenProperties)
         {
             if (agentDrivenProperties == null ||
                 agent?.Mission == null ||
-                !agent.Mission.IsNavalBattle ||
-                !TryResolveNavalEntryState(agent, out RosterEntryState entryState))
+                !agent.Mission.IsNavalBattle)
             {
                 return;
             }
 
-            float share = CoopNavalCombatPenalty.RemainingShare(
-                entryState.IsHero,
-                entryState.IsMariner,
-                entryState.SkillMariner);
-            TryLogNavalCombatPenalty(agent, entryState, share);
-            if (share <= 0f)
-                return;
+            float share = 0f;
+            if (TryResolveNavalEntryState(agent, out RosterEntryState entryState))
+            {
+                share = CoopNavalCombatPenalty.RemainingShare(
+                    entryState.IsHero,
+                    entryState.IsMariner,
+                    entryState.SkillMariner);
+                TryLogNavalCombatPenalty(agent, entryState, share);
+            }
 
             WeaponComponentData weapon = ResolveCurrentWeapon(agent);
-            if (weapon != null && weapon.IsRangedWeapon)
-            {
-                float movementPenalty = 1f + CoopNavalCombatPenalty.MovementAndUnsteadyAccuracy * share;
-                agentDrivenProperties.WeaponMaxMovementAccuracyPenalty *= movementPenalty;
-                agentDrivenProperties.WeaponMaxUnsteadyAccuracyPenalty *= movementPenalty;
-                agentDrivenProperties.AiShooterErrorWoRangeUpdate += CoopNavalCombatPenalty.AiShooterError * share;
-                agentDrivenProperties.WeaponInaccuracy *= 1f + CoopNavalCombatPenalty.WeaponInaccuracy * share;
-                agentDrivenProperties.WeaponRotationalAccuracyPenaltyInRadians *=
-                    1f + CoopNavalCombatPenalty.RotationalAccuracy * share;
-                agentDrivenProperties.WeaponExternalAccelerationAccuracyPenalty +=
-                    CoopNavalCombatPenalty.ExternalAccelerationAccuracy * share;
-            }
-
-            agentDrivenProperties.MaxSpeedMultiplier *= 1f - CoopNavalCombatPenalty.MoveSpeed * share;
-            agentDrivenProperties.DamageMultiplierBonus -= CoopNavalCombatPenalty.Damage * share;
+            CoopNavalCrewShips.ApplyStatLayer(agent, agentDrivenProperties, share, weapon != null && weapon.IsRangedWeapon);
         }
 
         private static WeakReference<Mission> _navalPenaltyLoggedMission;

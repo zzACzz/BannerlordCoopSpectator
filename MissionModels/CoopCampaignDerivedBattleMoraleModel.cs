@@ -119,7 +119,7 @@ namespace CoopSpectator.MissionModels
         public override float GetEffectiveInitialMorale(Agent agent, float baseMorale)
         {
             if (!IsActive(agent?.Mission))
-                return _baseModel.GetEffectiveInitialMorale(agent, baseMorale);
+                return CoopNavalCrewShips.InitialMorale(agent, _baseModel.GetEffectiveInitialMorale(agent, baseMorale));
 
             // The native CommonAI base morale remains authoritative. Campaign-only
             // modifiers that need PartyBase are intentionally not queried here.
@@ -189,14 +189,14 @@ namespace CoopSpectator.MissionModels
         {
             return IsActive(agent?.Mission)
                 ? agent?.GetMorale() ?? 0f
-                : _baseModel.CalculateMoraleOnRamming(agent, rammingShip, rammedShip);
+                : CoopNavalCrewShips.RammingMorale(rammingShip, _baseModel.CalculateMoraleOnRamming(agent, rammingShip, rammedShip));
         }
 
         public override float CalculateMoraleOnShipsConnected(Agent agent, IShipOrigin ownerShip, IShipOrigin targetShip)
         {
             return IsActive(agent?.Mission)
                 ? agent?.GetMorale() ?? 0f
-                : _baseModel.CalculateMoraleOnShipsConnected(agent, ownerShip, targetShip);
+                : CoopNavalCrewShips.ShipsConnectedMorale(ownerShip, _baseModel.CalculateMoraleOnShipsConnected(agent, ownerShip, targetShip));
         }
 
         private static float ApplyAffectorMoraleGainPerks(

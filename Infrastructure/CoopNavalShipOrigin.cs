@@ -43,6 +43,7 @@ namespace CoopSpectator.Infrastructure
         public float RudderSurfaceAreaFactor => _parameters.RudderSurfaceAreaFactor;
         public int RandomValue => _ship.RandomValue;
         public string CustomSailPatternId => _ship.SailPatternId;
+        internal string FigureheadId => _ship.FigureheadId ?? string.Empty;
         public float MaxRudderForceFactor => _parameters.MaxRudderForceFactor;
         public float MaxOarForceFactor => _parameters.MaxOarForceFactor;
         public float SailForceFactor => _parameters.SailForceFactor;

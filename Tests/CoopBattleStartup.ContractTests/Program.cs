@@ -43,6 +43,7 @@ internal static class Program
             ValidateRetryRunsAfterDelay();
             ValidateSupersededTransmissionIsReplaced();
             ValidateNavalCombatPenaltyShare();
+            ValidateNavalCrewEffects();
             ValidateSnapshotRefreshPreservesDeferredBootstrap();
             ValidateSnapshotReadyReplaysDeferredBootstrap();
             ValidateMissionBoundaryClearsDeferredBootstrap();
@@ -1170,6 +1171,36 @@ internal static class Program
             "The naval penalty never turns into a bonus above Mariner 200.");
         Assert(CoopNavalCombatPenalty.RemainingShare(isHero: true, isMariner: true, marinerSkill: 40) > 0.79f,
             "A hero is judged by the Mariner skill, not by the troop mariner flag.");
+    }
+
+    // Amounts and rules of NavalDLC 1.5.7 / TaleWorlds.CampaignSystem.Naval.DefaultFigureheads.
+    private static void ValidateNavalCrewEffects()
+    {
+        Assert(Math.Abs(CoopNavalCrewEffects.WeaponInaccuracy("hawk", 1f) - 0.85f) < 0.0001f &&
+               CoopNavalCrewEffects.WeaponInaccuracy("lion", 1f) == 1f,
+            "Hawk lowers the crew ranged inaccuracy by 15 percent and no other figurehead changes it.");
+        Assert(Math.Abs(CoopNavalCrewEffects.Armor("boar", 50f) - 55f) < 0.0001f && CoopNavalCrewEffects.Armor(string.Empty, 50f) == 50f,
+            "Boar raises crew armour by 10 percent.");
+        Assert(CoopNavalCrewEffects.HitPointBonus("oxen") == 10f && CoopNavalCrewEffects.HitPointBonus("boar") == 0f,
+            "Oxen adds 10 crew hit points.");
+        Assert(Math.Abs(CoopNavalCrewEffects.ThrowingDamageBonus("raven") - 0.1f) < 0.0001f &&
+               Math.Abs(CoopNavalCrewEffects.ArcherArmorPenetration("saber_tooth_tiger") - 0.1f) < 0.0001f,
+            "Raven adds 10 percent throwing damage and Saber Tooth Tiger 10 percent archer armour penetration.");
+        Assert(Math.Abs(CoopNavalCrewEffects.DamageBonusOnShip("siren", onEnemyShip: true) - 0.1f) < 0.0001f &&
+               CoopNavalCrewEffects.DamageBonusOnShip("siren", onEnemyShip: false) == 0f,
+            "Siren adds 10 percent damage only to a fighter standing on a ship of the other side.");
+        Assert(CoopNavalCrewEffects.InitialMorale("lion", 40f) == 50f &&
+               CoopNavalCrewEffects.ShipsConnectedMorale("dragon", -20f) == -15f &&
+               Math.Abs(CoopNavalCrewEffects.RammingMorale("ram", 50f) - 60f) < 0.0001f &&
+               CoopNavalCrewEffects.RammingMorale("dragon", 50f) == 50f,
+            "Lion adds 10 initial morale, Dragon adds 5 on boarding and Ram scales the ramming morale value by 20 percent.");
+        Assert(CoopNavalCrewEffects.ShieldHitPoints(200, 0.4f) == 280 && CoopNavalCrewEffects.StackAmount(30, 1) == 60 &&
+               CoopNavalCrewEffects.StackAmount(3, 0) == 3,
+            "Ship shield and ammunition bonuses scale the modified maximum, as the original naval model does.");
+        Assert(CoopNavalCrewEffects.BreathHoldDuration(60f, 11f) == 50f && CoopNavalCrewEffects.BreathHoldDuration(60f, 10f) == 60f,
+            "Chest armour above 10 shortens breath hold by 10 seconds; the stock Mariner bonus adds nothing.");
+        Assert(!CoopNavalCrewEffects.HasLastingStatEffect("siren") && CoopNavalCrewEffects.HasLastingStatEffect("hawk"),
+            "Only Hawk and Boar are kept per fighter from the end of deployment.");
     }
 
     private static void ValidateSnapshotRefreshPreservesDeferredBootstrap()

@@ -152,6 +152,17 @@ namespace CoopSpectator.MissionModels
                 adjustedArmor = exactGlobalCaptainArmor;
             }
 
+            // Stock SandboxStrikeMagnitudeModel applies the archer armour penetration of
+            // the attacker last; at sea the Saber Tooth Tiger figurehead sets it.
+            Agent penetrationAgent = attackInformation.AttackerAgent;
+            if (penetrationAgent != null && CoopNavalCrewShips.IsNavalMission(penetrationAgent.Mission))
+            {
+                if (weaponComponent?.RelevantSkill == DefaultSkills.Bow)
+                    adjustedArmor *= 1f - penetrationAgent.AgentDrivenProperties.ArmorPenetrationMultiplierBow;
+                else if (weaponComponent?.RelevantSkill == DefaultSkills.Crossbow)
+                    adjustedArmor *= 1f - penetrationAgent.AgentDrivenProperties.ArmorPenetrationMultiplierCrossbow;
+            }
+
             TryLogArmorAdjustmentSample(
                 attackInformation,
                 collisionData,
