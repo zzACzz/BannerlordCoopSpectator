@@ -9,7 +9,8 @@ namespace CoopSpectator.Infrastructure
     {
         private const int Magic = 0x43534231; // "CSB1"
         // 22: naval snapshots carry the Mariner skill and the mariner flag of every entry.
-        private const int SchemaVersion = 22;
+        // 23: also the Shipmaster skill of every entry and the Fraternal Fleet Doctrine flag of every party.
+        private const int SchemaVersion = 23;
         private const int LandSchemaVersion = 20;
 
         public static bool TrySerialize(BattleSnapshotMessage snapshot, out byte[] payloadBytes)
@@ -84,6 +85,7 @@ namespace CoopSpectator.Infrastructure
                         schemaVersion != 19 &&
                         schemaVersion != LandSchemaVersion &&
                         schemaVersion != 21 &&
+                        schemaVersion != 22 &&
                         schemaVersion != SchemaVersion)
                     {
                         ModLogger.Info(
@@ -560,11 +562,13 @@ namespace CoopSpectator.Infrastructure
             WriteBattlePartyModifier(writer, party?.Modifiers ?? new BattlePartyModifierSnapshotMessage());
             WriteList(writer, party?.Troops, (itemWriter, troop) => WriteTroopStack(itemWriter, troop, schemaVersion));
             WriteString(writer, party?.CombatGroupId);
+            if (schemaVersion >= 23)
+                writer.Write(party?.Modifiers?.LeaderKingdomHasFraternalFleetDoctrine ?? false);
         }
 
         private static BattlePartySnapshotMessage ReadBattleParty(BinaryReader reader, int schemaVersion)
         {
-            return new BattlePartySnapshotMessage
+            var party = new BattlePartySnapshotMessage
             {
                 PartyId = ReadString(reader),
                 PartyName = ReadString(reader),
@@ -575,6 +579,9 @@ namespace CoopSpectator.Infrastructure
                 Troops = ReadList(reader, itemReader => ReadTroopStack(itemReader, schemaVersion)) ?? new List<TroopStackInfo>(),
                 CombatGroupId = schemaVersion >= 13 ? ReadString(reader) : null
             };
+            if (schemaVersion >= 23)
+                party.Modifiers.LeaderKingdomHasFraternalFleetDoctrine = reader.ReadBoolean();
+            return party;
         }
 
         private static void WriteBattlePartyModifier(BinaryWriter writer, BattlePartyModifierSnapshotMessage modifier)
@@ -726,6 +733,8 @@ namespace CoopSpectator.Infrastructure
                 writer.Write(troop?.SkillMariner ?? 0);
                 writer.Write(troop?.IsMariner ?? false);
             }
+            if (schemaVersion >= 23)
+                writer.Write(troop?.SkillShipmaster ?? 0);
         }
 
         private static TroopStackInfo ReadTroopStack(BinaryReader reader, int schemaVersion)
@@ -843,6 +852,8 @@ namespace CoopSpectator.Infrastructure
                 troop.SkillMariner = reader.ReadInt32();
                 troop.IsMariner = reader.ReadBoolean();
             }
+            if (schemaVersion >= 23)
+                troop.SkillShipmaster = reader.ReadInt32();
 
             return troop;
         }

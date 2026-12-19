@@ -40,16 +40,21 @@ internal static class BattleContentTransportTests
             }
         };
         var crewSide = new BattleSideSnapshotMessage();
-        crewSide.Troops.Add(new TroopStackInfo { CharacterId = "mariner-fixture", SkillMariner = 137, IsMariner = true });
+        crewSide.Troops.Add(new TroopStackInfo { CharacterId = "mariner-fixture", SkillMariner = 137, IsMariner = true, SkillShipmaster = 212 });
+        crewSide.Parties.Add(new BattlePartySnapshotMessage { PartyId = "fleet-fixture",
+            Modifiers = new BattlePartyModifierSnapshotMessage { LeaderKingdomHasFraternalFleetDoctrine = true } });
         duel.Sides.Add(crewSide);
         Check(BattleSnapshotBinarySerializer.TrySerialize(duel, out var duelBytes) &&
-            BitConverter.ToInt32(duelBytes, 4) == 22 &&
+            BitConverter.ToInt32(duelBytes, 4) == 23 &&
             BattleSnapshotBinarySerializer.TryDeserialize(duelBytes, out var receivedDuel) &&
             receivedDuel.ScenarioContext.NavalSceneBinding == navalBinding,
             "The full duel roster must preserve its pre-mission scene binding.");
         Check(BattleSnapshotBinarySerializer.TryDeserialize(duelBytes, out var crewDuel) &&
             crewDuel.Sides[0].Troops[0].SkillMariner == 137 && crewDuel.Sides[0].Troops[0].IsMariner,
             "A naval roster must carry the Mariner skill and the mariner flag that decide the naval combat penalty.");
+        Check(crewDuel.Sides[0].Troops[0].SkillShipmaster == 212 &&
+            crewDuel.Sides[0].Parties[0].Modifiers.LeaderKingdomHasFraternalFleetDoctrine,
+            "A naval roster must carry the Shipmaster skill (wind bonus) and the fleet doctrine policy of each party.");
         Console.WriteLine("PASS content-aware binary battle snapshot transport: seven scenario shapes, schema20, exact Naval crafted dependency.");
     }
     private static void Check(bool value, string message) { if (!value) throw new InvalidOperationException(message); }

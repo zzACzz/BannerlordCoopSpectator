@@ -79,6 +79,7 @@ namespace CoopSpectator.Infrastructure
         public string QuartermasterHeroId { get; set; }
         public string EngineerHeroId { get; set; }
         public string SurgeonHeroId { get; set; }
+        public bool LeaderKingdomHasFraternalFleetDoctrine { get; set; }
         public float Morale { get; set; }
         public float RecentEventsMorale { get; set; }
         public float MoraleChange { get; set; }
@@ -146,6 +147,7 @@ namespace CoopSpectator.Infrastructure
         public int SkillAthletics { get; set; }
         public int SkillRoguery { get; set; }
         public int SkillMariner { get; set; }
+        public int SkillShipmaster { get; set; }
         public bool IsMariner { get; set; }
         public int BaseHitPoints { get; set; }
         public int CurrentHitPoints { get; set; }
@@ -229,6 +231,7 @@ namespace CoopSpectator.Infrastructure
         public string QuartermasterHeroId { get; set; }
         public string EngineerHeroId { get; set; }
         public string SurgeonHeroId { get; set; }
+        public bool LeaderKingdomHasFraternalFleetDoctrine { get; set; }
         public float Morale { get; set; }
         public float RecentEventsMorale { get; set; }
         public float MoraleChange { get; set; }
@@ -296,6 +299,7 @@ namespace CoopSpectator.Infrastructure
         public int SkillAthletics { get; set; }
         public int SkillRoguery { get; set; }
         public int SkillMariner { get; set; }
+        public int SkillShipmaster { get; set; }
         public bool IsMariner { get; set; }
         public int BaseHitPoints { get; set; }
         public int CurrentHitPoints { get; set; }
@@ -1769,6 +1773,7 @@ namespace CoopSpectator.Infrastructure
                         SkillAthletics = entryProjection.SkillAthletics,
                         SkillRoguery = entryProjection.SkillRoguery,
                         SkillMariner = entryProjection.SkillMariner,
+                        SkillShipmaster = entryProjection.SkillShipmaster,
                         IsMariner = entryProjection.IsMariner,
                         BaseHitPoints = entryProjection.BaseHitPoints,
                         CurrentHitPoints = entryProjection.CurrentHitPoints,
@@ -1895,6 +1900,7 @@ namespace CoopSpectator.Infrastructure
                 SkillAthletics = troop.SkillAthletics,
                 SkillRoguery = troop.SkillRoguery,
                 SkillMariner = troop.SkillMariner,
+                SkillShipmaster = troop.SkillShipmaster,
                 IsMariner = troop.IsMariner,
                 BaseHitPoints = troop.BaseHitPoints,
                 CurrentHitPoints = troop.CurrentHitPoints,
@@ -1964,6 +1970,7 @@ namespace CoopSpectator.Infrastructure
                 QuartermasterHeroId = modifierSnapshot.QuartermasterHeroId,
                 EngineerHeroId = modifierSnapshot.EngineerHeroId,
                 SurgeonHeroId = modifierSnapshot.SurgeonHeroId,
+                LeaderKingdomHasFraternalFleetDoctrine = modifierSnapshot.LeaderKingdomHasFraternalFleetDoctrine,
                 Morale = modifierSnapshot.Morale,
                 RecentEventsMorale = modifierSnapshot.RecentEventsMorale,
                 MoraleChange = modifierSnapshot.MoraleChange,
@@ -1999,6 +2006,7 @@ namespace CoopSpectator.Infrastructure
                 QuartermasterHeroId = modifierProjection.QuartermasterHeroId,
                 EngineerHeroId = modifierProjection.EngineerHeroId,
                 SurgeonHeroId = modifierProjection.SurgeonHeroId,
+                LeaderKingdomHasFraternalFleetDoctrine = modifierProjection.LeaderKingdomHasFraternalFleetDoctrine,
                 Morale = modifierProjection.Morale,
                 RecentEventsMorale = modifierProjection.RecentEventsMorale,
                 MoraleChange = modifierProjection.MoraleChange,

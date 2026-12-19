@@ -220,7 +220,7 @@ namespace CoopSpectator.MissionBehaviors
         }
 
         // The client repeats the captain perks that move its own fighter. The server
-        // also stops naming a captain when he falls; then the pick itself stays.
+        // also stops naming a captain while he is fallen or away; then the pick itself stays.
         private bool PresentPickedCaptain(Formation formation, int commanderIndex)
         {
             if (commanderIndex < 0)

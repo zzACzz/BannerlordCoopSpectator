@@ -225,24 +225,145 @@ namespace CoopSpectator.Infrastructure
         internal static float BreathHoldFactor(Agent agent) =>
             agent?.Mission?.IsNavalBattle == true ? CaptainFactor(CaptainOf(agent), CoopNavalPerkEffects.OldSaltsTouch) : 0f;
 
-        // Stock GetEffectiveInitialMorale: perks of the party leader for the other
-        // fighters of a mobile party, naval battles only.
+        // Stock GetEffectiveInitialMorale, for the fighters of a mobile party other
+        // than its leader: the leader's perks (naval battles only) and the Fraternal
+        // Fleet Doctrine policy of his kingdom. Stock applies the policy in every
+        // mission; here it stays within naval missions.
         internal static void InitialMoralePerks(Agent agent, out float add, out float factor)
         {
             add = 0f;
             factor = 0f;
-            if (agent?.Mission?.IsNavalBattle != true || !TryGetEntry(agent, out var entry)) return;
-            var state = BattleSnapshotRuntimeState.GetState();
-            if (state?.PartiesById == null || string.IsNullOrWhiteSpace(entry.PartyId) ||
-                !state.PartiesById.TryGetValue(entry.PartyId, out var party) || party == null || !party.HasMobileParty) return;
+            if (agent?.Mission == null || !CoopNavalCrewShips.IsNavalMission(agent.Mission) ||
+                !TryGetParty(agent, out var entry, out var party) || !party.HasMobileParty) return;
             var modifiers = party.Modifiers;
             if (string.IsNullOrWhiteSpace(modifiers?.LeaderHeroId) ||
                 string.Equals(modifiers.LeaderHeroId, entry.HeroId, StringComparison.Ordinal)) return;
-            var perks = modifiers.PartyLeaderPerkIds ?? new List<string>();
-            if (Contains(perks, CoopNavalPerkEffects.RallyingCry)) factor += CoopNavalPerkEffects.RallyingCryMoraleFactor;
-            if (entry.IsMariner ? Contains(perks, CoopNavalPerkEffects.AxeOfTheNorthwind) : Contains(perks, CoopNavalPerkEffects.SunnyDisposition))
-                add += entry.IsMariner ? CoopNavalPerkEffects.AxeOfTheNorthwindMarinerMorale : CoopNavalPerkEffects.SunnyDispositionRegularMorale;
-            if (add != 0f || factor != 0f) LogPerk(agent, "initial-morale", "party leader");
+            if (agent.Mission.IsNavalBattle)
+            {
+                var perks = modifiers.PartyLeaderPerkIds;
+                if (Contains(perks, CoopNavalPerkEffects.RallyingCry)) factor += CoopNavalPerkEffects.RallyingCryMoraleFactor;
+                if (entry.IsMariner ? Contains(perks, CoopNavalPerkEffects.AxeOfTheNorthwind) : Contains(perks, CoopNavalPerkEffects.SunnyDisposition))
+                    add += entry.IsMariner ? CoopNavalPerkEffects.AxeOfTheNorthwindMarinerMorale : CoopNavalPerkEffects.SunnyDispositionRegularMorale;
+                if (add != 0f || factor != 0f) LogPerk(agent, "initial-morale", "party leader");
+            }
+            if (modifiers.LeaderKingdomHasFraternalFleetDoctrine)
+            {
+                factor += CoopNavalPerkEffects.FraternalFleetDoctrineMoraleFactor;
+                LogPerk(agent, "fraternal-fleet-doctrine", "kingdom policy");
+            }
+        }
+
+        // Stock Commodore: the army leader owns the perk, and every fighter of a party
+        // in that army gets the figurehead of his own party's flagship. A party that is
+        // not in an army gets nothing, whoever owns the perk.
+        internal static bool TryGetCommodoreFlagship(Agent agent, out string partyId, out string figurehead)
+        {
+            partyId = null;
+            figurehead = string.Empty;
+            if (agent?.Mission == null || !TryGetParty(agent, out _, out var party) || !party.HasMobileParty ||
+                !Contains(ArmyLeaderParty(party)?.Modifiers?.ArmyCommanderPerkIds, CoopNavalPerkEffects.Commodore)) return false;
+            partyId = party.PartyId;
+            figurehead = CoopNavalCrewShips.OwnerFlagshipFigurehead(agent.Mission, partyId);
+            return figurehead.Length != 0;
+        }
+
+        // Stock CalculateMoraleChangeOnShipSunk: Enemy of the Wood of the army leader of
+        // the first active fighter of a team hostile to the sunk ship's crew.
+        internal static float ShipSunkMorale(IShipOrigin shipOrigin, float morale)
+        {
+            var mission = Mission.Current;
+            if (GameNetwork.IsClient || mission == null || !CoopNavalCrewShips.IsNavalMission(mission)) return morale;
+            Agent crew = CoopNavalCrewShips.FormationOfShip(mission, shipOrigin)?.GetFirstUnit();
+            if (crew?.Team == null) return morale;
+            foreach (Team team in mission.Teams)
+            {
+                if (!team.IsEnemyOf(crew.Team) || team.ActiveAgents.Count == 0) continue;
+                Agent enemy = team.ActiveAgents[0];
+                if (TryGetParty(enemy, out _, out var party) && party.HasMobileParty &&
+                    Contains(ArmyLeaderParty(party)?.Modifiers?.ArmyCommanderPerkIds, CoopNavalPerkEffects.EnemyOfTheWood))
+                {
+                    LogPerk(enemy, CoopNavalPerkEffects.EnemyOfTheWood, "army leader");
+                    return morale + CoopNavalPerkEffects.EnemyOfTheWoodSunkShipMorale;
+                }
+                return morale;
+            }
+            return morale;
+        }
+
+        // Stock CalculateWindBonus, the captain's share: 1 with no captain.
+        internal static float SailForceFactor(Agent captain)
+        {
+            if (captain == null || !TryGetEntry(captain, out var entry)) return 1f;
+            return CoopNavalPerkEffects.SailForceFactor(entry.SkillShipmaster, CaptainFactor(captain, CoopNavalPerkEffects.Windborne));
+        }
+
+        // Stock CalculateOarForceMultiplier: the captain of the rower's ship, the
+        // rower himself included.
+        internal static float OarForce(Agent rower, float baseForce) =>
+            CoopNavalPerkEffects.OarForce(baseForce,
+                CaptainFactor(CoopNavalShipCaptains.Of(rower?.Formation), CoopNavalPerkEffects.ChainToOars));
+
+        // Stock CalculateMainDeckCrewSize: Popular Captain of the leader of the party
+        // the given crew member belongs to.
+        internal static int MainDeckCrewSize(IShipOrigin shipOrigin, Agent crewMember)
+        {
+            bool popularCaptain = TryGetParty(crewMember, out _, out var party) && party.HasMobileParty &&
+                Contains(party.Modifiers?.PartyLeaderPerkIds, CoopNavalPerkEffects.PopularCaptain);
+            if (popularCaptain) LogPerk(crewMember, CoopNavalPerkEffects.PopularCaptain, "party leader");
+            return CoopNavalPerkEffects.MainDeckCrewSize(shipOrigin.MainDeckCrewCapacity, shipOrigin.TotalCrewCapacity, popularCaptain);
+        }
+
+        // Stock CalculateReloadSpeed.
+        internal static float BallistaReloadSpeed(Agent gunner, float baseSpeed)
+        {
+            if (gunner?.Mission?.IsNavalBattle != true) return baseSpeed;
+            float captain = CaptainFactor(CaptainOf(gunner), CoopNavalPerkEffects.StreamlinedOperations);
+            float figurehead = CoopNavalCrewEffects.BallistaReloadFactor(CoopNavalCrewShips.SteppedShipFigurehead(gunner));
+            if (figurehead != 0f && FirstTime(gunner.Mission, "figurehead", CoopNavalCrewEffects.Viper))
+                ModLogger.Info("CoopNavalPerks: figurehead ballista reload applied. Figurehead=viper Agent=" + gunner.Index);
+            return captain == 0f && figurehead == 0f
+                ? baseSpeed
+                : CoopNavalPerkEffects.BallistaReloadSpeed(baseSpeed, captain, figurehead);
+        }
+
+        // Stock CalculateShipSiegeWeaponAmmoCount: counts from the weapon's own
+        // ammunition and adds Smooth Operator of the ship's captain for a ballista.
+        internal static int BallistaAmmo(IShipOrigin shipOrigin, RangedSiegeWeapon weapon, int baseAmmo)
+        {
+            var mission = Mission.Current;
+            if (mission == null || weapon == null || !(shipOrigin is CoopNavalShipOrigin) || !(weapon is Ballista)) return baseAmmo;
+            CaptainEffect(CoopNavalCrewShips.CaptainOfShip(mission, shipOrigin), CoopNavalPerkEffects.SmoothOperator, out float add, out float factor);
+            return CoopNavalPerkEffects.BallistaAmmo(weapon.AmmoCount, add, factor);
+        }
+
+        // Stock CalculateDamage: Shipwright's Insight of a hero who fires himself; the
+        // cap holds for every ballista hit on a hull.
+        internal static int BallistaDamage(Agent gunner, int damage)
+        {
+            if (gunner?.Mission == null || !CoopNavalCrewShips.IsNavalMission(gunner.Mission)) return damage;
+            bool insight = TryGetEntry(gunner, out var entry) && entry.IsHero &&
+                Personal(gunner, entry, CoopNavalPerkEffects.ShipwrightsInsight, 1f) != 0f;
+            return CoopNavalPerkEffects.BallistaDamage(damage, insight);
+        }
+
+        private static bool TryGetParty(Agent agent, out RosterEntryState entry, out BattlePartyState party)
+        {
+            party = null;
+            if (!TryGetEntry(agent, out entry) || string.IsNullOrWhiteSpace(entry.PartyId)) return false;
+            var state = BattleSnapshotRuntimeState.GetState();
+            return state?.PartiesById != null && state.PartiesById.TryGetValue(entry.PartyId, out party) && party != null;
+        }
+
+        // The host names a party's army in CombatGroupId as "<side>|army|<leader party id>".
+        private static BattlePartyState ArmyLeaderParty(BattlePartyState party)
+        {
+            const string marker = "|army|";
+            string group = party?.CombatGroupId;
+            int at = group == null ? -1 : group.IndexOf(marker, StringComparison.Ordinal);
+            if (at < 0) return null;
+            var state = BattleSnapshotRuntimeState.GetState();
+            return state?.PartiesById != null &&
+                state.PartiesById.TryGetValue(group.Substring(at + marker.Length), out var leader) ? leader : null;
         }
 
         // Stock CalculateMaxMoraleChangeDueToAgentIncapacitated: Terror of the Seas of
@@ -298,7 +419,7 @@ namespace CoopSpectator.Infrastructure
         private static bool HasPerkId(RosterEntryState entry, string perkId) => entry?.PerkIds != null && Contains(entry.PerkIds, perkId);
 
         private static bool Contains(List<string> ids, string id) =>
-            ids.Any(candidate => string.Equals(candidate, id, StringComparison.OrdinalIgnoreCase));
+            ids != null && ids.Any(candidate => string.Equals(candidate, id, StringComparison.OrdinalIgnoreCase));
 
         private static bool TryGetEntry(Agent agent, out RosterEntryState entry)
         {

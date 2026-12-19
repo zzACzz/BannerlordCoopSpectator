@@ -88,7 +88,9 @@ namespace CoopSpectator.Infrastructure
             object installedModel = null;
             if (models.MissionShipParametersModel == null)
             {
-                installedModel = Activator.CreateInstance(naval.GetType("NavalDLC.GameComponents.NavalCustomBattleMissionShipParametersModel", true));
+                // Stock custom battles use NavalCustomBattleMissionShipParametersModel,
+                // which knows no captain skill or perk; this one reads the battle roster.
+                installedModel = new CoopSpectator.MissionModels.CoopNavalShipParametersModel();
                 shipModel.SetValue(models, installedModel);
             }
 

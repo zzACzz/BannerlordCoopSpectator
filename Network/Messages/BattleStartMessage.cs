@@ -318,6 +318,8 @@ namespace CoopSpectator.Network.Messages
         public string QuartermasterHeroId { get; set; }
         public string EngineerHeroId { get; set; }
         public string SurgeonHeroId { get; set; }
+        // War Sails policy_fraternal_fleet_doctrine of the leader's kingdom (naval initial morale).
+        public bool LeaderKingdomHasFraternalFleetDoctrine { get; set; }
         public float Morale { get; set; }
         public float RecentEventsMorale { get; set; }
         public float MoraleChange { get; set; }
@@ -396,6 +398,7 @@ namespace CoopSpectator.Network.Messages
         public int SkillAthletics { get; set; }
         public int SkillRoguery { get; set; }
         public int SkillMariner { get; set; }
+        public int SkillShipmaster { get; set; }
         public bool IsMariner { get; set; }
         public int BaseHitPoints { get; set; }
         public int CurrentHitPoints { get; set; }

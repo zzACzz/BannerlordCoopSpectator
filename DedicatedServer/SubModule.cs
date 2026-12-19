@@ -572,6 +572,7 @@ namespace CoopSpectator
             TryRegisterCoopCampaignDerivedAgentApplyDamageModel(game, gameStarterObject, "dedicated");
             TryRegisterCoopCampaignDerivedMissionDifficultyModel(game, gameStarterObject, "dedicated");
             TryRegisterCoopCampaignDerivedBattleMoraleModel(game, gameStarterObject, "dedicated");
+            TryRegisterCoopCampaignDerivedSiegeEngineModel(game, gameStarterObject, "dedicated");
         }
 
         public override void OnGameEnd(Game game)
@@ -1116,6 +1117,43 @@ namespace CoopSpectator
             catch (Exception ex)
             {
                 ModLogger.Info("CoopCampaignDerivedMissionDifficultyModel: registration failed on " + source + ": " + ex.Message);
+            }
+        }
+
+        // Ballista rules of a naval mission (War Sails perks and the Viper figurehead).
+        private static void TryRegisterCoopCampaignDerivedSiegeEngineModel(Game game, IGameStarter gameStarterObject, string source)
+        {
+            try
+            {
+                BasicGameStarter basicStarter = gameStarterObject as BasicGameStarter;
+                if (basicStarter == null)
+                {
+                    ModLogger.Info(
+                        "CoopCampaignDerivedSiegeEngineCalculationModel: skip registration on " + source +
+                        " because starter is " + (gameStarterObject?.GetType().FullName ?? "null") + ".");
+                    return;
+                }
+
+                MissionSiegeEngineCalculationModel baseModel = basicStarter.GetModel<MissionSiegeEngineCalculationModel>();
+                if (baseModel is CoopCampaignDerivedSiegeEngineCalculationModel)
+                {
+                    ModLogger.Info(
+                        "CoopCampaignDerivedSiegeEngineCalculationModel: already registered on " + source +
+                        ". GameType=" + (game?.GameType?.GetType().FullName ?? "null") + ".");
+                    return;
+                }
+
+                MissionSiegeEngineCalculationModel effectiveBaseModel = baseModel ?? new DefaultSiegeEngineCalculationModel();
+                basicStarter.AddModel(new CoopCampaignDerivedSiegeEngineCalculationModel(effectiveBaseModel));
+                ModLogger.Info(
+                    "CoopCampaignDerivedSiegeEngineCalculationModel: registered on " + source +
+                    ". GameType=" + (game?.GameType?.GetType().FullName ?? "null") +
+                    " BaseModel=" + effectiveBaseModel.GetType().FullName +
+                    " BaseWasMissing=" + (baseModel == null) + ".");
+            }
+            catch (Exception ex)
+            {
+                ModLogger.Info("CoopCampaignDerivedSiegeEngineCalculationModel: registration failed on " + source + ": " + ex.Message);
             }
         }
 

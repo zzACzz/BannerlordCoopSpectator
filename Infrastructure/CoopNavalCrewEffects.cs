@@ -17,6 +17,7 @@ namespace CoopSpectator.Infrastructure
         internal const string Boar = "boar";
         internal const string Oxen = "oxen";
         internal const string Raven = "raven";
+        internal const string Viper = "viper";
 
         internal const float HawkInaccuracyReduction = 0.15f;
         internal const float LionMorale = 10f;
@@ -27,6 +28,7 @@ namespace CoopSpectator.Infrastructure
         internal const float BoarArmorFactor = 0.1f;
         internal const float OxenHitPoints = 10f;
         internal const float RavenThrowingDamage = 0.1f;
+        internal const float ViperBallistaReload = 0.25f;
 
         // Stock GetBreatheHoldMaxDuration: the Mariner skill effect is an AddFactor on
         // an ExplainedNumber that starts at 0, so it never adds anything; heavy chest
@@ -64,6 +66,10 @@ namespace CoopSpectator.Infrastructure
             morale * (1f + RammingMoraleFactor(rammingFigureheadId));
 
         internal static float RammingMoraleFactor(string rammingFigureheadId) => Is(rammingFigureheadId, Ram) ? RamMoraleFactor : 0f;
+
+        // Viper: the gunner stands on this ship.
+        internal static float BallistaReloadFactor(string steppedShipFigureheadId) =>
+            Is(steppedShipFigureheadId, Viper) ? ViperBallistaReload : 0f;
 
         internal static float ShipsConnectedMorale(string ownerFigureheadId, float morale) =>
             Is(ownerFigureheadId, Dragon) ? morale + DragonMorale : morale;

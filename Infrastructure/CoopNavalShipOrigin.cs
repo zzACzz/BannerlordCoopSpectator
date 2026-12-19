@@ -44,6 +44,11 @@ namespace CoopSpectator.Infrastructure
         public int RandomValue => _ship.RandomValue;
         public string CustomSailPatternId => _ship.SailPatternId;
         internal string FigureheadId => _ship.FigureheadId ?? string.Empty;
+        // Sail force share of the ship's captain; CoopNavalCrewShips keeps it current.
+        internal volatile float CaptainSailForceFactor = 1f;
+        internal string OwnerId => _ship.OwnerId ?? string.Empty;
+        internal bool IsOwnerFlagship => _ship.IsOwnerFlagship;
+        internal string OwnerFlagshipFigureheadId => _ship.OwnerFlagshipFigureheadId ?? string.Empty;
         public float MaxRudderForceFactor => _parameters.MaxRudderForceFactor;
         public float MaxOarForceFactor => _parameters.MaxOarForceFactor;
         public float SailForceFactor => _parameters.SailForceFactor;

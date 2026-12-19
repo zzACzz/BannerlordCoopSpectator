@@ -187,7 +187,7 @@ namespace CoopSpectator.MissionModels
         {
             return IsActive(Mission.Current)
                 ? 0f
-                : _baseModel.CalculateMoraleChangeOnShipSunk(shipOrigin);
+                : CoopNavalPerks.ShipSunkMorale(shipOrigin, _baseModel.CalculateMoraleChangeOnShipSunk(shipOrigin));
         }
 
         public override float CalculateMoraleOnRamming(Agent agent, IShipOrigin rammingShip, IShipOrigin rammedShip)

@@ -38,6 +38,20 @@ internal static class OpenSeaOpeningTests
         };
 
         Check(opening.IsValid(), "Identical hulls from different parties are separate ships.");
+        Check(CoopOpenSeaOpening.CurrentSchema == 4, "The opening format with the owner flagship is schema 4.");
+        var flagship = opening.Attacker[0];
+        flagship.FigureheadId = "hawk";
+        flagship.OwnerFlagshipFigureheadId = "hawk";
+        flagship.IsOwnerFlagship = true;
+        Check(opening.IsValid(), "A flagship names its own figurehead as the owner's flagship figurehead.");
+        flagship.OwnerFlagshipFigureheadId = "boar";
+        Check(!opening.IsValid(), "A flagship cannot name another figurehead as its own.");
+        flagship.IsOwnerFlagship = false;
+        Check(opening.IsValid(), "A ship may carry the figurehead of a flagship that is another ship.");
+        flagship.OwnerFlagshipFigureheadId = null;
+        Check(!opening.IsValid(), "The owner flagship figurehead is always present, empty when there is none.");
+        flagship.FigureheadId = "";
+        flagship.OwnerFlagshipFigureheadId = "";
         Check(!opening.ReversesMissionSides && opening.ToMissionSide("Attacker") == "Attacker" &&
             opening.ToMissionSide("Defender") == "Defender", "A regular fleet duel keeps its original mission sides.");
         VerifyDuelBinding(opening);
@@ -757,7 +771,7 @@ internal static class OpenSeaOpeningTests
     {
         OwnerId = party, Name = "Ship", HullId = "hull", MissionShipObjectId = "ship_object", RandomValue = 42,
         HullHealth = 35f, MaxHullHealth = 100f, SailHealth = 15f, MaxSailHealth = 50f,
-        CrewCapacity = 15, FigureheadId = "", SailPatternId = "",
+        CrewCapacity = 15, FigureheadId = "", OwnerFlagshipFigureheadId = "", SailPatternId = "",
         Upgrades = Array.Empty<CoopOpenSeaShipUpgrade>(),
         Parameters = new CoopOpenSeaShipParameters
         {

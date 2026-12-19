@@ -41,7 +41,7 @@ namespace CoopSpectator.Infrastructure
 
         private static bool _resolved, _failed;
         private static Type _logicType;
-        private static PropertyInfo _allShips, _shipOrigin, _shipTeam, _steppedShip;
+        private static PropertyInfo _allShips, _shipOrigin, _shipTeam, _steppedShip, _shipFormation;
         private static MethodInfo _isAgentOnShip, _getNavalComponent, _isConnectedToEnemy, _getHelmComponent;
         private static WeakReference<Mission> _logicMission;
         private static MissionBehavior _logic;
@@ -56,11 +56,34 @@ namespace CoopSpectator.Infrastructure
             var state = States.GetOrCreateValue(agent);
             if (state.StatsApplied) return;
             state.StatsApplied = true;
-            if (!TryFindCrewShip(agent, out var origin)) return;
 
+            // Commodore: the flagship figurehead of the fighter's own party, wherever
+            // he stands. Stock then skips that flagship in the ship search below, so
+            // its own crew gets no ship melee bonus.
+            bool commodore = CoopNavalPerks.TryGetCommodoreFlagship(agent, out string partyId, out string flagshipFigurehead);
+            if (commodore)
+            {
+                ApplyFigurehead(agent, state, flagshipFigurehead);
+                LogOnce(agent.Mission, "commodore:" + flagshipFigurehead,
+                    "CoopNavalCrewEffects: Commodore flagship figurehead applied. Figurehead=" + flagshipFigurehead +
+                    " Party=" + partyId + " Agent=" + agent.Index);
+            }
+            if (!TryFindCrewShip(agent, commodore ? partyId : null, out var origin)) return;
+
+            ApplyFigurehead(agent, state, origin.FigureheadId);
+            agent.AgentDrivenProperties.MeleeWeaponDamageMultiplierBonus += origin.CrewMeleeDamageFactor;
+            if (origin.CrewMeleeDamageFactor != 0f) LogOnce(agent.Mission, "melee",
+                "CoopNavalCrewEffects: ship crew melee bonus applied. Bonus=" + origin.CrewMeleeDamageFactor + " Agent=" + agent.Index);
+        }
+
+        // Stock ApplyFigureheadBonuses. Stock keeps one Hawk or Boar per fighter in a
+        // dictionary and its Add throws on a second one (Commodore flagship plus own
+        // ship); here the first one stays and nothing throws.
+        private static void ApplyFigurehead(Agent agent, CrewState state, string figurehead)
+        {
+            if (string.IsNullOrEmpty(figurehead)) return;
             var properties = agent.AgentDrivenProperties;
-            string figurehead = origin.FigureheadId;
-            if (CoopNavalCrewEffects.HasLastingStatEffect(figurehead)) state.Figurehead = figurehead;
+            if (CoopNavalCrewEffects.HasLastingStatEffect(figurehead) && state.Figurehead.Length == 0) state.Figurehead = figurehead;
             properties.ThrowingWeaponDamageMultiplierBonus += CoopNavalCrewEffects.ThrowingDamageBonus(figurehead);
             float penetration = CoopNavalCrewEffects.ArcherArmorPenetration(figurehead);
             properties.ArmorPenetrationMultiplierBow += penetration;
@@ -71,11 +94,8 @@ namespace CoopSpectator.Infrastructure
                 agent.HealthLimit += hitPoints;
                 agent.Health += hitPoints;
             }
-            properties.MeleeWeaponDamageMultiplierBonus += origin.CrewMeleeDamageFactor;
-            if (figurehead.Length != 0) LogOnce(agent.Mission, "figurehead:" + figurehead,
+            LogOnce(agent.Mission, "figurehead:" + figurehead,
                 "CoopNavalCrewEffects: figurehead crew effect applied. Figurehead=" + figurehead + " Agent=" + agent.Index);
-            if (origin.CrewMeleeDamageFactor != 0f) LogOnce(agent.Mission, "melee",
-                "CoopNavalCrewEffects: ship crew melee bonus applied. Bonus=" + origin.CrewMeleeDamageFactor + " Agent=" + agent.Index);
         }
 
         // Stock InitializeMissionEquipmentAfterDeploymentFinished: first the perk part
@@ -90,7 +110,7 @@ namespace CoopSpectator.Infrastructure
             if (state.EquipmentApplied) return;
             state.EquipmentApplied = true;
             ApplyPerkAmmunition(agent);
-            if (mission.IsNavalRaidBattle || !TryFindCrewShip(agent, out var origin)) return;
+            if (mission.IsNavalRaidBattle || !TryFindCrewShip(agent, null, out var origin)) return;
 
             bool shield = CoopNavalCrewEffects.HasShieldBonus(origin.CrewShieldHitPointsFactor);
             bool quivers = origin.AdditionalArcherQuivers != 0;
@@ -214,8 +234,16 @@ namespace CoopSpectator.Infrastructure
         {
             if (agent?.Mission == null || GameNetwork.IsClient || !IsNavalMission(agent.Mission)) return morale;
             float lion = 0f;
+            bool commodore = CoopNavalPerks.TryGetCommodoreFlagship(agent, out string partyId, out string flagshipFigurehead);
+            if (commodore && CoopNavalCrewEffects.Is(flagshipFigurehead, CoopNavalCrewEffects.Lion))
+            {
+                lion += CoopNavalCrewEffects.LionMorale;
+                LogOnce(agent.Mission, "commodore:lion", "CoopNavalCrewEffects: Commodore flagship figurehead applied. Figurehead=lion Party=" +
+                    partyId + " Agent=" + agent.Index);
+            }
             foreach (var (ship, origin) in Ships(agent.Mission))
-                if (CoopNavalCrewEffects.Is(origin.FigureheadId, CoopNavalCrewEffects.Lion) && IsOnShip(ship, agent, bypassSteppedShipCheck: false))
+                if (!(commodore && IsFlagshipOf(origin, partyId)) &&
+                    CoopNavalCrewEffects.Is(origin.FigureheadId, CoopNavalCrewEffects.Lion) && IsOnShip(ship, agent, bypassSteppedShipCheck: false))
                 {
                     lion += CoopNavalCrewEffects.LionMorale;
                     LogOnce(agent.Mission, "lion", "CoopNavalCrewEffects: figurehead crew effect applied. Figurehead=lion Agent=" + agent.Index);
@@ -275,16 +303,119 @@ namespace CoopSpectator.Infrastructure
 
         // Stock checks every ship with GetIsAgentOnShip(agent, bypassSteppedShipCheck: true)
         // and takes the first match.
-        private static bool TryFindCrewShip(Agent agent, out CoopNavalShipOrigin origin)
+        private static bool TryFindCrewShip(Agent agent, string commodorePartyId, out CoopNavalShipOrigin origin)
         {
             origin = null;
             foreach (var (ship, candidate) in Ships(agent.Mission))
-                if (IsOnShip(ship, agent, bypassSteppedShipCheck: true))
+                if (!(commodorePartyId != null && IsFlagshipOf(candidate, commodorePartyId)) &&
+                    IsOnShip(ship, agent, bypassSteppedShipCheck: true))
                 {
                     origin = candidate;
                     return true;
                 }
             return false;
+        }
+
+        private static bool IsFlagshipOf(CoopNavalShipOrigin origin, string partyId) =>
+            origin.IsOwnerFlagship && string.Equals(origin.OwnerId, partyId, StringComparison.Ordinal);
+
+        // The figurehead of a party's flagship, read from any of its ships in the battle.
+        internal static string OwnerFlagshipFigurehead(Mission mission, string partyId)
+        {
+            foreach (var (_, origin) in Ships(mission))
+                if (string.Equals(origin.OwnerId, partyId, StringComparison.Ordinal)) return origin.OwnerFlagshipFigureheadId;
+            return string.Empty;
+        }
+
+        internal static Formation FormationOfShip(Mission mission, IShipOrigin shipOrigin)
+        {
+            foreach (var (ship, origin) in Ships(mission))
+                if (ReferenceEquals(origin, shipOrigin)) return _shipFormation.GetValue(ship) as Formation;
+            return null;
+        }
+
+        // The captain whose perks act on this ship (CoopNavalShipCaptains).
+        internal static Agent CaptainOfShip(Mission mission, IShipOrigin shipOrigin) =>
+            CoopNavalShipCaptains.Of(FormationOfShip(mission, shipOrigin));
+
+        internal static string SteppedShipFigurehead(Agent agent) =>
+            agent != null && TryGetSteppedShip(agent, out var origin, out _) ? origin.FigureheadId : string.Empty;
+
+        // Server: the captain's share of each ship's sail force (Shipmaster skill and
+        // Windborne). Stock asks for it on every physics step; here it is refreshed
+        // about once a second on the mission tick and read from the ship origin.
+        internal static void RefreshCaptainSailForce(Mission mission)
+        {
+            if (mission == null || mission.CurrentTime < _nextSailRefresh && ReferenceEquals(_sailMission?.Target, mission)) return;
+            _sailMission = new WeakReference(mission);
+            _nextSailRefresh = mission.CurrentTime + 1f;
+            foreach (var (ship, origin) in Ships(mission))
+            {
+                float factor = CoopNavalPerks.SailForceFactor(CoopNavalShipCaptains.Of(_shipFormation.GetValue(ship) as Formation));
+                if (factor != origin.CaptainSailForceFactor)
+                {
+                    origin.CaptainSailForceFactor = factor;
+                    ModLogger.Info("CoopNavalCrewEffects: captain sail force changed. Ship=" + origin.Name + " Factor=" +
+                        factor.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture));
+                }
+            }
+        }
+
+        private static WeakReference _sailMission;
+        private static float _nextSailRefresh;
+
+        private static bool _oarsResolved, _oarsFailed;
+        private static PropertyInfo _shipOarMachines;
+        private static FieldInfo _machineOar;
+        private static MethodInfo _setOarForce;
+
+        // Server: stock sets an oar's force share only when its rower sits down
+        // (ShipOarMachine), and in campaign the captain is there before the crew.
+        // Here the captain is picked later, so the seated rowers are recounted when
+        // the captain of their ship changes.
+        internal static void RefreshOarForce(Formation formation)
+        {
+            var mission = formation?.Team?.Mission;
+            var model = MissionGameModels.Current?.MissionShipParametersModel;
+            if (mission == null || model == null || GameNetwork.IsClient || !ResolveOars()) return;
+            foreach (var (ship, _) in Ships(mission))
+            {
+                if (!ReferenceEquals(_shipFormation.GetValue(ship), formation) || !(_shipOarMachines.GetValue(ship) is IEnumerable machines)) continue;
+                foreach (var machine in machines.Cast<object>().ToArray())
+                {
+                    Agent rower = (machine as UsableMachine)?.PilotAgent;
+                    object oar = rower == null ? null : _machineOar.GetValue(machine);
+                    if (oar != null) _setOarForce.Invoke(oar, new object[] { model.CalculateOarForceMultiplier(rower, 1f) });
+                }
+            }
+        }
+
+        private static bool ResolveOars()
+        {
+            if (_oarsResolved) return true;
+            if (_oarsFailed || !Resolve()) return false;
+            try
+            {
+                var naval = _logicType.Assembly;
+                var shipType = naval.GetType("NavalDLC.Missions.Objects.MissionShip", true);
+                var machineType = naval.GetType("NavalDLC.Missions.Objects.UsableMachines.ShipOarMachine", true);
+                var oarType = naval.GetType("NavalDLC.Missions.ShipActuators.MissionOar", true);
+                _shipOarMachines = shipType.GetProperty("ShipOarMachines", BindingFlags.Instance | BindingFlags.Public);
+                _machineOar = machineType.GetField("_oar", BindingFlags.Instance | BindingFlags.NonPublic);
+                _setOarForce = oarType.GetMethod("SetOarForceMultiplierFromUserAgent", BindingFlags.Instance | BindingFlags.Public,
+                    null, new[] { typeof(float) }, null);
+                if (_shipOarMachines == null || _machineOar == null || _setOarForce == null ||
+                    !typeof(UsableMachine).IsAssignableFrom(machineType) || !oarType.IsAssignableFrom(_machineOar.FieldType))
+                    throw new MissingMemberException("The original oar machine contract differs.");
+                _oarsResolved = true;
+                return true;
+            }
+            catch (Exception ex)
+            {
+                _oarsFailed = true;
+                ModLogger.Error("CoopNavalCrewEffects: oar force cannot follow a captain change; Chain to Oars reaches only rowers who sit down after the captain is picked.", ex);
+                return false;
+            }
         }
 
         private static bool TryGetSteppedShip(Agent agent, out CoopNavalShipOrigin origin, out Team team)
@@ -337,6 +468,7 @@ namespace CoopSpectator.Infrastructure
                 _allShips = _logicType.GetProperty("AllShips", instance);
                 _shipOrigin = shipType.GetProperty("ShipOrigin", instance);
                 _shipTeam = shipType.GetProperty("Team", instance);
+                _shipFormation = shipType.GetProperty("Formation", instance);
                 _isAgentOnShip = shipType.GetMethod("GetIsAgentOnShip", instance, null, new[] { typeof(Agent), typeof(bool) }, null);
                 _steppedShip = componentType.GetProperty("SteppedShip", instance);
                 _getNavalComponent = typeof(Agent).GetMethods(instance)
@@ -349,7 +481,8 @@ namespace CoopSpectator.Infrastructure
                         method.GetParameters().Length == 0)?.MakeGenericMethod(helmComponentType);
                 if (_allShips == null || _shipOrigin == null || _shipTeam == null || _isAgentOnShip == null ||
                     _steppedShip == null || _getNavalComponent == null || _isAgentOnShip.ReturnType != typeof(bool) ||
-                    _isConnectedToEnemy?.ReturnType != typeof(bool) || _getHelmComponent == null)
+                    _isConnectedToEnemy?.ReturnType != typeof(bool) || _getHelmComponent == null ||
+                    _shipFormation?.PropertyType != typeof(Formation))
                     throw new MissingMemberException("The original naval ship contract differs.");
                 _resolved = true;
                 return true;

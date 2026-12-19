@@ -405,6 +405,7 @@ namespace CoopSpectator.Campaign
             var damageModel = TaleWorlds.CampaignSystem.Campaign.Current.Models.CampaignShipDamageModel;
             float incomingDamageFactor = damageModel.GetShipDamage(ship, null, 1f);
             float ramDamageBonus = damageModel.GetShipDamage(ship, ship, 1f) - incomingDamageFactor;
+            Ship flagship = owner.Ships.Count > 0 ? owner.FlagShip : null;
             return new CoopOpenSeaShip
             {
                 OwnerId = owner.Id,
@@ -419,6 +420,8 @@ namespace CoopSpectator.Campaign
                 CrewCapacity = ship.TotalCrewCapacity,
                 IsInvulnerable = ship.IsInvulnerable,
                 FigureheadId = ship.Figurehead?.StringId ?? string.Empty,
+                IsOwnerFlagship = ReferenceEquals(flagship, ship),
+                OwnerFlagshipFigureheadId = flagship?.Figurehead?.StringId ?? string.Empty,
                 SailPatternId = ship.CustomSailPatternId ?? string.Empty,
                 Parameters = new CoopOpenSeaShipParameters
                 {

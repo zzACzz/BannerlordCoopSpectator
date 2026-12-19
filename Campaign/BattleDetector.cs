@@ -9437,6 +9437,7 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
                 SkillAthletics = troop.SkillAthletics,
                 SkillRoguery = troop.SkillRoguery,
                 SkillMariner = troop.SkillMariner,
+                SkillShipmaster = troop.SkillShipmaster,
                 IsMariner = troop.IsMariner,
                 BaseHitPoints = troop.BaseHitPoints,
                 PerkIds = troop.PerkIds != null ? new List<string>(troop.PerkIds) : new List<string>(),
@@ -10908,6 +10909,8 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
                 QuartermasterHeroId = TryGetHeroId(quartermasterHeroObject),
                 EngineerHeroId = TryGetHeroId(engineerHeroObject),
                 SurgeonHeroId = TryGetHeroId(surgeonHeroObject),
+                LeaderKingdomHasFraternalFleetDoctrine = leaderHero?.Clan?.Kingdom?.ActivePolicies?.Any(policy =>
+                    policy != null && string.Equals(policy.StringId, "policy_fraternal_fleet_doctrine", StringComparison.Ordinal)) == true,
                 Morale = TryGetFloatProperty(mobileParty, "Morale"),
                 RecentEventsMorale = TryGetFloatProperty(mobileParty, "RecentEventsMorale"),
                 MoraleChange = TryGetFloatProperty(partyObject, "GainedMorale", "MoraleChange"),
@@ -13195,6 +13198,7 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
             troop.SkillAthletics = TryGetCharacterSkillValue(characterObject, "Athletics");
             troop.SkillRoguery = TryGetCharacterSkillValue(characterObject, "Roguery");
             troop.SkillMariner = TryGetCharacterMarinerSkillValue(characterObject);
+            troop.SkillShipmaster = TryGetCharacterNavalSkillValue(characterObject, "Shipmaster");
             troop.IsMariner = TryGetCharacterIsMariner(characterObject);
             BackfillDerivedCombatAttributes(troop);
             troop.BaseHitPoints = TryGetCharacterBaseHitPoints(characterObject);
@@ -13394,9 +13398,13 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
 
         // Mariner is a War Sails skill, so it is not among DefaultSkills; without the
         // DLC the object does not exist and the value stays 0.
-        private static int TryGetCharacterMarinerSkillValue(object instance)
+        private static int TryGetCharacterMarinerSkillValue(object instance) =>
+            TryGetCharacterNavalSkillValue(instance, "Mariner");
+
+        // War Sails skills (Mariner, Boatswain, Shipmaster) exist only with the DLC.
+        private static int TryGetCharacterNavalSkillValue(object instance, string skillId)
         {
-            SkillObject mariner = TryResolveSkillObject("Mariner");
+            SkillObject mariner = TryResolveSkillObject(skillId);
             if (mariner == null)
                 return 0;
 

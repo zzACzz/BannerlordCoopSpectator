@@ -38,6 +38,12 @@ namespace CoopSpectator.Infrastructure
         internal const string OldSaltsTouch = "OldSaltsTouch";
         internal const string EnemyOfTheWood = "EnemyOfTheWood";
         internal const string ShockAndAwe = "ShockAndAwe";
+        internal const string Windborne = "Windborne";
+        internal const string ChainToOars = "ChainToOars";
+        internal const string PopularCaptain = "PopularCaptain";
+        internal const string StreamlinedOperations = "StreamlinedOperations";
+        internal const string SmoothOperator = "SmoothOperator";
+        internal const string Commodore = "Commodore";
 
         // Personal (primary) bonuses, all AddFactor.
         internal const float CorsairsEdgeDamage = 0.1f;
@@ -66,6 +72,21 @@ namespace CoopSpectator.Infrastructure
         internal const float WellStockedAmmoFactor = 0.3f;
         internal const int WellStockedThrowingExtra = 2;
 
+        // Ships and ballistae (NavalMissionShipParametersModel,
+        // NavalMissionSiegeEngineCalculationModel). NavalSkillEffects.WindBonus: sail
+        // force per Shipmaster level of the captain, AddFactor. Popular Captain is the
+        // party leader's secondary bonus, Shipwright's Insight the gunner's own primary.
+        internal const float WindBonusPerShipmasterLevel = 0.0005f;
+        internal const float PopularCaptainDeckFactor = 0.05f;
+        internal const float ShipwrightsInsightBallistaDamage = 0.3f;
+        internal const int MaxBallistaDamage = 2000;
+
+        // Army leader (role ArmyCommander): Enemy of the Wood is an Add on the morale
+        // change of the side whose ship sank. Kingdom policy Fraternal Fleet Doctrine
+        // is an AddFactor on the initial morale.
+        internal const float EnemyOfTheWoodSunkShipMorale = -10f;
+        internal const float FraternalFleetDoctrineMoraleFactor = 0.2f;
+
         // Special Arrows protects troops up to this tier.
         internal const int SpecialArrowsMaxTier = 3;
 
@@ -84,6 +105,15 @@ namespace CoopSpectator.Infrastructure
         internal const int ArrowClass = 12;
         internal const int BoltClass = 13;
         internal const int JavelinClass = 23;
+
+        // The stock ExplainedNumber: Add goes to the base, AddFactor sums, and the
+        // result is base + base * factors in single precision. Results that are
+        // rounded afterwards must use this exact form.
+        internal static float Explained(float baseNumber, float add, float factorSum)
+        {
+            float number = baseNumber + add;
+            return number + number * factorSum;
+        }
 
         internal static bool IsAxe(int weaponClass) => weaponClass == OneHandedAxeClass || weaponClass == TwoHandedAxeClass;
 
@@ -115,7 +145,7 @@ namespace CoopSpectator.Infrastructure
             int extra = throwing && wellStocked ? WellStockedThrowingExtra : 0;
             float factor = captainAmmoFactor + (rangedOrThrowing && wellStocked ? WellStockedAmmoFactor : 0f);
             // TaleWorlds MathF.Round rounds half to even, as Math.Round does.
-            return (short)Math.Round((amount + extra) * (1f + factor));
+            return (short)Math.Round(Explained(amount, extra, factor));
         }
 
         // Special Arrows: flat armour for low-tier troops, Add.
@@ -123,5 +153,32 @@ namespace CoopSpectator.Infrastructure
             specialArrowsArmor == 0f ? armor : Math.Max(0f, armor + specialArrowsArmor);
 
         internal static float InitialMorale(float morale, float add, float factor) => (morale + add) * (1f + factor);
+
+        // Stock CalculateWindBonus: one ExplainedNumber with the captain's Shipmaster
+        // skill and his Windborne bonus.
+        internal static float SailForceFactor(int captainShipmasterSkill, float captainFactor) =>
+            1f + WindBonusPerShipmasterLevel * Math.Max(0, captainShipmasterSkill) + captainFactor;
+
+        // Stock CalculateOarForceMultiplier: Chain to Oars of the captain, never below 0.
+        internal static float OarForce(float baseForce, float captainFactor) => Math.Max(0f, baseForce * (1f + captainFactor));
+
+        // Stock CalculateMainDeckCrewSize.
+        internal static int MainDeckCrewSize(int mainDeckCapacity, int totalCapacity, bool popularCaptain) =>
+            Math.Min((int)Math.Ceiling(Explained(mainDeckCapacity, 0f, popularCaptain ? PopularCaptainDeckFactor : 0f)), totalCapacity);
+
+        // Stock CalculateReloadSpeed: Streamlined Operations of the captain and the
+        // Viper figurehead of the ship the gunner stands on, both AddFactor.
+        internal static float BallistaReloadSpeed(float baseSpeed, float captainFactor, float figureheadFactor) =>
+            Explained(baseSpeed, 0f, captainFactor + figureheadFactor);
+
+        // Stock CalculateShipSiegeWeaponAmmoCount: Smooth Operator of the captain.
+        internal static int BallistaAmmo(int ammo, float captainAdd, float captainFactor) =>
+            (int)Math.Ceiling(Explained(ammo, captainAdd, captainFactor));
+
+        // Stock CalculateDamage: every ballista hit on a hull is capped, with or
+        // without the perk.
+        internal static int BallistaDamage(int damage, bool shipwrightsInsight) =>
+            Math.Max(0, Math.Min(MaxBallistaDamage,
+                (int)Math.Ceiling(Explained(damage, 0f, shipwrightsInsight ? ShipwrightsInsightBallistaDamage : 0f))));
     }
 }

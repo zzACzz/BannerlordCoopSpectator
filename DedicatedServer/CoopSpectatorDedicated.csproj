@@ -167,6 +167,8 @@
     <Compile Include="..\MissionModels\CoopCampaignDerivedAgentApplyDamageModel.cs" Link="MissionModels\CoopCampaignDerivedAgentApplyDamageModel.cs" />
     <Compile Include="..\MissionModels\CoopCampaignDerivedMissionDifficultyModel.cs" Link="MissionModels\CoopCampaignDerivedMissionDifficultyModel.cs" />
     <Compile Include="..\MissionModels\CoopCampaignDerivedBattleMoraleModel.cs" Link="MissionModels\CoopCampaignDerivedBattleMoraleModel.cs" />
+    <Compile Include="..\MissionModels\CoopCampaignDerivedSiegeEngineCalculationModel.cs" Link="MissionModels\CoopCampaignDerivedSiegeEngineCalculationModel.cs" />
+    <Compile Include="..\MissionModels\CoopNavalShipParametersModel.cs" Link="MissionModels\CoopNavalShipParametersModel.cs" />
     <Compile Include="Mission\DedicatedKnockoutOutcomeModelOverride.cs" Link="Mission\DedicatedKnockoutOutcomeModelOverride.cs" />
     <Compile Include="..\DedicatedHelper\DedicatedServerHostingMode.cs" Link="DedicatedHelper\DedicatedServerHostingMode.cs" />
     <Compile Include="..\DedicatedHelper\DedicatedServerLaunchSettings.cs" Link="DedicatedHelper\DedicatedServerLaunchSettings.cs" />

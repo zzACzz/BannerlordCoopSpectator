@@ -1248,6 +1248,31 @@ internal static class Program
                CoopNavalPerkEffects.RallyingCryMoraleFactor == 0.2f &&
                CoopNavalPerkEffects.AxeOfTheNorthwindMarinerMorale == 20f && CoopNavalPerkEffects.SunnyDispositionRegularMorale == 20f,
             "Party leader morale perks: Rallying Cry 20 percent, Axe of the Northwind 20 for mariners, Sunny Disposition 20 for the others.");
+        Assert(Math.Abs(CoopNavalPerkEffects.SailForceFactor(200, 0.2f) - 1.3f) < 0.0001f &&
+               CoopNavalPerkEffects.SailForceFactor(0, 0f) == 1f && CoopNavalPerkEffects.SailForceFactor(-5, 0f) == 1f,
+            "Sail force: 0.05 percent per Shipmaster level of the captain plus his Windborne bonus.");
+        Assert(Math.Abs(CoopNavalPerkEffects.OarForce(1f, 0.2f) - 1.2f) < 0.0001f && CoopNavalPerkEffects.OarForce(1f, -2f) == 0f,
+            "Oar force: Chain to Oars of the captain, never below zero.");
+        Assert(CoopNavalPerkEffects.MainDeckCrewSize(20, 40, popularCaptain: true) == 21 &&
+               CoopNavalPerkEffects.MainDeckCrewSize(20, 40, popularCaptain: false) == 20 &&
+               CoopNavalPerkEffects.MainDeckCrewSize(40, 41, popularCaptain: true) == 41,
+            "Popular Captain adds 5 percent main deck places, rounded up, within the ship's total capacity.");
+        Assert(Math.Abs(CoopNavalPerkEffects.BallistaReloadSpeed(1f, 0.1f, CoopNavalCrewEffects.BallistaReloadFactor("viper")) - 1.35f) < 0.0001f &&
+               CoopNavalCrewEffects.BallistaReloadFactor("hawk") == 0f,
+            "Ballista reload: Streamlined Operations and the Viper figurehead add up in one ExplainedNumber.");
+        Assert(CoopNavalPerkEffects.BallistaAmmo(10, 5f, 0f) == 15 && CoopNavalPerkEffects.BallistaAmmo(10, 0f, 0f) == 10,
+            "Smooth Operator adds 5 ballista bolts.");
+        Assert(CoopNavalPerkEffects.BallistaDamage(100, shipwrightsInsight: true) == 130 &&
+               CoopNavalPerkEffects.BallistaDamage(100, shipwrightsInsight: false) == 100 &&
+               CoopNavalPerkEffects.BallistaDamage(1900, shipwrightsInsight: true) == 2000 &&
+               CoopNavalPerkEffects.BallistaDamage(5000, shipwrightsInsight: false) == 2000,
+            "Shipwright's Insight adds 30 percent ballista hull damage; every hit is capped at 2000, as the original model caps it.");
+        Assert(CoopNavalPerkEffects.Explained(20f, 0f, 0.05f) == 21f && CoopNavalPerkEffects.Explained(10f, 5f, 1f) == 30f,
+            "Rounded results use the original form base + base * factors in single precision.");
+        Assert(CoopNavalPerkEffects.EnemyOfTheWoodSunkShipMorale == -10f &&
+               Math.Abs(CoopNavalPerkEffects.FraternalFleetDoctrineMoraleFactor - 0.2f) < 0.0001f &&
+               CoopNavalPerkEffects.Commodore == "Commodore" && CoopNavalPerkEffects.Windborne == "Windborne",
+            "Enemy of the Wood takes 10 morale for a sunk ship; Fraternal Fleet Doctrine adds 20 percent initial morale.");
         Assert(Math.Abs(CoopNavalPerkEffects.PlayerHelmRangedDamage + 0.6f) < 0.0001f &&
                Math.Abs(CoopNavalPerkEffects.AiArrowAndBoltDamage + 0.15f) < 0.0001f,
             "A player at the helm takes 60 percent less ranged damage; AI arrows and bolts deal 15 percent less at sea.");

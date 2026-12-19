@@ -278,7 +278,7 @@ namespace CoopSpectator.DedicatedServer
         }
 
         // The perks of the picked captain act on his crew. The pick ends with the
-        // deployment; in battle only his fall changes it (CoopNavalShipCaptains).
+        // deployment; in battle only his fall or absence changes it (CoopNavalShipCaptains).
         private void SyncShipCaptains()
         {
             if (_battleStarted || !_crewSpawned) return;

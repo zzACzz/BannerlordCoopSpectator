@@ -17,7 +17,8 @@ namespace CoopSpectator.Infrastructure
         private const int MaxRaidLandingNodes = 8;
         internal const int RaidMaxShips = 3;
         internal const int MaxAvailableCrewPerSide = 4096;
-        internal const int CurrentSchema = 3;
+        // 4: every ship carries its owner's flagship (War Sails Commodore perk).
+        internal const int CurrentSchema = 4;
         internal const string FileName = "open-sea-opening.json";
         internal const string RaidLevel = "naval_raid";
         internal const string DuelGameModeId = "CoopOpenSeaDuel";
@@ -368,6 +369,11 @@ namespace CoopSpectator.Infrastructure
         public int CrewCapacity { get; set; }
         public bool IsInvulnerable { get; set; }
         public string FigureheadId { get; set; }
+        // The owner's flagship is PartyBase.FlagShip, the best ship of the whole party;
+        // it may be a ship that takes no part in this battle, so each ship carries its
+        // figurehead (empty when the flagship has none).
+        public bool IsOwnerFlagship { get; set; }
+        public string OwnerFlagshipFigureheadId { get; set; }
         public string SailPatternId { get; set; }
         public CoopOpenSeaShipUpgrade[] Upgrades { get; set; }
         public CoopOpenSeaShipParameters Parameters { get; set; }
@@ -378,6 +384,8 @@ namespace CoopSpectator.Infrastructure
             HullHealth > 0f && IsHealthInRange(HullHealth, MaxHullHealth) &&
             IsHealthInRange(SailHealth, MaxSailHealth) && CrewCapacity > 0 &&
             CoopOpenSeaOpening.HasText(FigureheadId, allowEmpty: true) &&
+            CoopOpenSeaOpening.HasText(OwnerFlagshipFigureheadId, allowEmpty: true) &&
+            (!IsOwnerFlagship || string.Equals(OwnerFlagshipFigureheadId, FigureheadId, StringComparison.Ordinal)) &&
             CoopOpenSeaOpening.HasText(SailPatternId, allowEmpty: true) &&
             Parameters?.IsValid(CrewCapacity) == true &&
             Upgrades != null && Upgrades.Length <= 64 &&
