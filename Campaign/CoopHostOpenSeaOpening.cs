@@ -340,6 +340,7 @@ namespace CoopSpectator.Campaign
             string path = Path.Combine(CoopCampaignMissionChannel.DirectoryFor(opening.Session), CoopOpenSeaOpening.FileName);
             CoopCampaignMissionChannel.WriteAtomic(path, bytes);
             ModLogger.Info("CoopOpenSeaOpening: captured " + opening.Scene + " opening=" + opening.OpeningId + ".");
+            CoopPerkSeaRuleAudit.RunOnce();
         }
 
         private static CoopOpenSeaShip[] CaptureFleet(MapEvent battle, BattleSideEnum side)

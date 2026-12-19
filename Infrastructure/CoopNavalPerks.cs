@@ -421,6 +421,13 @@ namespace CoopSpectator.Infrastructure
         private static bool Contains(List<string> ids, string id) =>
             ids != null && ids.Any(candidate => string.Equals(candidate, id, StringComparison.OrdinalIgnoreCase));
 
+        // A hero as the land perk code knows one (CoopMissionSpawnLogic
+        // HasEntryExactPersonalPerkHeroIdentity).
+        internal static bool TryGetHeroEntry(Agent agent, out RosterEntryState entry) =>
+            TryGetEntry(agent, out entry) &&
+            (entry.IsHero || !string.IsNullOrWhiteSpace(entry.HeroId) ||
+             string.Equals(entry.OriginalCharacterId, "main_hero", StringComparison.OrdinalIgnoreCase));
+
         private static bool TryGetEntry(Agent agent, out RosterEntryState entry)
         {
             entry = null;

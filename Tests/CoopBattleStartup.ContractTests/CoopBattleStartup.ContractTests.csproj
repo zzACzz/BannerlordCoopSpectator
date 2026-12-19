@@ -32,6 +32,7 @@
     <Compile Include="..\..\Infrastructure\CoopNavalCombatPenalty.cs" Link="CoopNavalCombatPenalty.cs" />
     <Compile Include="..\..\Infrastructure\CoopNavalCrewEffects.cs" Link="CoopNavalCrewEffects.cs" />
     <Compile Include="..\..\Infrastructure\CoopNavalPerkEffects.cs" Link="CoopNavalPerkEffects.cs" />
+    <Compile Include="..\..\Infrastructure\CoopPerkSeaRules.cs" Link="CoopPerkSeaRules.cs" />
     <Compile Include="..\..\Infrastructure\CoopUnitSelectionSearchContract.cs" Link="CoopUnitSelectionSearchContract.cs" />
     <Compile Include="..\..\Infrastructure\CoopMountedHeroMountLinkContract.cs" Link="CoopMountedHeroMountLinkContract.cs" />
     <Compile Include="..\..\Infrastructure\CoopClientWeaponRuntimeSafetyContract.cs" Link="CoopClientWeaponRuntimeSafetyContract.cs" />

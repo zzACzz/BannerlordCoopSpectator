@@ -45,6 +45,7 @@ internal static class Program
             ValidateNavalCombatPenaltyShare();
             ValidateNavalCrewEffects();
             ValidateNavalPerkEffects();
+            ValidatePerkSeaRules();
             ValidateSnapshotRefreshPreservesDeferredBootstrap();
             ValidateSnapshotReadyReplaysDeferredBootstrap();
             ValidateMissionBoundaryClearsDeferredBootstrap();
@@ -1204,6 +1205,38 @@ internal static class Program
             "Only Hawk and Boar are kept per fighter from the end of deployment.");
         Assert(Math.Abs(CoopNavalCrewEffects.RammingMoraleFactor("ram") - 0.2f) < 0.0001f && CoopNavalCrewEffects.RammingMoraleFactor("lion") == 0f,
             "Ram is a 20 percent factor that adds to Shock and Awe in one ExplainedNumber.");
+    }
+
+    private static void ValidatePerkSeaRules()
+    {
+        Assert(CoopPerkSeaRules.LandPerkCount == 374 &&
+               CoopPerkSeaRules.CountPersonal(CoopPerkSeaRule.Full) == 140 &&
+               CoopPerkSeaRules.CountPersonal(CoopPerkSeaRule.Half) == 124 &&
+               CoopPerkSeaRules.CountPersonal(CoopPerkSeaRule.None) == 110,
+            "The sea rule table covers the 374 land perks of Bannerlord 1.5.7: 140 act fully at sea, 124 at half, 110 not at all.");
+        Assert(CoopPerkSeaRules.Personal("OneHandedDeadlyPurpose") == CoopPerkSeaRule.Half &&
+               CoopPerkSeaRules.Secondary("OneHandedDeadlyPurpose") == CoopPerkSeaRule.None &&
+               CoopPerkSeaRules.Personal("OneHandedCavalry") == CoopPerkSeaRule.None &&
+               CoopPerkSeaRules.Personal("ThrowingImpale") == CoopPerkSeaRule.Full &&
+               CoopPerkSeaRules.Personal("CrossbowPavise") == CoopPerkSeaRule.Half &&
+               CoopPerkSeaRules.Secondary("CrossbowPavise") == CoopPerkSeaRule.Full,
+            "Each perk part has its own sea rule; one written rule belongs to the primary part and the secondary part is then full.");
+        Assert(CoopPerkSeaRules.Primary("EngineeringTorsionEngines") == CoopPerkSeaRule.None &&
+               CoopPerkSeaRules.Personal("EngineeringTorsionEngines") == CoopPerkSeaRule.Half,
+            "The hero's own rule is the rule of the part whose role is Personal, here the secondary part.");
+        Assert(CoopPerkSeaRules.Personal("Windborne") == CoopPerkSeaRule.Full && !CoopPerkSeaRules.IsKnown("Windborne") &&
+               CoopPerkSeaRules.Personal(null) == CoopPerkSeaRule.Full && CoopPerkSeaRules.IsKnown("onehandeddeadlypurpose"),
+            "War Sails perks and unknown ids are not in the table and count as full; ids ignore case.");
+        Assert(Math.Abs(CoopPerkSeaRules.FactorAtSea("OneHandedDeadlyPurpose", 1.05f) - 1.025f) < 0.0001f &&
+               Math.Abs(CoopPerkSeaRules.FactorAtSea("BowSkirmishPhaseMaster", 0.9f) - 0.95f) < 0.0001f &&
+               Math.Abs(CoopPerkSeaRules.FactorAtSea("ThrowingSplinters", 3f) - 2f) < 0.0001f &&
+               CoopPerkSeaRules.FactorAtSea("ThrowingImpale", 1.3f) == 1.3f &&
+               CoopPerkSeaRules.FactorAtSea("OneHandedCavalry", 1.05f) == 1f,
+            "At sea the bonus part of a multiplier scales with the rule: half, whole or none.");
+        Assert(Math.Abs(CoopPerkSeaRules.AmountAtSea("CrossbowPavise", 0.75f) - 0.375f) < 0.0001f &&
+               Math.Abs(CoopPerkSeaRules.AmountAtSea("EngineeringTorsionEngines", 3f) - 1.5f) < 0.0001f &&
+               CoopPerkSeaRules.AmountAtSea("OneHandedCavalry", 0.3f) == 0f,
+            "At sea an added bonus, a chance or a flat amount scales with the rule.");
     }
 
     private static void ValidateNavalPerkEffects()

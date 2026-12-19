@@ -429,7 +429,7 @@ namespace CoopSpectator.MissionModels
             if (relevantSkill == null)
                 return;
 
-            if (!CoopMissionSpawnLogic.TryGetExactHeroCombatProfileSkillValue(attackerAgent, relevantSkill, out int exactSkill, out string entryId))
+            if (!CoopSeaHeroPerks.TryGetSkill(attackerAgent, relevantSkill, out int exactSkill, out string entryId))
                 return;
 
             TryLogBattleActivation(attackerAgent);
@@ -547,8 +547,8 @@ namespace CoopSpectator.MissionModels
                 return false;
 
             if (string.Equals(skillId, "Crossbow", StringComparison.OrdinalIgnoreCase) &&
-                baseArmor < 20f &&
-                CoopMissionSpawnLogic.HasExactHeroCombatProfilePerk(attackerAgent, "CrossbowPiercer", out _))
+                CoopSeaHeroPerks.Has(attackerAgent, "CrossbowPiercer", out _) &&
+                baseArmor < CoopSeaHeroPerks.Amount("CrossbowPiercer", 20f))
             {
                 exactAdjustedArmor = 0f;
                 return true;
@@ -556,38 +556,38 @@ namespace CoopSpectator.MissionModels
 
             if (weaponComponent.WeaponClass == WeaponClass.Sling &&
                 IsHeadHit(collisionData) &&
-                CoopMissionSpawnLogic.HasExactHeroCombatProfilePerk(attackerAgent, "ThrowingSlingingCompetitions", out _))
+                CoopSeaHeroPerks.Has(attackerAgent, "ThrowingSlingingCompetitions", out _))
             {
                 exactAdjustedArmor = 0f;
                 return true;
             }
 
             float penetrationFactor = 0f;
-            if (CoopMissionSpawnLogic.HasExactHeroCombatProfilePerk(attackerAgent, "TwoHandedVandal", out _))
-                penetrationFactor += 0.25f;
+            if (CoopSeaHeroPerks.Has(attackerAgent, "TwoHandedVandal", out _))
+                penetrationFactor += CoopSeaHeroPerks.Amount("TwoHandedVandal", 0.25f);
 
             if (string.Equals(skillId, "OneHanded", StringComparison.OrdinalIgnoreCase) &&
-                CoopMissionSpawnLogic.HasExactHeroCombatProfilePerk(attackerAgent, "OneHandedChinkInTheArmor", out _))
+                CoopSeaHeroPerks.Has(attackerAgent, "OneHandedChinkInTheArmor", out _))
             {
-                penetrationFactor += 0.1f;
+                penetrationFactor += CoopSeaHeroPerks.Amount("OneHandedChinkInTheArmor", 0.1f);
             }
 
             if (string.Equals(skillId, "Bow", StringComparison.OrdinalIgnoreCase) &&
-                CoopMissionSpawnLogic.HasExactHeroCombatProfilePerk(attackerAgent, "BowBodkin", out _))
+                CoopSeaHeroPerks.Has(attackerAgent, "BowBodkin", out _))
             {
-                penetrationFactor += 0.1f;
+                penetrationFactor += CoopSeaHeroPerks.Amount("BowBodkin", 0.1f);
             }
 
             if (string.Equals(skillId, "Crossbow", StringComparison.OrdinalIgnoreCase) &&
-                CoopMissionSpawnLogic.HasExactHeroCombatProfilePerk(attackerAgent, "CrossbowPuncture", out _))
+                CoopSeaHeroPerks.Has(attackerAgent, "CrossbowPuncture", out _))
             {
-                penetrationFactor += 0.1f;
+                penetrationFactor += CoopSeaHeroPerks.Amount("CrossbowPuncture", 0.1f);
             }
 
             if (string.Equals(skillId, "Throwing", StringComparison.OrdinalIgnoreCase) &&
-                CoopMissionSpawnLogic.HasExactHeroCombatProfilePerk(attackerAgent, "ThrowingWeakSpot", out _))
+                CoopSeaHeroPerks.Has(attackerAgent, "ThrowingWeakSpot", out _))
             {
-                penetrationFactor += 0.3f;
+                penetrationFactor += CoopSeaHeroPerks.Amount("ThrowingWeakSpot", 0.3f);
             }
 
             if (penetrationFactor <= 0f)

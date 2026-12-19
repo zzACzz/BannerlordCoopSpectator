@@ -289,6 +289,8 @@
     <Compile Include="..\Infrastructure\CoopNavalCrewShips.cs" Link="Infrastructure\CoopNavalCrewShips.cs" />
     <Compile Include="..\Infrastructure\CoopNavalPerkEffects.cs" Link="Infrastructure\CoopNavalPerkEffects.cs" />
     <Compile Include="..\Infrastructure\CoopNavalPerks.cs" Link="Infrastructure\CoopNavalPerks.cs" />
+    <Compile Include="..\Infrastructure\CoopPerkSeaRules.cs" Link="Infrastructure\CoopPerkSeaRules.cs" />
+    <Compile Include="..\Infrastructure\CoopSeaHeroPerks.cs" Link="Infrastructure\CoopSeaHeroPerks.cs" />
     <Compile Include="..\Infrastructure\CoopNavalShipCaptains.cs" Link="Infrastructure\CoopNavalShipCaptains.cs" />
     <Compile Include="..\Infrastructure\CoopCampaignMapPrototypeContract.cs" Link="Infrastructure\CoopCampaignMapPrototypeContract.cs" />
     <Compile Include="..\Infrastructure\CoopCampaignMapHoverDecal.cs" Link="Infrastructure\CoopCampaignMapHoverDecal.cs" />
