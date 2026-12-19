@@ -425,6 +425,8 @@ namespace CoopSpectator.DedicatedServer
             {
                 var peers = GameNetwork.NetworkPeers.Where(peer => IsSynchronizedNavalPeer(peer) &&
                     PeerState(peer) != null).ToArray();
+                SyncShipCaptains();
+                CoopNavalShipCaptains.ReleaseLost(Mission);
                 if (peers.Length > 0) PublishFleetAssignments(peers);
                 var actors = peers.Select(RemoteHelmActor).ToArray();
                 foreach (var ship in _fleet)

@@ -153,11 +153,16 @@ namespace CoopSpectator.MissionModels
             }
 
             // Stock SandboxStrikeMagnitudeModel applies the archer armour penetration of
-            // the attacker last; at sea the Saber Tooth Tiger figurehead sets it.
+            // the attacker last (at sea the Saber Tooth Tiger figurehead sets it), but
+            // NavalStrikeMagnitudeModel, which wraps it, recomputes the armour from the
+            // base for a campaign attacker with a weapon and drops that step; then it
+            // adds Shattering Blow and Shattering Volley.
             Agent penetrationAgent = attackInformation.AttackerAgent;
             if (penetrationAgent != null && CoopNavalCrewShips.IsNavalMission(penetrationAgent.Mission))
             {
-                if (weaponComponent?.RelevantSkill == DefaultSkills.Bow)
+                if (weaponComponent != null && adjustedArmor > 0f && CoopNavalPerks.IsCampaignAttacker(attackInformation))
+                    adjustedArmor = CoopNavalPerks.AdjustArmor(attackInformation, weaponComponent, baseArmor, adjustedArmor);
+                else if (weaponComponent?.RelevantSkill == DefaultSkills.Bow)
                     adjustedArmor *= 1f - penetrationAgent.AgentDrivenProperties.ArmorPenetrationMultiplierBow;
                 else if (weaponComponent?.RelevantSkill == DefaultSkills.Crossbow)
                     adjustedArmor *= 1f - penetrationAgent.AgentDrivenProperties.ArmorPenetrationMultiplierCrossbow;

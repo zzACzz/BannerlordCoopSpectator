@@ -195,6 +195,7 @@ namespace CoopSpectator.MissionBehaviors
                     var ship = _ships.Single(candidate => candidate.ObjectId == item.ObjectId);
                     var formation = CurrentReplicaFormation(ship);
                     if (formation == null) continue;
+                    if (!PresentPickedCaptain(formation, item.CommanderIndex)) waiting = true;
                     Agent captain = null;
                     if (item.CaptainIndex >= 0)
                     {
@@ -216,6 +217,21 @@ namespace CoopSpectator.MissionBehaviors
                 if (!waiting) _pendingCaptains = null;
             }
             catch (Exception ex) { FailFleetAssignments(ex); }
+        }
+
+        // The client repeats the captain perks that move its own fighter. The server
+        // also stops naming a captain when he falls; then the pick itself stays.
+        private bool PresentPickedCaptain(Formation formation, int commanderIndex)
+        {
+            if (commanderIndex < 0)
+            {
+                if (!Mission.IsDeploymentFinished) CoopNavalShipCaptains.Choose(formation, null);
+                return true;
+            }
+            var captain = Mission.MissionNetworkHelper.GetAgentFromIndex(commanderIndex, canBeNull: true);
+            if (captain?.IsActive() != true || !ReferenceEquals(captain.Formation, formation)) return false;
+            CoopNavalShipCaptains.Choose(formation, captain);
+            return true;
         }
 
         private void FailFleetAssignments(Exception ex)

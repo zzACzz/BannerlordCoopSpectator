@@ -44,6 +44,7 @@ internal static class Program
             ValidateSupersededTransmissionIsReplaced();
             ValidateNavalCombatPenaltyShare();
             ValidateNavalCrewEffects();
+            ValidateNavalPerkEffects();
             ValidateSnapshotRefreshPreservesDeferredBootstrap();
             ValidateSnapshotReadyReplaysDeferredBootstrap();
             ValidateMissionBoundaryClearsDeferredBootstrap();
@@ -1201,6 +1202,55 @@ internal static class Program
             "Chest armour above 10 shortens breath hold by 10 seconds; the stock Mariner bonus adds nothing.");
         Assert(!CoopNavalCrewEffects.HasLastingStatEffect("siren") && CoopNavalCrewEffects.HasLastingStatEffect("hawk"),
             "Only Hawk and Boar are kept per fighter from the end of deployment.");
+        Assert(Math.Abs(CoopNavalCrewEffects.RammingMoraleFactor("ram") - 0.2f) < 0.0001f && CoopNavalCrewEffects.RammingMoraleFactor("lion") == 0f,
+            "Ram is a 20 percent factor that adds to Shock and Awe in one ExplainedNumber.");
+    }
+
+    private static void ValidateNavalPerkEffects()
+    {
+        Assert(CoopNavalPerkEffects.AccuracyTraining == "Accuracytraining" && CoopNavalPerkEffects.ShieldBreaker == "Forceful",
+            "Naval perk ids are the NavalPerks string ids, including the original spelling of Accuracytraining and Forceful for Shield Breaker.");
+        Assert(Math.Abs(CoopNavalPerkEffects.CorsairsEdgeDamage - 0.1f) < 0.0001f &&
+               Math.Abs(CoopNavalPerkEffects.AxeOfTheNorthwindDamage - 0.2f) < 0.0001f &&
+               Math.Abs(CoopNavalPerkEffects.SunnyDispositionDamage - 0.2f) < 0.0001f &&
+               Math.Abs(CoopNavalPerkEffects.WarriorsMightDamage - 0.2f) < 0.0001f &&
+               Math.Abs(CoopNavalPerkEffects.SkysFuryDamage - 0.15f) < 0.0001f &&
+               Math.Abs(CoopNavalPerkEffects.BoardingMasterDamage - 0.15f) < 0.0001f &&
+               Math.Abs(CoopNavalPerkEffects.HomeTurfDamage - 0.2f) < 0.0001f &&
+               Math.Abs(CoopNavalPerkEffects.BruteForceDamage - 0.5f) < 0.0001f &&
+               Math.Abs(CoopNavalPerkEffects.HelmsmansShieldDamage + 0.5f) < 0.0001f,
+            "Personal naval damage perks carry the NavalPerks primary bonuses.");
+        Assert(Math.Abs(CoopNavalPerkEffects.WindRiderMovementPenalty + 0.5f) < 0.0001f &&
+               Math.Abs(CoopNavalPerkEffects.RollingThunderAccuracyPenalty + 0.3f) < 0.0001f &&
+               Math.Abs(CoopNavalPerkEffects.PiratesProwessHandling - 0.25f) < 0.0001f,
+            "Wind Rider halves the deck movement penalty, Rolling Thunder lowers the roll accuracy penalty, Pirate's Prowess adds melee handling.");
+        Assert(CoopNavalPerkEffects.PenaltyShare(1f, -0.5f) == 0.5f && CoopNavalPerkEffects.PenaltyShare(1f, -1f) == 0f &&
+               CoopNavalPerkEffects.PenaltyShare(0f, -0.5f) == 0f && Math.Abs(CoopNavalPerkEffects.PenaltyShare(0.6f, -0.3f) - 0.3f) < 0.0001f,
+            "A naval penalty is base * (1 + Mariner negation + perk factors), never below zero.");
+        Assert(CoopNavalPerkEffects.IsTwoHanded(5) && CoopNavalPerkEffects.IsTwoHanded(8) && CoopNavalPerkEffects.IsTwoHanded(10) &&
+               CoopNavalPerkEffects.IsTwoHanded(3) && !CoopNavalPerkEffects.IsTwoHanded(4) &&
+               CoopNavalPerkEffects.IsAxe(4) && CoopNavalPerkEffects.IsAxe(5) && CoopNavalPerkEffects.IsSword(2) && CoopNavalPerkEffects.IsSword(3) &&
+               CoopNavalPerkEffects.IsArrowOrBolt(12) && CoopNavalPerkEffects.IsArrowOrBolt(13) && !CoopNavalPerkEffects.IsArrowOrBolt(23),
+            "Weapon classes match the stock checks: Mighty Blows two-handed, axes, swords, AI arrows and bolts.");
+        Assert(CoopNavalPerkEffects.ArmorAfterPenetration(40f, 40f, 0.5f) == 20f &&
+               CoopNavalPerkEffects.ArmorAfterPenetration(40f, 30f, 1f) == 0f &&
+               CoopNavalPerkEffects.ArmorAfterPenetration(40f, 0f, 0.5f) == 0f &&
+               CoopNavalPerkEffects.ArmorAfterPenetration(40f, 30f, 0f) == 30f,
+            "Shattering Blow and Volley take a share of the base armour off the adjusted armour.");
+        Assert(CoopNavalPerkEffects.AmmoAmount(20, throwing: false, rangedOrThrowing: true, wellStocked: true, captainAmmoFactor: 0f) == 26 &&
+               CoopNavalPerkEffects.AmmoAmount(3, throwing: true, rangedOrThrowing: true, wellStocked: true, captainAmmoFactor: 0f) == 6 &&
+               CoopNavalPerkEffects.AmmoAmount(20, throwing: false, rangedOrThrowing: true, wellStocked: false, captainAmmoFactor: 0.25f) == 25 &&
+               CoopNavalPerkEffects.AmmoAmount(20, throwing: false, rangedOrThrowing: true, wellStocked: true, captainAmmoFactor: 0.25f) == 31,
+            "Well Stocked adds 2 throwing and 30 percent ammunition; Shipwright's Insight adds its captain factor in the same ExplainedNumber.");
+        Assert(CoopNavalPerkEffects.Armor(10f, 5f) == 15f && CoopNavalPerkEffects.Armor(10f, 0f) == 10f && CoopNavalPerkEffects.SpecialArrowsMaxTier == 3,
+            "Special Arrows adds flat armour to troops up to tier 3.");
+        Assert(Math.Abs(CoopNavalPerkEffects.InitialMorale(50f, 20f, 0.2f) - 84f) < 0.0001f &&
+               CoopNavalPerkEffects.RallyingCryMoraleFactor == 0.2f &&
+               CoopNavalPerkEffects.AxeOfTheNorthwindMarinerMorale == 20f && CoopNavalPerkEffects.SunnyDispositionRegularMorale == 20f,
+            "Party leader morale perks: Rallying Cry 20 percent, Axe of the Northwind 20 for mariners, Sunny Disposition 20 for the others.");
+        Assert(Math.Abs(CoopNavalPerkEffects.PlayerHelmRangedDamage + 0.6f) < 0.0001f &&
+               Math.Abs(CoopNavalPerkEffects.AiArrowAndBoltDamage + 0.15f) < 0.0001f,
+            "A player at the helm takes 60 percent less ranged damage; AI arrows and bolts deal 15 percent less at sea.");
     }
 
     private static void ValidateSnapshotRefreshPreservesDeferredBootstrap()

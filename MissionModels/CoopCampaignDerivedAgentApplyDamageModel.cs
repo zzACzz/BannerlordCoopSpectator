@@ -48,7 +48,13 @@ namespace CoopSpectator.MissionModels
             return MBRandom.RandomFloat <= 0.75f;
         }
 
-        public override float ApplyDamageAmplifications(in AttackInformation attackInformation, in AttackCollisionData collisionData, float baseDamage)
+        // Stock NavalAgentApplyDamageModel wraps the campaign model and adds the War
+        // Sails perks on top of its result.
+        public override float ApplyDamageAmplifications(in AttackInformation attackInformation, in AttackCollisionData collisionData, float baseDamage) =>
+            CoopNavalPerks.AmplifyDamage(attackInformation, collisionData,
+                ApplyCampaignDamageAmplifications(attackInformation, collisionData, baseDamage));
+
+        private float ApplyCampaignDamageAmplifications(in AttackInformation attackInformation, in AttackCollisionData collisionData, float baseDamage)
         {
             float amplifiedDamage = _baseModel.ApplyDamageAmplifications(attackInformation, collisionData, baseDamage);
             bool personalApplied = TryApplyExactPersonalDamageAmplifications(
@@ -97,7 +103,11 @@ namespace CoopSpectator.MissionModels
             return _baseModel.ApplyDamageScaling(attackInformation, collisionData, baseDamage);
         }
 
-        public override float ApplyDamageReductions(in AttackInformation attackInformation, in AttackCollisionData collisionData, float baseDamage)
+        public override float ApplyDamageReductions(in AttackInformation attackInformation, in AttackCollisionData collisionData, float baseDamage) =>
+            CoopNavalPerks.ReduceDamage(attackInformation,
+                ApplyCampaignDamageReductions(attackInformation, collisionData, baseDamage));
+
+        private float ApplyCampaignDamageReductions(in AttackInformation attackInformation, in AttackCollisionData collisionData, float baseDamage)
         {
             float reducedDamage = _baseModel.ApplyDamageReductions(attackInformation, collisionData, baseDamage);
             Agent victimAgent = ResolveExactVictimHumanAgent(attackInformation);
@@ -228,6 +238,10 @@ namespace CoopSpectator.MissionModels
             {
                 missileWeaponFlags |= WeaponFlags.CanPenetrateShield;
             }
+
+            // Stock NavalAgentApplyDamageModel: Crew of Spears.
+            if (CoopNavalPerks.JavelinPenetratesShield(attackerAgent, weapon))
+                missileWeaponFlags |= WeaponFlags.CanPenetrateShield;
         }
 
         public override void CalculateDefendedBlowStunMultipliers(
@@ -355,7 +369,12 @@ namespace CoopSpectator.MissionModels
             // The stock multiplayer model has no naval fire rules. Only
             // campaign-backed ships in our naval mission use this origin.
             if (shipOrigin is CoopNavalShipOrigin navalShip)
-                return navalShip.CalculateFireDamage(baseDamage);
+            {
+                // Stock NavalAgentApplyDamageModel: perks of the fire setter's captain,
+                // in one ExplainedNumber with the Sea Serpent resistance.
+                CoopNavalPerks.SailFirePerks(attackerAgent, damageFromShipMachine, out float add, out float factor);
+                return navalShip.CalculateFireDamage(baseDamage, add, factor);
+            }
             return _baseModel.CalculateSailFireDamage(attackerAgent, shipOrigin, baseDamage, damageFromShipMachine);
         }
 

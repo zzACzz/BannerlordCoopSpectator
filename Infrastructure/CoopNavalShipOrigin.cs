@@ -58,6 +58,9 @@ namespace CoopSpectator.Infrastructure
         internal float CalculateFireDamage(float baseDamage) =>
             baseDamage * (1f - _parameters.FireDamageResistance);
 
+        internal float CalculateFireDamage(float baseDamage, float add, float factor) =>
+            (baseDamage + add) * (1f + factor - _parameters.FireDamageResistance);
+
         public void OnShipDamaged(float rawDamage, IShipOrigin rammingShip, out float modifiedDamage)
         {
             modifiedDamage = 0f;

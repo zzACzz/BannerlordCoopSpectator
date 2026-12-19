@@ -42,7 +42,7 @@ namespace CoopSpectator.Infrastructure
         private static bool _resolved, _failed;
         private static Type _logicType;
         private static PropertyInfo _allShips, _shipOrigin, _shipTeam, _steppedShip;
-        private static MethodInfo _isAgentOnShip, _getNavalComponent;
+        private static MethodInfo _isAgentOnShip, _getNavalComponent, _isConnectedToEnemy, _getHelmComponent;
         private static WeakReference<Mission> _logicMission;
         private static MissionBehavior _logic;
         private static WeakReference<Mission> _loggedMission;
@@ -78,17 +78,19 @@ namespace CoopSpectator.Infrastructure
                 "CoopNavalCrewEffects: ship crew melee bonus applied. Bonus=" + origin.CrewMeleeDamageFactor + " Agent=" + agent.Index);
         }
 
-        // Stock InitializeMissionEquipmentAfterDeploymentFinished, ship part: shield
-        // hit points, extra quivers and throwing stacks; not in a naval raid. The
-        // server sends the new values to clients.
+        // Stock InitializeMissionEquipmentAfterDeploymentFinished: first the perk part
+        // (Well Stocked and Shipwright's Insight of the captain), then the ship part:
+        // shield hit points, extra quivers and throwing stacks, not in a naval raid.
+        // The server sends the new values to clients.
         internal static void ApplyDeploymentEndEquipment(Agent agent)
         {
             var mission = agent?.Mission;
-            if (mission == null || GameNetwork.IsClient || !mission.IsNavalBattle || mission.IsNavalRaidBattle) return;
+            if (mission == null || GameNetwork.IsClient || !mission.IsNavalBattle || !agent.IsHuman) return;
             var state = States.GetOrCreateValue(agent);
             if (state.EquipmentApplied) return;
             state.EquipmentApplied = true;
-            if (!TryFindCrewShip(agent, out var origin)) return;
+            ApplyPerkAmmunition(agent);
+            if (mission.IsNavalRaidBattle || !TryFindCrewShip(agent, out var origin)) return;
 
             bool shield = CoopNavalCrewEffects.HasShieldBonus(origin.CrewShieldHitPointsFactor);
             bool quivers = origin.AdditionalArcherQuivers != 0;
@@ -129,18 +131,42 @@ namespace CoopSpectator.Infrastructure
                 " Quivers=" + origin.AdditionalArcherQuivers + " ThrowingStacks=" + origin.AdditionalThrowingWeaponStack + " Agent=" + agent.Index);
         }
 
+        private static void ApplyPerkAmmunition(Agent agent)
+        {
+            if (!CoopNavalPerks.TryGetAmmoPerks(agent, out bool wellStocked, out float captainFactor)) return;
+            for (var slot = EquipmentIndex.WeaponItemBeginSlot; slot <= EquipmentIndex.ExtraWeaponSlot; slot++)
+            {
+                MissionWeapon weapon = agent.Equipment[slot];
+                if (weapon.IsEmpty) continue;
+                WeaponComponentData usage = weapon.CurrentUsageItem;
+                string skill = usage?.RelevantSkill?.StringId;
+                if (usage == null || !usage.IsConsumable || skill == null) continue;
+                bool throwing = skill == "Throwing";
+                short amount = CoopNavalPerkEffects.AmmoAmount(weapon.Amount, throwing,
+                    throwing || skill == "Bow" || skill == "Crossbow", wellStocked, captainFactor);
+                if (amount == weapon.Amount) continue;
+                agent.Equipment.SetAmountOfSlot(slot, amount, true);
+                agent.SetWeaponAmountInSlot(slot, agent.Equipment[slot].Amount, true);
+            }
+        }
+
         // The naval part of UpdateAgentStats, applied from the value the rest of the
-        // update produced: the combat penalty (share 0..1, as ws19) and, on the
-        // server, Siren, Hawk and Boar.
-        internal static void ApplyStatLayer(Agent agent, AgentDrivenProperties properties, float penaltyShare, bool ranged)
+        // update produced: the combat penalty (share 0..1, as ws19) with the Wind
+        // Rider, Rolling Thunder, Pirate's Prowess and Special Arrows perks, and, on
+        // the server, Siren, Hawk and Boar.
+        internal static void ApplyStatLayer(Agent agent, AgentDrivenProperties properties, float penaltyShare, WeaponComponentData weapon)
         {
             if (agent?.Mission == null || properties == null || !agent.IsHuman || !agent.Mission.IsNavalBattle) return;
             var state = States.GetOrCreateValue(agent);
+            bool ranged = weapon != null && weapon.IsRangedWeapon;
+            var perks = CoopNavalPerks.GetStatPerks(agent, ranged, weapon != null && weapon.IsMeleeWeapon);
             float share = ranged ? penaltyShare : 0f;
+            float rolled = ranged ? CoopNavalPerkEffects.PenaltyShare(penaltyShare, perks.RollingThunderFactor) : 0f;
+            float moving = CoopNavalPerkEffects.PenaltyShare(penaltyShare, perks.MovementPenaltyFactor);
 
-            Layer(state, properties, DrivenProperty.WeaponWorstMobileAccuracyPenalty, value => value * (1f + CoopNavalCombatPenalty.MovementAndUnsteadyAccuracy * share));
-            Layer(state, properties, DrivenProperty.WeaponWorstUnsteadyAccuracyPenalty, value => value * (1f + CoopNavalCombatPenalty.MovementAndUnsteadyAccuracy * share));
-            Layer(state, properties, DrivenProperty.AiShooterErrorWoRangeUpdate, value => value + CoopNavalCombatPenalty.AiShooterError * share);
+            Layer(state, properties, DrivenProperty.WeaponWorstMobileAccuracyPenalty, value => value * (1f + CoopNavalCombatPenalty.MovementAndUnsteadyAccuracy * rolled));
+            Layer(state, properties, DrivenProperty.WeaponWorstUnsteadyAccuracyPenalty, value => value * (1f + CoopNavalCombatPenalty.MovementAndUnsteadyAccuracy * rolled));
+            Layer(state, properties, DrivenProperty.AiShooterErrorWoRangeUpdate, value => value + CoopNavalCombatPenalty.AiShooterError * rolled);
             Layer(state, properties, DrivenProperty.WeaponRotationalAccuracyPenaltyInRadians, value => value * (1f + CoopNavalCombatPenalty.RotationalAccuracy * share));
             Layer(state, properties, DrivenProperty.WeaponExternalAccelerationAccuracyPenalty, value => value + CoopNavalCombatPenalty.ExternalAccelerationAccuracy * share);
 
@@ -153,10 +179,11 @@ namespace CoopSpectator.Infrastructure
             }
             Layer(state, properties, DrivenProperty.WeaponInaccuracy, value =>
                 CoopNavalCrewEffects.WeaponInaccuracy(lasting, value * (1f + CoopNavalCombatPenalty.WeaponInaccuracy * share)));
-            Layer(state, properties, DrivenProperty.MaxSpeedMultiplier, value => value * (1f - CoopNavalCombatPenalty.MoveSpeed * penaltyShare));
+            Layer(state, properties, DrivenProperty.MaxSpeedMultiplier, value => value * (1f - CoopNavalCombatPenalty.MoveSpeed * moving));
+            Layer(state, properties, DrivenProperty.HandlingMultiplier, value => value * (1f + perks.HandlingFactor));
             Layer(state, properties, DrivenProperty.DamageMultiplierBonus, value => value - CoopNavalCombatPenalty.Damage * penaltyShare + siren);
             foreach (var armor in ArmorProperties)
-                Layer(state, properties, armor, value => CoopNavalCrewEffects.Armor(lasting, value));
+                Layer(state, properties, armor, value => CoopNavalPerkEffects.Armor(CoopNavalCrewEffects.Armor(lasting, value), perks.Armor));
             if (siren > 0f) LogOnce(agent.Mission, "siren", "CoopNavalCrewEffects: figurehead crew effect applied. Figurehead=siren Agent=" + agent.Index);
         }
 
@@ -175,28 +202,37 @@ namespace CoopSpectator.Infrastructure
         internal static float BreathHoldDuration(Agent agent, float baseDuration)
         {
             if (agent == null || !agent.IsHuman || agent.Mission == null || !IsNavalMission(agent.Mission)) return baseDuration;
-            return CoopNavalCrewEffects.BreathHoldDuration(baseDuration, agent.GetBaseArmorEffectivenessForBodyPart(BoneBodyPartType.Chest));
+            float duration = CoopNavalCrewEffects.BreathHoldDuration(baseDuration, agent.GetBaseArmorEffectivenessForBodyPart(BoneBodyPartType.Chest));
+            float factor = CoopNavalPerks.BreathHoldFactor(agent);
+            return factor == 0f ? duration : duration * (1f + factor);
         }
 
-        // Stock NavalBattleMoraleModel.GetEffectiveInitialMorale, ship part (no stepped-ship bypass).
+        // Stock NavalBattleMoraleModel.GetEffectiveInitialMorale: Lion of the ship the
+        // fighter stands on (no stepped-ship bypass) and the party leader perks, all
+        // in one ExplainedNumber.
         internal static float InitialMorale(Agent agent, float morale)
         {
             if (agent?.Mission == null || GameNetwork.IsClient || !IsNavalMission(agent.Mission)) return morale;
+            float lion = 0f;
             foreach (var (ship, origin) in Ships(agent.Mission))
                 if (CoopNavalCrewEffects.Is(origin.FigureheadId, CoopNavalCrewEffects.Lion) && IsOnShip(ship, agent, bypassSteppedShipCheck: false))
                 {
-                    morale = CoopNavalCrewEffects.InitialMorale(origin.FigureheadId, morale);
+                    lion += CoopNavalCrewEffects.LionMorale;
                     LogOnce(agent.Mission, "lion", "CoopNavalCrewEffects: figurehead crew effect applied. Figurehead=lion Agent=" + agent.Index);
                 }
-            return morale;
+            CoopNavalPerks.InitialMoralePerks(agent, out float add, out float factor);
+            return CoopNavalPerkEffects.InitialMorale(morale, lion + add, factor);
         }
 
-        internal static float RammingMorale(IShipOrigin rammingShip, float morale)
+        // Stock CalculateMoraleOnRamming: Shock and Awe of the captain and the Ram
+        // figurehead of the ramming ship, both AddFactor.
+        internal static float RammingMorale(Agent agent, IShipOrigin rammingShip, float morale)
         {
             string figurehead = (rammingShip as CoopNavalShipOrigin)?.FigureheadId;
             if (CoopNavalCrewEffects.Is(figurehead, CoopNavalCrewEffects.Ram) && Mission.Current != null)
                 LogOnce(Mission.Current, "ram", "CoopNavalCrewEffects: figurehead morale effect applied. Figurehead=ram");
-            return CoopNavalCrewEffects.RammingMorale(figurehead, morale);
+            float factor = CoopNavalCrewEffects.RammingMoraleFactor(figurehead) + CoopNavalPerks.RammingMoraleFactor(agent);
+            return factor == 0f ? morale : morale * (1f + factor);
         }
 
         internal static float ShipsConnectedMorale(IShipOrigin ownerShip, float morale)
@@ -208,6 +244,34 @@ namespace CoopSpectator.Infrastructure
         }
 
         internal static bool IsNavalMission(Mission mission) => mission != null && (mission.IsNavalBattle || mission.IsNavalRaidBattle);
+
+        // Stock IsAgentCrewBoarded: true when any ship of the battle is connected to
+        // an enemy ship, whoever is asked about.
+        internal static bool AnyShipConnectedToEnemy(Mission mission)
+        {
+            foreach (var (ship, _) in Ships(mission))
+                if ((bool)_isConnectedToEnemy.Invoke(ship, null)) return true;
+            return false;
+        }
+
+        // Stock IsAgentOnEnemyShip / IsAgentOnOwnShip.
+        internal static bool IsOnShipOf(Agent agent, bool enemy)
+        {
+            if (agent?.Team == null) return false;
+            foreach (var (ship, _) in Ships(agent.Mission))
+            {
+                if (!(_shipTeam.GetValue(ship) is Team team) || !IsOnShip(ship, agent, bypassSteppedShipCheck: false)) continue;
+                if (enemy ? agent.Team.IsEnemyOf(team) : agent.Team.IsFriendOf(team)) return true;
+            }
+            return false;
+        }
+
+        // The stock helm standing point carries a UserDamageCalculateComponent.
+        internal static bool IsAtHelm(Agent agent)
+        {
+            var used = agent?.CurrentlyUsedGameObject;
+            return used != null && Resolve() && _getHelmComponent.Invoke(used, null) != null;
+        }
 
         // Stock checks every ship with GetIsAgentOnShip(agent, bypassSteppedShipCheck: true)
         // and takes the first match.
@@ -278,8 +342,14 @@ namespace CoopSpectator.Infrastructure
                 _getNavalComponent = typeof(Agent).GetMethods(instance)
                     .SingleOrDefault(method => method.Name == nameof(Agent.GetComponent) && method.IsGenericMethodDefinition &&
                         method.GetParameters().Length == 0)?.MakeGenericMethod(componentType);
+                _isConnectedToEnemy = shipType.GetMethod("GetIsConnectedToEnemy", instance, null, Type.EmptyTypes, null);
+                var helmComponentType = naval.GetType("NavalDLC.Missions.Objects.UsableMachines.UserDamageCalculateComponent", true);
+                _getHelmComponent = typeof(UsableMissionObject).GetMethods(instance | BindingFlags.DeclaredOnly)
+                    .SingleOrDefault(method => method.Name == nameof(UsableMissionObject.GetComponent) && method.IsGenericMethodDefinition &&
+                        method.GetParameters().Length == 0)?.MakeGenericMethod(helmComponentType);
                 if (_allShips == null || _shipOrigin == null || _shipTeam == null || _isAgentOnShip == null ||
-                    _steppedShip == null || _getNavalComponent == null || _isAgentOnShip.ReturnType != typeof(bool))
+                    _steppedShip == null || _getNavalComponent == null || _isAgentOnShip.ReturnType != typeof(bool) ||
+                    _isConnectedToEnemy?.ReturnType != typeof(bool) || _getHelmComponent == null)
                     throw new MissingMemberException("The original naval ship contract differs.");
                 _resolved = true;
                 return true;

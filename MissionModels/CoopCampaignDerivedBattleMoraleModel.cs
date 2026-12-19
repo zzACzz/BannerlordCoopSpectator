@@ -41,11 +41,16 @@ namespace CoopSpectator.MissionModels
         {
             if (!IsActive(affectedAgent?.Mission ?? affectorAgent?.Mission))
             {
-                return _baseModel.CalculateMaxMoraleChangeDueToAgentIncapacitated(
+                var change = _baseModel.CalculateMaxMoraleChangeDueToAgentIncapacitated(
                     affectedAgent,
                     affectedAgentState,
                     affectorAgent,
                     in killingBlow);
+                // Stock NavalBattleMoraleModel: Terror of the Seas of the striker's captain.
+                float terror = CoopNavalPerks.MoraleLossFactor(affectorAgent);
+                return terror == 0f
+                    ? change
+                    : (Math.Max(0f, change.affectedSideMaxMoraleLoss * (1f + terror)), change.affectorSideMaxMoraleGain);
             }
 
             TryLogActivation(affectedAgent?.Mission ?? affectorAgent?.Mission);
@@ -189,7 +194,7 @@ namespace CoopSpectator.MissionModels
         {
             return IsActive(agent?.Mission)
                 ? agent?.GetMorale() ?? 0f
-                : CoopNavalCrewShips.RammingMorale(rammingShip, _baseModel.CalculateMoraleOnRamming(agent, rammingShip, rammedShip));
+                : CoopNavalCrewShips.RammingMorale(agent, rammingShip, _baseModel.CalculateMoraleOnRamming(agent, rammingShip, rammedShip));
         }
 
         public override float CalculateMoraleOnShipsConnected(Agent agent, IShipOrigin ownerShip, IShipOrigin targetShip)

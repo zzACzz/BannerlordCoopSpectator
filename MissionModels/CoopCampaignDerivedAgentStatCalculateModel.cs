@@ -793,7 +793,7 @@ namespace CoopSpectator.MissionModels
             }
 
             WeaponComponentData weapon = ResolveCurrentWeapon(agent);
-            CoopNavalCrewShips.ApplyStatLayer(agent, agentDrivenProperties, share, weapon != null && weapon.IsRangedWeapon);
+            CoopNavalCrewShips.ApplyStatLayer(agent, agentDrivenProperties, share, weapon);
         }
 
         private static WeakReference<Mission> _navalPenaltyLoggedMission;

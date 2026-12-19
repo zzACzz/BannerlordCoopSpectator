@@ -272,8 +272,36 @@ namespace CoopSpectator.DedicatedServer
             if (ReferenceEquals(captain, target.DeploymentCommander)) return false;
 
             target.DeploymentCommander = captain;
+            SyncShipCaptains();
             _nextShipUpdate = 0f;
             return true;
+        }
+
+        // The perks of the picked captain act on his crew. The pick ends with the
+        // deployment; in battle only his fall changes it (CoopNavalShipCaptains).
+        private void SyncShipCaptains()
+        {
+            if (_battleStarted || !_crewSpawned) return;
+            foreach (var ship in _fleet)
+                if (CurrentShipFormation(ship) is Formation formation)
+                    CoopNavalShipCaptains.Choose(formation, GetDeploymentCommander(ship, formation));
+        }
+
+        // Once per battle: whose captain perks each crew gets.
+        private void LogShipCaptains()
+        {
+            foreach (var ship in _fleet)
+            {
+                var formation = CurrentShipFormation(ship);
+                if (formation == null) continue;
+                var captain = CoopNavalShipCaptains.Of(formation);
+                string entry = null;
+                if (captain != null) TryResolveCrewEntry(captain, out entry);
+                ModLogger.Info("CoopOpenSea: ship captain. Ship=" + ship.Captured.Name + " Side=" + formation.Team.Side +
+                    " Formation=" + formation.Index + " Source=" + (captain == null ? "none" :
+                        ReferenceEquals(captain, ship.DeploymentCommander) ? "picked" : "original") +
+                    " Agent=" + (captain?.Index ?? -1) + " Entry=" + (entry ?? "none"));
+            }
         }
 
         private bool IsEligibleDeploymentCommander(Agent captain, Team team) =>
@@ -606,9 +634,12 @@ namespace CoopSpectator.DedicatedServer
                 // Let original deployment finish establish its own team state,
                 // then bind the selected remote commander again on the next tick.
                 ReleaseAllOrderRoles(true);
+                // Deployment end hands out the captain's ammunition perks.
+                SyncShipCaptains();
                 _nativeDeploymentHandler.FinishDeployment();
                 if (!Mission.IsDeploymentFinished) throw new InvalidOperationException("Original deployment did not finish.");
                 _battleStarted = true;
+                LogShipCaptains();
                 if (IsNativeRaid && _nativeEndLogic is BattleEndLogic raidEnd)
                     raidEnd.ChangeCanCheckForEndCondition(true);
                 _nextOrderAuthorityCheck = 0;

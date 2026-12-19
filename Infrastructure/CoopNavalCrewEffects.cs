@@ -61,7 +61,9 @@ namespace CoopSpectator.Infrastructure
             Is(figureheadId, Lion) ? morale + LionMorale : morale;
 
         internal static float RammingMorale(string rammingFigureheadId, float morale) =>
-            Is(rammingFigureheadId, Ram) ? morale * (1f + RamMoraleFactor) : morale;
+            morale * (1f + RammingMoraleFactor(rammingFigureheadId));
+
+        internal static float RammingMoraleFactor(string rammingFigureheadId) => Is(rammingFigureheadId, Ram) ? RamMoraleFactor : 0f;
 
         internal static float ShipsConnectedMorale(string ownerFigureheadId, float morale) =>
             Is(ownerFigureheadId, Dragon) ? morale + DragonMorale : morale;

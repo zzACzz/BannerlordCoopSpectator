@@ -172,6 +172,7 @@ namespace CoopSpectator.MissionBehaviors
             ExpireDeploymentResult();
             ApplyFleetAssignments();
             ApplyReplicaCaptains();
+            CoopNavalShipCaptains.ReleaseLost(Mission);
             if (_offFleetReplicaCrew.Count > 0) HideOffFleetReplicaCrew();
             if (ControlTraceEnabled)
                 TraceControlState();
