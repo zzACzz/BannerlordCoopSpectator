@@ -23,10 +23,13 @@ namespace CoopSpectator.Infrastructure
         private const double SharedDebugOverrideCacheSeconds = 1.0d;
         private const string SharedPossessionDiagnosticsKey = "possession";
         private const string SharedMoraleDiagnosticsKey = "morale";
+        private const string SharedNavalMoraleTraceKey = "naval_morale";
+        private const string EnvNavalMoraleTrace = "COOPSPECTATOR_NAVAL_MORALE_TRACE";
         private static bool? _possessionDiagnosticsRuntimeOverride;
         private static bool? _moraleDiagnosticsRuntimeOverride;
         private static bool? _sharedPossessionDiagnosticsOverride;
         private static bool? _sharedMoraleDiagnosticsOverride;
+        private static bool? _sharedNavalMoraleTraceOverride;
         private static DateTime _sharedDebugOverrideCacheExpiresUtc = DateTime.MinValue;
         private static readonly object SharedDebugOverrideLock = new object();
 
@@ -65,6 +68,22 @@ namespace CoopSpectator.Infrastructure
             (_moraleDiagnosticsRuntimeOverride ??
              GetSharedMoraleDiagnosticsOverride() ??
              GetEnvBool(EnvMoraleDiagnostics));
+
+        /// <summary>
+        /// Detailed trace of crew morale in fleet battles (a line per ship every 5 s and a
+        /// line per casualty). Off by default. Unlike the other focused switches it needs
+        /// no verbose mode: it is read on the server about once a second, and it is meant
+        /// to be flipped for one tuning run with the line naval_morale=1 in the shared
+        /// override file.
+        /// </summary>
+        public static bool NavalMoraleTrace
+        {
+            get
+            {
+                RefreshSharedDebugOverrideCacheIfNeeded();
+                return _sharedNavalMoraleTraceOverride ?? GetEnvBool(EnvNavalMoraleTrace);
+            }
+        }
 
         /// <summary>Enable per-agent combat-model damage and projectile samples.</summary>
         public static bool CombatModelDiagnostics =>
@@ -139,6 +158,7 @@ namespace CoopSpectator.Infrastructure
 
                 _sharedPossessionDiagnosticsOverride = null;
                 _sharedMoraleDiagnosticsOverride = null;
+                _sharedNavalMoraleTraceOverride = null;
                 try
                 {
                     string path = GetSharedDebugOverridePath();
@@ -165,6 +185,8 @@ namespace CoopSpectator.Infrastructure
                                 _sharedPossessionDiagnosticsOverride = parsedValue.Value;
                             else if (string.Equals(key, SharedMoraleDiagnosticsKey, StringComparison.OrdinalIgnoreCase))
                                 _sharedMoraleDiagnosticsOverride = parsedValue.Value;
+                            else if (string.Equals(key, SharedNavalMoraleTraceKey, StringComparison.OrdinalIgnoreCase))
+                                _sharedNavalMoraleTraceOverride = parsedValue.Value;
                         }
                     }
                 }
@@ -172,6 +194,7 @@ namespace CoopSpectator.Infrastructure
                 {
                     _sharedPossessionDiagnosticsOverride = null;
                     _sharedMoraleDiagnosticsOverride = null;
+                    _sharedNavalMoraleTraceOverride = null;
                 }
                 finally
                 {

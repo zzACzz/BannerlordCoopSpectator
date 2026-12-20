@@ -61,6 +61,8 @@ namespace CoopSpectator.Network.Messages
         public int ResolvedBattleSize { get; set; }
         public bool RemoveCorpsesImmediately { get; set; }
         public bool CullRiderlessMounts { get; set; }
+        // Host option for fleet battles (CoopNavalMoraleEffects).
+        public bool NavalCrewMorale { get; set; }
         public int ReinforcementWaveCount { get; set; }
         public string BattleSizeBudgetSource { get; set; }
         public string PlayerSide { get; set; }

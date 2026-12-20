@@ -39,7 +39,7 @@ namespace CoopSpectator.MissionModels
                 Agent affectorAgent,
                 in KillingBlow killingBlow)
         {
-            if (!IsActive(affectedAgent?.Mission ?? affectorAgent?.Mission))
+            if (!UsesCampaignMorale(affectedAgent?.Mission ?? affectorAgent?.Mission))
             {
                 var change = _baseModel.CalculateMaxMoraleChangeDueToAgentIncapacitated(
                     affectedAgent,
@@ -81,6 +81,22 @@ namespace CoopSpectator.MissionModels
             float moraleLoss = affectedAgentState == AgentState.Unconscious && HasPartyMedicineHealthAdvice(affectedAgent)
                 ? 0f
                 : ApplyMoraleLossPerks(affectedAgent, humanAffector, relevantSkill, isMelee, isRanged, moraleLossBase);
+            // Fleet battle with the host option on: the sea factor, and Terror of the Seas
+            // as its description says, more morale loss for the enemy of the party leader
+            // who owns it.
+            if (moraleLoss > 0f && IsNavalCrewMorale(affectedAgent?.Mission ?? affectorAgent?.Mission))
+                moraleLoss = CoopNavalMoraleEffects.MoraleLoss(moraleLoss, CoopNavalPerks.PartyLeaderHasTerrorOfTheSeas(humanAffector));
+            if (CoopDebugConfig.NavalMoraleTrace && IsNavalCrewMorale(affectedAgent?.Mission ?? affectorAgent?.Mission))
+            {
+                ModLogger.Info("CoopCampaignDerivedBattleMoraleModel: naval casualty morale. Victim=" + (affectedAgent?.Index ?? -1) +
+                    " Side=" + (affectedAgent?.Team?.Side.ToString() ?? "None") + " Formation=" + (affectedAgent?.Formation?.Index ?? -1) +
+                    " Crew=" + (affectedAgent?.Formation?.CountOfUnits ?? 0) + " State=" + affectedAgentState +
+                    " Killer=" + (humanAffector?.Index ?? -1) + " Ranged=" + isRanged +
+                    " Importance=" + battleImportance.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) +
+                    " CasualtiesFactor=" + casualtiesFactor.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) +
+                    " MaxLoss=" + Math.Max(0f, moraleLoss).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) +
+                    " MaxGain=" + Math.Max(0f, moraleGain).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) + ".");
+            }
 
             ExactSiegeMoraleDiagnostics.RecordCasualtyShock(
                 affectedAgent,
@@ -112,7 +128,7 @@ namespace CoopSpectator.MissionModels
 
         public override float CalculateMoraleChangeToCharacter(Agent agent, float maxMoraleChange)
         {
-            if (!IsActive(agent?.Mission))
+            if (!UsesCampaignMorale(agent?.Mission))
                 return _baseModel.CalculateMoraleChangeToCharacter(agent, maxMoraleChange);
 
             float resistance = ResolveMoraleResistance(agent);
@@ -133,7 +149,7 @@ namespace CoopSpectator.MissionModels
 
         public override bool CanPanicDueToMorale(Agent agent)
         {
-            if (!IsActive(agent?.Mission))
+            if (!UsesCampaignMorale(agent?.Mission))
                 return _baseModel.CanPanicDueToMorale(agent);
 
             if (!TryResolveEntry(agent, out _, out RosterEntryState entry) ||
@@ -152,7 +168,7 @@ namespace CoopSpectator.MissionModels
         public override float CalculateCasualtiesFactor(BattleSideEnum battleSide)
         {
             Mission mission = Mission.Current;
-            if (!IsActive(mission))
+            if (!UsesCampaignMorale(mission))
                 return _baseModel.CalculateCasualtiesFactor(battleSide);
 
             if (battleSide == BattleSideEnum.None)
@@ -163,7 +179,7 @@ namespace CoopSpectator.MissionModels
 
         public override float GetAverageMorale(Formation formation)
         {
-            if (!IsActive(Mission.Current))
+            if (!UsesCampaignMorale(Mission.Current))
                 return _baseModel.GetAverageMorale(formation);
 
             float total = 0f;
@@ -194,14 +210,16 @@ namespace CoopSpectator.MissionModels
         {
             return IsActive(agent?.Mission)
                 ? agent?.GetMorale() ?? 0f
-                : CoopNavalCrewShips.RammingMorale(agent, rammingShip, _baseModel.CalculateMoraleOnRamming(agent, rammingShip, rammedShip));
+                : CoopNavalCrewShips.RammingMorale(agent, rammingShip, _baseModel.CalculateMoraleOnRamming(agent, rammingShip, rammedShip),
+                    IsNavalCrewMorale(agent?.Mission));
         }
 
         public override float CalculateMoraleOnShipsConnected(Agent agent, IShipOrigin ownerShip, IShipOrigin targetShip)
         {
             return IsActive(agent?.Mission)
                 ? agent?.GetMorale() ?? 0f
-                : CoopNavalCrewShips.ShipsConnectedMorale(ownerShip, _baseModel.CalculateMoraleOnShipsConnected(agent, ownerShip, targetShip));
+                : CoopNavalCrewShips.ShipsConnectedMorale(agent, ownerShip, _baseModel.CalculateMoraleOnShipsConnected(agent, ownerShip, targetShip),
+                    IsNavalCrewMorale(agent?.Mission));
         }
 
         private static float ApplyAffectorMoraleGainPerks(
@@ -415,12 +433,37 @@ namespace CoopSpectator.MissionModels
                 BattleSnapshotRuntimeState.GetState()?.ScenarioContext?.IsSiegeBattle == true;
         }
 
+        // The mod's own rule (CoopNavalMoraleEffects): in a fleet battle with the host
+        // option on, casualties lower morale by the campaign formula. Initial morale,
+        // ramming, boarding and sunk ships keep their naval rules either way.
+        internal static bool IsNavalCrewMorale(Mission mission)
+        {
+            return GameNetwork.IsServer &&
+                mission != null &&
+                mission.IsNavalBattle &&
+                BattleSnapshotRuntimeState.GetState()?.NavalCrewMorale == true;
+        }
+
+        private static bool UsesCampaignMorale(Mission mission)
+        {
+            return IsActive(mission) || IsNavalCrewMorale(mission);
+        }
+
         private void TryLogActivation(Mission mission)
         {
             if (_hasLoggedActivation)
                 return;
 
             _hasLoggedActivation = true;
+            if (!IsActive(mission))
+            {
+                ModLogger.Info(
+                    "CoopCampaignDerivedBattleMoraleModel: activated for naval crew morale. " +
+                    "Scene=" + (mission?.SceneName ?? "null") +
+                    " BaseModel=" + _baseModel.GetType().FullName + ".");
+                return;
+            }
+
             ModLogger.Info(
                 "CoopCampaignDerivedBattleMoraleModel: activated for authoritative exact siege. " +
                 "Scene=" + (mission?.SceneName ?? "null") +

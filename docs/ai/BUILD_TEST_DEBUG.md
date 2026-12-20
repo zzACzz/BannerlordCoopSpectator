@@ -1835,6 +1835,7 @@ Then enable only the targeted second-level flag:
 | `COOPSPECTATOR_VILLAGE_BOUNDARY_DIAGNOSTICS` | village boundary geometry |
 | `COOPSPECTATOR_POSSESSION_DIAGNOSTICS` | controlled agent/corpse/possession |
 | `COOPSPECTATOR_MORALE_DIAGNOSTICS` | siege morale/panic/retreat |
+| `COOPSPECTATOR_NAVAL_MORALE_TRACE` or the line `naval_morale=1` in the shared override file | fleet battle crew morale: a line per ship every 5 s and a line per casualty; needs no verbose mode |
 | `COOPSPECTATOR_COMBAT_MODEL_DIAGNOSTICS` | cooperative combat model |
 | `COOPSPECTATOR_HIDEOUT_BOSS_CHOREOGRAPHY_DIAGNOSTICS` | hideout boss choreography |
 | `COOPSPECTATOR_SIEGE_TEAM_ADD_DIAGNOSTICS` | native siege team-add boundary |

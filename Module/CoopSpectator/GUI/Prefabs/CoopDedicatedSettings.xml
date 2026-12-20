@@ -185,6 +185,17 @@
                                         </ButtonWidget>
                                       </Children>
                                     </ListPanel>
+
+                                    <ListPanel WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="620" SuggestedHeight="48" HorizontalAlignment="Center" StackLayout.LayoutMethod="HorizontalLeftToRight">
+                                      <Children>
+                                        <TextWidget WidthSizePolicy="Fixed" HeightSizePolicy="StretchToParent" SuggestedWidth="560" VerticalAlignment="Center" Brush="Popup.Description.Text" Text="Sea battles: crews lose heart as they take losses" />
+                                        <ButtonWidget DoNotPassEventsToChildren="true" WidthSizePolicy="Fixed" HeightSizePolicy="Fixed" SuggestedWidth="40" SuggestedHeight="40" VerticalAlignment="Center" Brush="SPOptions.Checkbox.Empty.Button" ButtonType="Toggle" IsSelected="@NavalCrewMorale" ToggleIndicator="ToggleIndicator" UpdateChildrenStates="true">
+                                          <Children>
+                                            <BrushWidget Id="ToggleIndicator" WidthSizePolicy="StretchToParent" HeightSizePolicy="StretchToParent" Brush="SPOptions.Checkbox.Full.Button" />
+                                          </Children>
+                                        </ButtonWidget>
+                                      </Children>
+                                    </ListPanel>
                                   </Children>
                                 </ListPanel>
                               </Children>

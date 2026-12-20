@@ -148,6 +148,7 @@ namespace CoopSpectator.MissionBehaviors
                     if (pair.State.Removed) pair.Ship.Removed = true;
                     else SetReplicaReserve(pair.Ship, pair.State.InReserve);
                     pair.Ship.DeploymentCommanderIndex = pair.State.CommanderIndex;
+                    ShowCrewSpirit(pair.Ship, pair.State);
                     pair.Ship.DeploymentCrewLocked = pair.State.CrewLocked;
                     pair.Ship.DeploymentBelowDeck = pair.State.BelowDeck;
                 }
@@ -217,6 +218,20 @@ namespace CoopSpectator.MissionBehaviors
                 if (!waiting) _pendingCaptains = null;
             }
             catch (Exception ex) { FailFleetAssignments(ex); }
+        }
+
+        // Fleet battle with the host option for crew morale: tell the player once when
+        // most of a ship's crew starts to waver and once when it has lost heart.
+        private void ShowCrewSpirit(ClientShip ship, CoopOpenSeaShipAssignment state)
+        {
+            if (state.CrewSpirit <= ship.ShownCrewSpirit) return;
+            ship.ShownCrewSpirit = state.CrewSpirit;
+            var own = Mission.MainAgent?.Team;
+            string crew = own == null ? "The crew of " : own.Side == state.Side ? "Your crew of " : "The enemy crew of ";
+            string text = crew + ship.Origin.Name + (state.CrewSpirit >= (int)CoopNavalCrewSpirit.Broken
+                ? " has lost heart: its fighters hit and shoot at half strength."
+                : " is wavering: its fighters hit and shoot a quarter weaker.");
+            TaleWorlds.Library.InformationManager.DisplayMessage(new TaleWorlds.Library.InformationMessage(text));
         }
 
         // The client repeats the captain perks that move its own fighter. The server

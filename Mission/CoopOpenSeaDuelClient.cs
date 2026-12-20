@@ -599,6 +599,7 @@ namespace CoopSpectator.MissionBehaviors
         private sealed class ClientShip
         {
             internal int DeploymentCommanderIndex = -1;
+            internal int ShownCrewSpirit;
             internal bool DeploymentCrewLocked;
             internal int DeploymentBelowDeck;
             internal readonly int ObjectId;

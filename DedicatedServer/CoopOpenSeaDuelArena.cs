@@ -190,6 +190,16 @@ namespace CoopSpectator.DedicatedServer
             _isResultEnding = (Func<bool>)Delegate.CreateDelegate(typeof(Func<bool>), _navalAgents,
                 agentsType.GetProperty("IsMissionEnding")?.GetGetMethod() ??
                     throw new MissingMemberException(agentsType.FullName, "IsMissionEnding"));
+            // The mod's own rule, host option (CoopNavalMoraleEffects): casualties lower
+            // crew morale. The game creates this logic in land battles only. No panic
+            // handler is added, so nobody flees; low morale weakens a fighter instead.
+            // It must come BEFORE the naval crew logic: behaviours hear of a removed
+            // fighter in this order, and the crew logic clears his formation, after which
+            // the morale logic can no longer hand the loss to his crewmates and only
+            // fighters within 4 m lose morale (measured 2026-12-20: Formation=-1 on every
+            // casualty, about 7 morale lost per death in a whole crew).
+            var casualtyMorale = CrewMoraleOn ? CreateCasualtyMoraleLogic() : null;
+            if (casualtyMorale != null) yield return casualtyMorale;
             yield return _navalAgents;
             if (_opening.IsRaid)
             {
@@ -207,6 +217,12 @@ namespace CoopSpectator.DedicatedServer
             // Original sea battles and raids both create this: crews stagger and
             // oars lose their rhythm when hulls collide.
             yield return (MissionBehavior)Activator.CreateInstance(_naval.GetType(Logics + "ShipCollisionOutcomeLogic", true), mission);
+            // Original sea battles and raids both create this too. It is the only caller
+            // of the morale rules for boarding, ramming and a sunk ship (Dragon, Ram,
+            // Shock and Awe, Enemy of the Wood); every ship looks it up when it is built.
+            // The battle runs without it, so a changed original only costs those rules.
+            var moraleLogic = CreateOriginalMoraleLogic();
+            if (moraleLogic != null) yield return moraleLogic;
             if (_opening.IsRaid)
                 yield return new MissionBoundaryCrossingHandler(30f);
         }
@@ -405,6 +421,127 @@ namespace CoopSpectator.DedicatedServer
             }
         }
 
+        private MissionBehavior CreateOriginalMoraleLogic()
+        {
+            try
+            {
+                return (MissionBehavior)Activator.CreateInstance(_naval.GetType(Logics + "NavalAgentMoraleInteractionLogic", true));
+            }
+            catch (Exception ex)
+            {
+                ModLogger.Error("CoopOpenSea: the original naval morale logic is unavailable; boarding, ramming and sunk ships will not " +
+                    "change crew morale in this battle. The battle itself is not affected; the mod needs an update for this game version.", ex);
+                return null;
+            }
+        }
+
+        private bool CrewMoraleOn => _snapshot?.NavalCrewMorale == true && !_opening.IsRaid;
+        private bool _crewMoraleRunning;
+        private float _nextCrewSpiritUpdate;
+
+        private MissionBehavior CreateCasualtyMoraleLogic()
+        {
+            var logic = CoopSpectator.GameMode.MissionBehaviorHelpers.TryCreateBehaviorFromLoadedAssemblies(
+                "TaleWorlds.MountAndBlade.Source.Missions.Handlers.Logic.AgentMoraleInteractionLogic");
+            _crewMoraleRunning = logic != null;
+            if (logic == null)
+                ModLogger.Error("CoopOpenSea: the casualty morale logic of the game is unavailable; the host option for crew morale " +
+                    "has no effect in this battle. The battle itself is not affected; the mod needs an update for this game version.", null);
+            else
+                ModLogger.Info("CoopOpenSea: crew morale is on for this fleet battle (host option).");
+            return logic;
+        }
+
+        // About once a second: read each AI fighter's morale, recount his stats when his
+        // spirit changed and name the ship's crew by what most of it has become.
+        private void UpdateCrewSpirit()
+        {
+            if (!_crewMoraleRunning || !_battleStarted || Mission.CurrentTime < _nextCrewSpiritUpdate) return;
+            _nextCrewSpiritUpdate = Mission.CurrentTime + 1f;
+            // Off by default (CoopDebugConfig.NavalMoraleTrace): a line per ship every 5 s.
+            bool trace = CoopDebugConfig.NavalMoraleTrace && Mission.CurrentTime >= _nextCrewMoraleTrace;
+            if (trace) _nextCrewMoraleTrace = Mission.CurrentTime + 5f;
+            foreach (var ship in _fleet)
+            {
+                var formation = CurrentShipFormation(ship);
+                if (formation == null) continue;
+                int crew = 0, wavering = 0, broken = 0;
+                float morale = 0f, lowest = float.MaxValue, highest = 0f, lost = 0f, gained = 0f;
+                formation.ApplyActionOnEachUnit(agent =>
+                {
+                    if (!agent.IsActive() || !agent.IsHuman) return;
+                    var spirit = CoopNavalCrewShips.UpdateSpirit(agent, true, out float own, out float change);
+                    if (!agent.IsAIControlled) return;
+                    crew++;
+                    morale += own;
+                    lowest = Math.Min(lowest, own);
+                    highest = Math.Max(highest, own);
+                    if (change < 0f) lost -= change; else gained += change;
+                    if (spirit == CoopNavalCrewSpirit.Broken) broken++;
+                    else if (spirit == CoopNavalCrewSpirit.Wavering) wavering++;
+                });
+                // Measured between two looks at the same living fighter, whatever moved it.
+                ship.MoraleLost += lost;
+                ship.MoraleGained += gained;
+                if (trace && crew > 0)
+                    ModLogger.Info("CoopOpenSea: crew morale trace. T=" + Number(Mission.CurrentTime) + " Ship=" + ship.Captured.Name +
+                        " Side=" + formation.Team.Side + " Crew=" + crew + " Average=" + Number(morale / crew) + " Lowest=" + Number(lowest) +
+                        " Highest=" + Number(highest) + " Wavering=" + wavering + " Broken=" + broken + " Deaths=" + ship.MoraleDeaths +
+                        " Lost=" + Number(ship.MoraleLost) + " Gained=" + Number(ship.MoraleGained));
+                if (crew > 0)
+                {
+                    // For the summary at the end of the battle: what to tune the numbers by.
+                    ship.MoraleFormation = formation;
+                    ship.MoraleScans++;
+                    ship.MoraleCrewAtFirstScan = Math.Max(ship.MoraleCrewAtFirstScan, crew);
+                    float average = morale / crew;
+                    if (ship.MoraleScans == 1) ship.MoraleFirstAverage = average;
+                    if (average < ship.MoraleLowestAverage)
+                    {
+                        ship.MoraleLowestAverage = average;
+                        ship.MoraleCrewAtLowest = crew;
+                    }
+                    ship.MoraleHighestAverage = Math.Max(ship.MoraleHighestAverage, average);
+                    ship.MoraleLastAverage = average;
+                    ship.MoraleCrewAtLast = crew;
+                    ship.MoraleMostWavering = Math.Max(ship.MoraleMostWavering, wavering);
+                    ship.MoraleMostBroken = Math.Max(ship.MoraleMostBroken, broken);
+                }
+                int reached = (int)CoopNavalMoraleEffects.ShipSpirit(crew, wavering, broken);
+                if (reached <= ship.CrewSpirit) continue;
+                ship.CrewSpirit = reached;
+                _nextShipUpdate = 0f;
+                ModLogger.Info("CoopOpenSea: ship crew spirit. Ship=" + ship.Captured.Name + " Side=" + formation.Team.Side +
+                    " Spirit=" + (CoopNavalCrewSpirit)reached + " Crew=" + crew + " Wavering=" + wavering + " Broken=" + broken);
+            }
+        }
+
+        private float _nextCrewMoraleTrace;
+
+        private static string Number(float value) => value.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+
+        // Once, when the result is published: one line per ship that had an AI crew.
+        private void LogCrewMoraleSummary()
+        {
+            if (!_crewMoraleRunning) return;
+            foreach (var ship in _fleet)
+            {
+                if (ship.MoraleScans == 0) continue;
+                ModLogger.Info("CoopOpenSea: crew morale summary. Ship=" + ship.Captured.Name + " Side=" + ship.Side +
+                    " Scans=" + ship.MoraleScans + " Crew=" + ship.MoraleCrewAtFirstScan +
+                    " FirstAverage=" + ship.MoraleFirstAverage.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) +
+                    " LowestAverage=" + ship.MoraleLowestAverage.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) +
+                    " CrewAtLowest=" + ship.MoraleCrewAtLowest +
+                    " HighestAverage=" + ship.MoraleHighestAverage.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) +
+                    " LastAverage=" + ship.MoraleLastAverage.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) +
+                    " CrewAtLast=" + ship.MoraleCrewAtLast + " Deaths=" + ship.MoraleDeaths +
+                    " Lost=" + Number(ship.MoraleLost) + " Gained=" + Number(ship.MoraleGained) + " " +
+                    CoopNavalCrewShips.MoraleEventSummary(CurrentShipFormation(ship) ?? ship.MoraleFormation) +
+                    " MostWavering=" + ship.MoraleMostWavering +
+                    " MostBroken=" + ship.MoraleMostBroken + " Reached=" + (CoopNavalCrewSpirit)ship.CrewSpirit);
+            }
+        }
+
         public override void OnMissionStateFinalized()
         {
             if (_nativeDeployment != null) _nativeDeployment.OnAfterSetupTeams -= OnOriginalCrewSetup;
@@ -428,6 +565,7 @@ namespace CoopSpectator.DedicatedServer
                 SyncShipCaptains();
                 CoopNavalShipCaptains.Follow(Mission);
                 CoopNavalCrewShips.RefreshCaptainSailForce(Mission);
+                UpdateCrewSpirit();
                 if (peers.Length > 0) PublishFleetAssignments(peers);
                 var actors = peers.Select(RemoteHelmActor).ToArray();
                 foreach (var ship in _fleet)
@@ -605,6 +743,10 @@ namespace CoopSpectator.DedicatedServer
 
         public override void OnAgentRemoved(Agent affectedAgent, Agent affectorAgent, AgentState agentState, KillingBlow blow)
         {
+            // For the crew morale summary only.
+            if (_crewMoraleRunning && affectedAgent != null && _active.TryGetValue(affectedAgent, out var fallen) && fallen.Ship != null &&
+                (agentState == AgentState.Killed || agentState == AgentState.Unconscious))
+                fallen.Ship.MoraleDeaths++;
             RecordResultRemoval(affectedAgent, affectorAgent, agentState);
             // A player who handed a fighter to AI keeps watching that fighter. On land the
             // spawn logic ends the watch when the fighter is removed; a naval mission has no
@@ -623,6 +765,7 @@ namespace CoopSpectator.DedicatedServer
 
         private void PublishResult(MissionResult nativeResult, bool enemyRetreated)
         {
+            LogCrewMoraleSummary();
             string winner = CampaignWinnerSide(nativeResult);
             if (!CoopBattleResultCampaignGuardContract.TryBuildStableResultId(_snapshot.BattleInstanceId, "Battle", out string resultId))
                 throw new InvalidOperationException("The native naval outcome has no stable protected result identity.");
@@ -814,6 +957,13 @@ namespace CoopSpectator.DedicatedServer
             internal Agent AutonomousCommander;
             internal bool PlayerDelegated;
             internal bool DeploymentCrewLocked;
+            // CoopNavalCrewSpirit most of the crew has reached; it never goes back.
+            internal int CrewSpirit;
+            internal int MoraleScans, MoraleCrewAtFirstScan, MoraleCrewAtLowest, MoraleMostWavering, MoraleMostBroken;
+            internal float MoraleFirstAverage, MoraleLowestAverage = float.MaxValue, MoraleHighestAverage, MoraleLastAverage;
+            internal int MoraleCrewAtLast, MoraleDeaths;
+            internal float MoraleLost, MoraleGained;
+            internal Formation MoraleFormation;
             internal readonly Queue<(float Time, CoopOpenSeaHullFireImpact Impact)> FireImpacts =
                 new Queue<(float Time, CoopOpenSeaHullFireImpact Impact)>();
             internal int FireImpactSequence;

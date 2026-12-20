@@ -21,6 +21,8 @@ namespace CoopSpectator.DedicatedHelper
         public int RequestedBattleSize { get; set; }
         public bool RemoveCorpsesImmediately { get; set; }
         public bool CullRiderlessMounts { get; set; }
+        // Fleet battles: casualties lower crew morale and low morale weakens AI fighters.
+        public bool NavalCrewMorale { get; set; } = true;
 
         public DedicatedServerLaunchSettings Clone()
         {
@@ -34,7 +36,8 @@ namespace CoopSpectator.DedicatedHelper
                 AdvertisedHostAddress = AdvertisedHostAddress,
                 RequestedBattleSize = RequestedBattleSize,
                 RemoveCorpsesImmediately = RemoveCorpsesImmediately,
-                CullRiderlessMounts = CullRiderlessMounts
+                CullRiderlessMounts = CullRiderlessMounts,
+                NavalCrewMorale = NavalCrewMorale
             };
         }
 
@@ -83,7 +86,8 @@ namespace CoopSpectator.DedicatedHelper
                 AdvertisedHostAddress = string.Empty,
                 RequestedBattleSize = 0,
                 RemoveCorpsesImmediately = false,
-                CullRiderlessMounts = false
+                CullRiderlessMounts = false,
+                NavalCrewMorale = true
             };
         }
 
@@ -109,6 +113,7 @@ namespace CoopSpectator.DedicatedHelper
                     : 0;
                 normalized.RemoveCorpsesImmediately = source.RemoveCorpsesImmediately;
                 normalized.CullRiderlessMounts = source.CullRiderlessMounts;
+                normalized.NavalCrewMorale = source.NavalCrewMorale;
             }
 
             if (string.IsNullOrWhiteSpace(normalized.ServerName))

@@ -21,6 +21,8 @@ namespace CoopSpectator.Infrastructure
             internal string Figurehead = string.Empty;
             internal bool StatsApplied;
             internal bool EquipmentApplied;
+            internal CoopNavalCrewSpirit Spirit;
+            internal float LastMorale = float.NaN;
             internal readonly Dictionary<DrivenProperty, (float Base, float Written)> Layer =
                 new Dictionary<DrivenProperty, (float Base, float Written)>();
         }
@@ -170,6 +172,23 @@ namespace CoopSpectator.Infrastructure
             }
         }
 
+        // Server: the fighting spirit of an AI fighter (CoopNavalMoraleEffects), read from
+        // his morale about once a second by the naval arena. A change recounts his stats.
+        // morale and change (since the last call) are for the arena's counters.
+        internal static CoopNavalCrewSpirit UpdateSpirit(Agent agent, bool crewMoraleOn, out float morale, out float change)
+        {
+            var ai = crewMoraleOn && agent.IsAIControlled ? agent.CommonAIComponent : null;
+            var spirit = ai == null ? CoopNavalCrewSpirit.Steady : CoopNavalMoraleEffects.Spirit(ai.Morale, ai.IsPanicked);
+            var state = States.GetOrCreateValue(agent);
+            morale = ai?.Morale ?? 0f;
+            change = ai == null || float.IsNaN(state.LastMorale) ? 0f : morale - state.LastMorale;
+            state.LastMorale = ai == null ? float.NaN : morale;
+            if (state.Spirit == spirit) return spirit;
+            state.Spirit = spirit;
+            agent.UpdateAgentProperties();
+            return spirit;
+        }
+
         // The naval part of UpdateAgentStats, applied from the value the rest of the
         // update produced: the combat penalty (share 0..1, as ws19) with the Wind
         // Rider, Rolling Thunder, Pirate's Prowess and Special Arrows perks, and, on
@@ -192,16 +211,20 @@ namespace CoopSpectator.Infrastructure
 
             float siren = 0f;
             string lasting = GameNetwork.IsClient ? string.Empty : state.Figurehead;
+            // Server only: damage and accuracy are decided there, and clients do not
+            // know the spirit of each fighter.
+            var spirit = GameNetwork.IsClient ? CoopNavalCrewSpirit.Steady : state.Spirit;
             if (!GameNetwork.IsClient && TryGetSteppedShip(agent, out var stepped, out var shipTeam))
             {
                 int shipSide = shipTeam == null ? -1 : (int)shipTeam.Side;
                 siren = CoopNavalCrewEffects.DamageBonusOnShip(stepped.FigureheadId, (int)(agent.Team?.Side ?? BattleSideEnum.None) != shipSide);
             }
-            Layer(state, properties, DrivenProperty.WeaponInaccuracy, value =>
-                CoopNavalCrewEffects.WeaponInaccuracy(lasting, value * (1f + CoopNavalCombatPenalty.WeaponInaccuracy * share)));
+            Layer(state, properties, DrivenProperty.WeaponInaccuracy, value => CoopNavalMoraleEffects.WeaponInaccuracy(
+                CoopNavalCrewEffects.WeaponInaccuracy(lasting, value * (1f + CoopNavalCombatPenalty.WeaponInaccuracy * share)), spirit));
             Layer(state, properties, DrivenProperty.MaxSpeedMultiplier, value => value * (1f - CoopNavalCombatPenalty.MoveSpeed * moving));
             Layer(state, properties, DrivenProperty.HandlingMultiplier, value => value * (1f + perks.HandlingFactor));
-            Layer(state, properties, DrivenProperty.DamageMultiplierBonus, value => value - CoopNavalCombatPenalty.Damage * penaltyShare + siren);
+            Layer(state, properties, DrivenProperty.DamageMultiplierBonus, value =>
+                CoopNavalMoraleEffects.DamageBonus(value - CoopNavalCombatPenalty.Damage * penaltyShare + siren, spirit));
             foreach (var armor in ArmorProperties)
                 Layer(state, properties, armor, value => CoopNavalPerkEffects.Armor(CoopNavalCrewEffects.Armor(lasting, value), perks.Armor));
             if (siren > 0f) LogOnce(agent.Mission, "siren", "CoopNavalCrewEffects: figurehead crew effect applied. Figurehead=siren Agent=" + agent.Index);
@@ -254,22 +277,93 @@ namespace CoopSpectator.Infrastructure
 
         // Stock CalculateMoraleOnRamming: Shock and Awe of the captain and the Ram
         // figurehead of the ramming ship, both AddFactor.
-        internal static float RammingMorale(Agent agent, IShipOrigin rammingShip, float morale)
+        internal static float RammingMorale(Agent agent, IShipOrigin rammingShip, float morale, bool crewMorale)
         {
             string figurehead = (rammingShip as CoopNavalShipOrigin)?.FigureheadId;
             if (CoopNavalCrewEffects.Is(figurehead, CoopNavalCrewEffects.Ram) && Mission.Current != null)
                 LogOnce(Mission.Current, "ram", "CoopNavalCrewEffects: figurehead morale effect applied. Figurehead=ram");
             float factor = CoopNavalCrewEffects.RammingMoraleFactor(figurehead) + CoopNavalPerks.RammingMoraleFactor(agent);
-            return factor == 0f ? morale : morale * (1f + factor);
+            var formation = agent?.Formation;
+            var mission = agent?.Mission;
+            var events = formation == null || mission == null ? null : Events.GetOrCreateValue(formation);
+            float result;
+            if (crewMorale)
+            {
+                // The mod's crew morale rule replaces the stock doubling (CoopNavalMoraleEffects).
+                // Every fighter of the crew is asked in the same tick: the first one opens a
+                // boost, the rest share it, and later collisions wait for the cooldown.
+                result = 0f;
+                if (events != null)
+                {
+                    float now = mission.CurrentTime;
+                    if (now - events.RamBoostAt >= CoopNavalMoraleEffects.RamBoostCooldownSeconds)
+                    {
+                        events.RamBoostAt = now;
+                        events.RamBoosts++;
+                    }
+                    if (now == events.RamBoostAt) result = CoopNavalMoraleEffects.RamMoraleChange(factor);
+                }
+            }
+            else
+                result = factor == 0f ? morale : morale * (1f + factor);
+            if (events != null)
+            {
+                events.RamCalls++;
+                events.RamChange += result;
+                if (result != 0f && mission.CurrentTime - events.RamLoggedAt >= 5f)
+                {
+                    events.RamLoggedAt = mission.CurrentTime;
+                    ModLogger.Info("CoopNavalCrewEffects: ram morale. Side=" + formation.Team?.Side + " Formation=" + formation.Index +
+                        " Crew=" + formation.CountOfUnits + " ChangePerFighter=" + Number(result) + " Rule=" + (crewMorale ? "crew-morale" : "stock"));
+                }
+            }
+            return result;
         }
 
-        internal static float ShipsConnectedMorale(IShipOrigin ownerShip, float morale)
+        internal static float ShipsConnectedMorale(Agent agent, IShipOrigin ownerShip, float morale, bool crewMorale)
         {
             string figurehead = (ownerShip as CoopNavalShipOrigin)?.FigureheadId;
             if (CoopNavalCrewEffects.Is(figurehead, CoopNavalCrewEffects.Dragon) && Mission.Current != null)
                 LogOnce(Mission.Current, "dragon", "CoopNavalCrewEffects: figurehead morale effect applied. Figurehead=dragon");
-            return CoopNavalCrewEffects.ShipsConnectedMorale(figurehead, morale);
+            float result = crewMorale
+                ? CoopNavalMoraleEffects.BoardedMoraleChange(CoopNavalCrewEffects.Is(figurehead, CoopNavalCrewEffects.Dragon))
+                : CoopNavalCrewEffects.ShipsConnectedMorale(figurehead, morale);
+            var formation = agent?.Formation;
+            var mission = agent?.Mission;
+            if (formation != null && mission != null)
+            {
+                var events = Events.GetOrCreateValue(formation);
+                events.BoardedCalls++;
+                events.BoardedChange += result;
+                if (mission.CurrentTime != events.BoardedLoggedAt)
+                {
+                    events.BoardedLoggedAt = mission.CurrentTime;
+                    events.Boardings++;
+                    ModLogger.Info("CoopNavalCrewEffects: boarding morale. Side=" + formation.Team?.Side + " Formation=" + formation.Index +
+                        " Crew=" + formation.CountOfUnits + " ChangePerFighter=" + Number(result) + " Rule=" + (crewMorale ? "crew-morale" : "stock"));
+                }
+            }
+            return result;
         }
+
+        // What boarding and ramming did to a ship's crew, for the arena's summary.
+        private sealed class MoraleEvents
+        {
+            internal int Boardings, BoardedCalls, RamBoosts, RamCalls;
+            internal float BoardedChange, RamChange;
+            internal float RamBoostAt = float.NegativeInfinity, RamLoggedAt = float.NegativeInfinity, BoardedLoggedAt = float.NaN;
+        }
+
+        private static readonly ConditionalWeakTable<Formation, MoraleEvents> Events = new ConditionalWeakTable<Formation, MoraleEvents>();
+
+        internal static string MoraleEventSummary(Formation formation)
+        {
+            if (formation == null || !Events.TryGetValue(formation, out var events)) return "Boardings=0 Rams=0";
+            return "Boardings=" + events.Boardings + " BoardedChange=" + Number(events.BoardedChange) +
+                " Rams=" + events.RamBoosts + " RamReports=" + events.RamCalls + " RamChange=" + Number(events.RamChange);
+        }
+
+        private static string Number(float value) => value.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
 
         internal static bool IsNavalMission(Mission mission) => mission != null && (mission.IsNavalBattle || mission.IsNavalRaidBattle);
 

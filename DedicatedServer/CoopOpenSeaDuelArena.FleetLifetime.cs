@@ -67,7 +67,8 @@ namespace CoopSpectator.DedicatedServer
                     formation?.Index ?? -1, !live && !inReserve, captainIndex, inReserve,
                     GetDeploymentCommander(ship, formation)?.Index ?? -1,
                     formation != null && !_battleStarted && ship.DeploymentCrewLocked,
-                    formation != null && !_battleStarted && !IsNativeRaid && _crewSpawned ? PublishedBelowDeckCount(ship) : 0);
+                    formation != null && !_battleStarted && !IsNativeRaid && _crewSpawned ? PublishedBelowDeckCount(ship) : 0,
+                    formation != null ? ship.CrewSpirit : 0);
             }).ToArray();
             bool changed = _publishedFleetAssignments == null || _publishedFleetAssignments.Ships.Length != ships.Length ||
                 !_publishedFleetAssignments.Ships.Zip(ships, (a, b) => a.Same(b)).All(same => same);

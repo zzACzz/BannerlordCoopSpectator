@@ -23,6 +23,7 @@ namespace CoopSpectator.Campaign
         private int _requestedBattleSize;
         private bool _removeCorpsesImmediately;
         private bool _cullRiderlessMounts;
+        private bool _navalCrewMorale;
         private bool _isServerPasswordObfuscated = true;
         private bool _isAdminPasswordObfuscated = true;
         private bool _canStartServer;
@@ -46,6 +47,7 @@ namespace CoopSpectator.Campaign
             _requestedBattleSize = ResolveInitialRequestedBattleSize(currentSettings.RequestedBattleSize);
             _removeCorpsesImmediately = currentSettings.RemoveCorpsesImmediately;
             _cullRiderlessMounts = currentSettings.CullRiderlessMounts;
+            _navalCrewMorale = currentSettings.NavalCrewMorale;
             _statusText = "Ready.";
 
             ModLogger.Info(
@@ -190,6 +192,21 @@ namespace CoopSpectator.Campaign
             }
         }
 
+        [DataSourceProperty]
+        public bool NavalCrewMorale
+        {
+            get => _navalCrewMorale;
+            set
+            {
+                if (_navalCrewMorale == value)
+                    return;
+
+                _navalCrewMorale = value;
+                OnPropertyChanged(nameof(NavalCrewMorale));
+                UpdateStartAvailability();
+            }
+        }
+
         public void ExecuteStartServer()
         {
             RefreshTokenStatus();
@@ -225,6 +242,7 @@ namespace CoopSpectator.Campaign
                 " requestedBattleSize=" + RequestedBattleSize +
                 " removeCorpsesImmediately=" + RemoveCorpsesImmediately +
                 " cullRiderlessMounts=" + CullRiderlessMounts +
+                " navalCrewMorale=" + NavalCrewMorale +
                 " hostingMode=" + _hostingMode +
                 " advertisedHostAddress=" + (string.IsNullOrWhiteSpace(AdvertisedHostAddress) ? "(default)" : AdvertisedHostAddress) + ".");
 
@@ -404,7 +422,8 @@ namespace CoopSpectator.Campaign
                 AdvertisedHostAddress = AdvertisedHostAddress,
                 RequestedBattleSize = RequestedBattleSize,
                 RemoveCorpsesImmediately = RemoveCorpsesImmediately,
-                CullRiderlessMounts = CullRiderlessMounts
+                CullRiderlessMounts = CullRiderlessMounts,
+                NavalCrewMorale = NavalCrewMorale
             };
         }
 
@@ -419,6 +438,7 @@ namespace CoopSpectator.Campaign
                 : ResolveInitialRequestedBattleSize(0);
             RemoveCorpsesImmediately = settings.RemoveCorpsesImmediately;
             CullRiderlessMounts = settings.CullRiderlessMounts;
+            NavalCrewMorale = settings.NavalCrewMorale;
             _hostingMode = settings.HostingMode;
             _advertisedHostAddress = settings.AdvertisedHostAddress;
             RefreshHostingModeBindings();

@@ -149,7 +149,8 @@ namespace CoopSpectator.DedicatedHelper // Запуск Dedicated Helper (офі
                    string.Equals(left.AdvertisedHostAddress ?? string.Empty, right.AdvertisedHostAddress ?? string.Empty, System.StringComparison.OrdinalIgnoreCase) &&
                    left.RequestedBattleSize == right.RequestedBattleSize &&
                    left.RemoveCorpsesImmediately == right.RemoveCorpsesImmediately &&
-                   left.CullRiderlessMounts == right.CullRiderlessMounts;
+                   left.CullRiderlessMounts == right.CullRiderlessMounts &&
+                   left.NavalCrewMorale == right.NavalCrewMorale;
         }
 
         private static void PersistLaunchSettings(DedicatedServerLaunchSettings settings, string source)
@@ -172,7 +173,8 @@ namespace CoopSpectator.DedicatedHelper // Запуск Dedicated Helper (офі
                         settings.AdvertisedHostAddress ?? string.Empty,
                         settings.RequestedBattleSize.ToString(),
                         settings.RemoveCorpsesImmediately.ToString(),
-                        settings.CullRiderlessMounts.ToString()
+                        settings.CullRiderlessMounts.ToString(),
+                        settings.NavalCrewMorale.ToString()
                     });
 
                 ModLogger.Info(
@@ -212,6 +214,10 @@ namespace CoopSpectator.DedicatedHelper // Запуск Dedicated Helper (офі
                     bool.TryParse(lines[7], out removeCorpsesImmediately);
                 if (lines.Length >= 9)
                     bool.TryParse(lines[8], out cullRiderlessMounts);
+                // On unless a saved file says otherwise: files written before this option have no such line.
+                bool navalCrewMorale = true;
+                if (lines.Length >= 10 && bool.TryParse(lines[9], out bool savedNavalCrewMorale))
+                    navalCrewMorale = savedNavalCrewMorale;
 
                 settings = new DedicatedServerLaunchSettings
                 {
@@ -225,7 +231,8 @@ namespace CoopSpectator.DedicatedHelper // Запуск Dedicated Helper (офі
                     AdvertisedHostAddress = lines[5] ?? string.Empty,
                     RequestedBattleSize = requestedBattleSize,
                     RemoveCorpsesImmediately = removeCorpsesImmediately,
-                    CullRiderlessMounts = cullRiderlessMounts
+                    CullRiderlessMounts = cullRiderlessMounts,
+                    NavalCrewMorale = navalCrewMorale
                 };
 
                 ModLogger.Info(

@@ -46,6 +46,7 @@ internal static class Program
             ValidateNavalCrewEffects();
             ValidateNavalPerkEffects();
             ValidatePerkSeaRules();
+            ValidateNavalMoraleEffects();
             ValidateSnapshotRefreshPreservesDeferredBootstrap();
             ValidateSnapshotReadyReplaysDeferredBootstrap();
             ValidateMissionBoundaryClearsDeferredBootstrap();
@@ -1192,10 +1193,10 @@ internal static class Program
                CoopNavalCrewEffects.DamageBonusOnShip("siren", onEnemyShip: false) == 0f,
             "Siren adds 10 percent damage only to a fighter standing on a ship of the other side.");
         Assert(CoopNavalCrewEffects.InitialMorale("lion", 40f) == 50f &&
-               CoopNavalCrewEffects.ShipsConnectedMorale("dragon", -20f) == -15f &&
+               CoopNavalCrewEffects.ShipsConnectedMorale("dragon", 40f) == 35f &&
                Math.Abs(CoopNavalCrewEffects.RammingMorale("ram", 50f) - 60f) < 0.0001f &&
                CoopNavalCrewEffects.RammingMorale("dragon", 50f) == 50f,
-            "Lion adds 10 initial morale, Dragon adds 5 on boarding and Ram scales the ramming morale value by 20 percent.");
+            "Lion adds 10 initial morale, Dragon takes 5 from the boarded crew's value and Ram scales the ramming morale value by 20 percent.");
         Assert(CoopNavalCrewEffects.ShieldHitPoints(200, 0.4f) == 280 && CoopNavalCrewEffects.StackAmount(30, 1) == 60 &&
                CoopNavalCrewEffects.StackAmount(3, 0) == 3,
             "Ship shield and ammunition bonuses scale the modified maximum, as the original naval model does.");
@@ -1205,6 +1206,47 @@ internal static class Program
             "Only Hawk and Boar are kept per fighter from the end of deployment.");
         Assert(Math.Abs(CoopNavalCrewEffects.RammingMoraleFactor("ram") - 0.2f) < 0.0001f && CoopNavalCrewEffects.RammingMoraleFactor("lion") == 0f,
             "Ram is a 20 percent factor that adds to Shock and Awe in one ExplainedNumber.");
+    }
+
+    private static void ValidateNavalMoraleEffects()
+    {
+        Assert(CoopNavalMoraleEffects.Spirit(40f, panicked: false) == CoopNavalCrewSpirit.Steady &&
+               CoopNavalMoraleEffects.Spirit(15f, panicked: false) == CoopNavalCrewSpirit.Steady &&
+               CoopNavalMoraleEffects.Spirit(14.9f, panicked: false) == CoopNavalCrewSpirit.Wavering &&
+               CoopNavalMoraleEffects.Spirit(0f, panicked: false) == CoopNavalCrewSpirit.Wavering &&
+               CoopNavalMoraleEffects.Spirit(60f, panicked: true) == CoopNavalCrewSpirit.Broken,
+            "A fighter wavers below 15 morale and is broken once the engine has marked him panicked, whatever his morale is then.");
+        Assert(CoopNavalMoraleEffects.Penalty(CoopNavalCrewSpirit.Steady) == 0f &&
+               CoopNavalMoraleEffects.Penalty(CoopNavalCrewSpirit.Wavering) == 0.25f &&
+               CoopNavalMoraleEffects.Penalty(CoopNavalCrewSpirit.Broken) == 0.5f,
+            "A wavering fighter loses a quarter, a broken one half.");
+        Assert(CoopNavalMoraleEffects.DamageBonus(0f, CoopNavalCrewSpirit.Steady) == 0f &&
+               Math.Abs(CoopNavalMoraleEffects.DamageBonus(0f, CoopNavalCrewSpirit.Broken) + 0.5f) < 0.0001f &&
+               Math.Abs(CoopNavalMoraleEffects.DamageBonus(-0.2f, CoopNavalCrewSpirit.Broken) + 0.6f) < 0.0001f &&
+               Math.Abs(CoopNavalMoraleEffects.DamageBonus(0.2f, CoopNavalCrewSpirit.Wavering) + 0.1f) < 0.0001f,
+            "The spirit penalty scales the whole damage, on top of the naval penalty and other bonuses.");
+        Assert(CoopNavalMoraleEffects.WeaponInaccuracy(0.01f, CoopNavalCrewSpirit.Steady) == 0.01f &&
+               Math.Abs(CoopNavalMoraleEffects.WeaponInaccuracy(0.01f, CoopNavalCrewSpirit.Broken) - 0.02f) < 0.000001f &&
+               Math.Abs(CoopNavalMoraleEffects.WeaponInaccuracy(0.03f, CoopNavalCrewSpirit.Wavering) - 0.04f) < 0.000001f,
+            "Half the accuracy is twice the inaccuracy.");
+        Assert(CoopNavalMoraleEffects.ShipSpirit(0, 0, 0) == CoopNavalCrewSpirit.Steady &&
+               CoopNavalMoraleEffects.ShipSpirit(10, 5, 0) == CoopNavalCrewSpirit.Steady &&
+               CoopNavalMoraleEffects.ShipSpirit(10, 6, 0) == CoopNavalCrewSpirit.Wavering &&
+               CoopNavalMoraleEffects.ShipSpirit(10, 2, 4) == CoopNavalCrewSpirit.Wavering &&
+               CoopNavalMoraleEffects.ShipSpirit(10, 0, 5) == CoopNavalCrewSpirit.Steady &&
+               CoopNavalMoraleEffects.ShipSpirit(10, 0, 6) == CoopNavalCrewSpirit.Broken,
+            "A ship's crew is named by what more than half of its AI fighters are; broken fighters count as wavering too.");
+        Assert(CoopNavalMoraleEffects.BoardedMoraleChange(boarderHasDragon: false) == 0f &&
+               CoopNavalMoraleEffects.BoardedMoraleChange(boarderHasDragon: true) == -5f &&
+               CoopNavalMoraleEffects.RamMoraleChange(0f) == 10f &&
+               Math.Abs(CoopNavalMoraleEffects.RamMoraleChange(0.5f) - 15f) < 0.0001f &&
+               CoopNavalMoraleEffects.RamMoraleChange(-2f) == 0f && CoopNavalMoraleEffects.RamBoostCooldownSeconds == 10f,
+            "With crew morale on, being boarded changes morale by the Dragon amount only and a ram gives 10 morale, scaled by Shock and Awe and Ram.");
+        Assert(CoopNavalMoraleEffects.SeaMoraleLossFactor == 7f &&
+               Math.Abs(CoopNavalMoraleEffects.MoraleLoss(10f, strikerLeaderHasTerrorOfTheSeas: true) - 84f) < 0.0001f &&
+               CoopNavalMoraleEffects.MoraleLoss(10f, strikerLeaderHasTerrorOfTheSeas: false) == 70f &&
+               CoopNavalMoraleEffects.MoraleLoss(-1f, strikerLeaderHasTerrorOfTheSeas: true) == 0f,
+            "At sea a casualty costs seven times the campaign morale; Terror of the Seas of the striker's party leader adds 20 percent to that.");
     }
 
     private static void ValidatePerkSeaRules()

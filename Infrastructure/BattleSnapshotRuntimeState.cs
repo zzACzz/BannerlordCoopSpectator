@@ -26,6 +26,7 @@ namespace CoopSpectator.Infrastructure
         public int ResolvedBattleSize { get; set; }
         public bool RemoveCorpsesImmediately { get; set; }
         public bool CullRiderlessMounts { get; set; }
+        public bool NavalCrewMorale { get; set; }
         public int ReinforcementWaveCount { get; set; }
         public string BattleSizeBudgetSource { get; set; }
         public float PlayerTroopsReceivedDamageMultiplier { get; set; } = 1f;
@@ -1676,6 +1677,7 @@ namespace CoopSpectator.Infrastructure
                 ResolvedBattleSize = projection?.Snapshot?.ResolvedBattleSize ?? 0,
                 RemoveCorpsesImmediately = projection?.Snapshot?.RemoveCorpsesImmediately ?? false,
                 CullRiderlessMounts = projection?.Snapshot?.CullRiderlessMounts ?? false,
+                NavalCrewMorale = projection?.Snapshot?.NavalCrewMorale ?? false,
                 ReinforcementWaveCount = projection?.Snapshot?.ReinforcementWaveCount ?? 0,
                 BattleSizeBudgetSource = projection?.Snapshot?.BattleSizeBudgetSource,
                 PlayerTroopsReceivedDamageMultiplier = projection?.Snapshot?.PlayerTroopsReceivedDamageMultiplier ?? 1f,

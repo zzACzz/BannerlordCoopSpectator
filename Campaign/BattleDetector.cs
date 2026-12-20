@@ -150,6 +150,7 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
             public int RequestedBattleSize { get; set; }
             public bool RemoveCorpsesImmediately { get; set; }
             public bool CullRiderlessMounts { get; set; }
+            public bool NavalCrewMorale { get; set; }
             public int ReinforcementWaveCount { get; set; }
             public string Source { get; set; }
         }
@@ -5974,6 +5975,7 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
                 message.Snapshot.ResolvedBattleSize = message.ResolvedBattleSize;
                 message.Snapshot.RemoveCorpsesImmediately = message.RemoveCorpsesImmediately;
                 message.Snapshot.CullRiderlessMounts = message.CullRiderlessMounts;
+                message.Snapshot.NavalCrewMorale = battleSpawnBudget?.NavalCrewMorale ?? false;
                 message.Snapshot.ReinforcementWaveCount = message.ReinforcementWaveCount;
                 message.Snapshot.BattleSizeBudgetSource = message.BattleSizeBudgetSource;
             }
@@ -6654,6 +6656,7 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
 
             bool removeCorpsesImmediately = false;
             bool cullRiderlessMounts = false;
+            bool navalCrewMorale = false;
             try
             {
                 DedicatedServerLaunchSettings coopSettings = DedicatedHelperLauncher.GetCurrentLaunchSettings();
@@ -6661,6 +6664,7 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
                 {
                     removeCorpsesImmediately = coopSettings.RemoveCorpsesImmediately;
                     cullRiderlessMounts = coopSettings.CullRiderlessMounts;
+                    navalCrewMorale = coopSettings.NavalCrewMorale;
                     if (coopSettings.RequestedBattleSize > 0)
                     {
                         battleSizeBudget = DedicatedServerLaunchSettings.ClampToAllowedBattleSize(
@@ -6696,6 +6700,7 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
                 RequestedBattleSize = Math.Max(1, battleSizeBudget),
                 RemoveCorpsesImmediately = removeCorpsesImmediately,
                 CullRiderlessMounts = cullRiderlessMounts,
+                NavalCrewMorale = navalCrewMorale,
                 ReinforcementWaveCount = Math.Max(0, reinforcementWaveCount),
                 Source = (battleSizeSource ?? "unknown") + ";reinforcement=" + (reinforcementSource ?? "unknown")
             };

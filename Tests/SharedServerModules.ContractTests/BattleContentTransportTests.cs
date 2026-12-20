@@ -45,7 +45,7 @@ internal static class BattleContentTransportTests
             Modifiers = new BattlePartyModifierSnapshotMessage { LeaderKingdomHasFraternalFleetDoctrine = true } });
         duel.Sides.Add(crewSide);
         Check(BattleSnapshotBinarySerializer.TrySerialize(duel, out var duelBytes) &&
-            BitConverter.ToInt32(duelBytes, 4) == 23 &&
+            BitConverter.ToInt32(duelBytes, 4) == 24 &&
             BattleSnapshotBinarySerializer.TryDeserialize(duelBytes, out var receivedDuel) &&
             receivedDuel.ScenarioContext.NavalSceneBinding == navalBinding,
             "The full duel roster must preserve its pre-mission scene binding.");
@@ -55,6 +55,11 @@ internal static class BattleContentTransportTests
         Check(crewDuel.Sides[0].Troops[0].SkillShipmaster == 212 &&
             crewDuel.Sides[0].Parties[0].Modifiers.LeaderKingdomHasFraternalFleetDoctrine,
             "A naval roster must carry the Shipmaster skill (wind bonus) and the fleet doctrine policy of each party.");
+        Check(!crewDuel.NavalCrewMorale, "The crew morale option is off unless the host snapshot sets it.");
+        duel.NavalCrewMorale = true;
+        Check(BattleSnapshotBinarySerializer.TrySerialize(duel, out var moraleBytes) &&
+            BattleSnapshotBinarySerializer.TryDeserialize(moraleBytes, out var moraleDuel) && moraleDuel.NavalCrewMorale,
+            "A naval snapshot must carry the host option for crew morale in fleet battles.");
         Console.WriteLine("PASS content-aware binary battle snapshot transport: seven scenario shapes, schema20, exact Naval crafted dependency.");
     }
     private static void Check(bool value, string message) { if (!value) throw new InvalidOperationException(message); }

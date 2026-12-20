@@ -46,7 +46,49 @@ namespace CoopSpectator.Infrastructure
 
             value = 0;
             entryId = string.Empty;
-            if (skill == null || !CoopNavalPerks.TryGetHeroEntry(agent, out var entry)) return false;
+            return CoopNavalPerks.TryGetHeroEntry(agent, out var entry) && TryReadSkill(entry, skill, out value, out entryId);
+        }
+
+        // The weapon skill of any fighter, hero or troop: the campaign scales weapon
+        // damage with it (SandboxAgentStatCalculateModel.GetWeaponDamageMultiplier).
+        // On land the registered combat profile carries it; a naval mission has no
+        // profile, so before ws30b nobody at sea got that bonus.
+        internal static bool TryGetFighterSkill(Agent agent, SkillObject skill, out int value, out string entryId)
+        {
+            var mission = agent?.Mission;
+            if (mission == null || !CoopNavalCrewShips.IsNavalMission(mission))
+                return CoopMissionSpawnLogic.TryGetMaterializedCombatProfileSkillValue(agent, skill, out value, out entryId);
+
+            value = 0;
+            entryId = string.Empty;
+            return CoopNavalPerks.TryGetFighterEntry(agent, out var entry) && TryReadSkill(entry, skill, out value, out entryId) &&
+                value > 0 && entryId.Length != 0;
+        }
+
+        internal static void LogSkillDamageOnce(Agent agent, string skillId, int skill, float multiplier)
+        {
+            var mission = agent?.Mission;
+            if (mission == null || !CoopNavalCrewShips.IsNavalMission(mission)) return;
+            lock (Logged)
+            {
+                if (_loggedMission == null || !_loggedMission.TryGetTarget(out var known) || !ReferenceEquals(known, mission))
+                {
+                    _loggedMission = new WeakReference<Mission>(mission);
+                    Logged.Clear();
+                }
+                // A skill id is never a perk id, so both share the set without a new string.
+                if (!Logged.Add(skillId)) return;
+            }
+            ModLogger.Info("CoopSeaHeroPerks: campaign weapon skill damage applied in a naval mission. Skill=" + skillId +
+                " Value=" + skill + " Multiplier=" + multiplier.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) +
+                " Agent=" + agent.Index);
+        }
+
+        private static bool TryReadSkill(RosterEntryState entry, SkillObject skill, out int value, out string entryId)
+        {
+            value = 0;
+            entryId = string.Empty;
+            if (skill == null) return false;
             switch (skill.StringId)
             {
                 case "OneHanded": value = entry.SkillOneHanded; break;

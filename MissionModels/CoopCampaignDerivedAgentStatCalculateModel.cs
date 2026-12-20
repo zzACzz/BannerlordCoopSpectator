@@ -161,19 +161,19 @@ namespace CoopSpectator.MissionModels
             if (string.Equals(skillId, "Bow", StringComparison.OrdinalIgnoreCase) &&
                 HasExactHeroPerk(agent, "BowEagleEye"))
             {
-                return 1.5f;
+                return CoopSeaHeroPerks.Factor("BowEagleEye", 1.5f);
             }
 
             if (string.Equals(skillId, "Crossbow", StringComparison.OrdinalIgnoreCase) &&
                 HasExactHeroPerk(agent, "CrossbowLongShots"))
             {
-                return 2f;
+                return CoopSeaHeroPerks.Factor("CrossbowLongShots", 2f);
             }
 
             if (string.Equals(skillId, "Throwing", StringComparison.OrdinalIgnoreCase) &&
                 HasExactHeroPerk(agent, "ThrowingFocus"))
             {
-                return 1.25f;
+                return CoopSeaHeroPerks.Factor("ThrowingFocus", 1.25f);
             }
 
             return _baseModel.GetMaxCameraZoom(agent);
@@ -507,8 +507,8 @@ namespace CoopSpectator.MissionModels
                 bool isMounted = agent.HasMount || agent.MountAgent != null;
                 bool hasPersonalIgnorePain =
                     !isMounted &&
-                    CoopMissionSpawnLogic.HasExactHeroCombatProfilePerk(agent, "AthleticsIgnorePain", out _);
-                float personalArmorFactor = hasPersonalIgnorePain ? 1.1f : 1f;
+                    CoopSeaHeroPerks.Has(agent, "AthleticsIgnorePain", out _);
+                float personalArmorFactor = hasPersonalIgnorePain ? CoopSeaHeroPerks.Factor("AthleticsIgnorePain", 1.1f) : 1f;
                 string entryId = null;
                 TryResolveGlobalCaptainEntryId(agent, out entryId);
 
@@ -587,7 +587,7 @@ namespace CoopSpectator.MissionModels
                 }
 
                 personalToughSteedApplied =
-                    CoopMissionSpawnLogic.HasExactHeroCombatProfilePerk(riderAgent, "RidingToughSteed", out _);
+                    CoopSeaHeroPerks.Has(riderAgent, "RidingToughSteed", out _);
                 if (personalToughSteedApplied)
                     mountArmor *= 1.2f;
             }
@@ -857,7 +857,7 @@ namespace CoopSpectator.MissionModels
             if (mission == null || !UsesCampaignCombatRules(mission))
                 return false;
 
-            if (CoopMissionSpawnLogic.TryGetExactHeroCombatProfileSkillValue(
+            if (CoopSeaHeroPerks.TryGetSkill(
                     agent,
                     skill,
                     out int profileSkillValue,
@@ -1011,7 +1011,7 @@ namespace CoopSpectator.MissionModels
                 return false;
 
             skillId = relevantSkill.StringId ?? "null";
-            if (!CoopMissionSpawnLogic.TryGetMaterializedCombatProfileSkillValue(
+            if (!CoopSeaHeroPerks.TryGetFighterSkill(
                     agent,
                     relevantSkill,
                     out int materializedSkill,
@@ -1029,6 +1029,7 @@ namespace CoopSpectator.MissionModels
                 return false;
 
             updatedMultiplier = candidateMultiplier;
+            CoopSeaHeroPerks.LogSkillDamageOnce(agent, skillId, effectiveSkill, candidateMultiplier);
             return true;
         }
 
@@ -1246,13 +1247,13 @@ namespace CoopSpectator.MissionModels
             string entryId = string.Empty;
             string summary = string.Empty;
 
-            if (CoopMissionSpawnLogic.HasExactHeroCombatProfilePerk(agent, "AthleticsFormFittingArmor", out string formFittingEntryId))
+            if (CoopSeaHeroPerks.Has(agent, "AthleticsFormFittingArmor", out string formFittingEntryId))
             {
                 float baseArmorEncumbrance = GetExactDefenseDrivenPropertyBaseline(
                     agent,
                     agentDrivenProperties,
                     DrivenProperty.ArmorEncumbrance);
-                float exactArmorEncumbrance = baseArmorEncumbrance * 0.85f;
+                float exactArmorEncumbrance = baseArmorEncumbrance * CoopSeaHeroPerks.Factor("AthleticsFormFittingArmor", 0.85f);
                 if (TrySetDrivenProperty(agentDrivenProperties, DrivenProperty.ArmorEncumbrance, exactArmorEncumbrance))
                 {
                     entryId = formFittingEntryId;
@@ -1533,35 +1534,35 @@ namespace CoopSpectator.MissionModels
             {
                 float combatSpeedFactor = 0f;
                 if (HasExactHeroPerk(agent, "OneHandedFleetOfFoot"))
-                    combatSpeedFactor += 0.04f;
+                    combatSpeedFactor += CoopSeaHeroPerks.Amount("OneHandedFleetOfFoot", 0.04f);
                 if (string.Equals(skillId, "Polearm", StringComparison.OrdinalIgnoreCase) &&
                     HasExactHeroPerk(agent, "PolearmFootwork"))
                 {
-                    combatSpeedFactor += 0.02f;
+                    combatSpeedFactor += CoopSeaHeroPerks.Amount("PolearmFootwork", 0.02f);
                 }
                 if (combatSpeedFactor > 0f)
                     agentDrivenProperties.CombatMaxSpeedMultiplier *= 1f + combatSpeedFactor;
 
                 float movementSpeedFactor = 0f;
                 if (HasExactHeroPerk(agent, "AthleticsMorningExercise"))
-                    movementSpeedFactor += 0.03f;
+                    movementSpeedFactor += CoopSeaHeroPerks.Amount("AthleticsMorningExercise", 0.03f);
                 if (HasExactHeroPerk(agent, "MedicineSelfMedication"))
-                    movementSpeedFactor += 0.02f;
+                    movementSpeedFactor += CoopSeaHeroPerks.Amount("MedicineSelfMedication", 0.02f);
 
                 WeaponComponentData offhandWeapon = ResolveOffhandWeapon(agent);
                 bool hasWieldedShield = offhandWeapon?.IsShield == true;
                 bool hasCurrentRangedWeapon = currentWeapon?.IsRangedWeapon == true;
                 if (!hasWieldedShield && !hasCurrentRangedWeapon && HasExactHeroPerk(agent, "AthleticsSprint"))
-                    movementSpeedFactor += 0.05f;
+                    movementSpeedFactor += CoopSeaHeroPerks.Amount("AthleticsSprint", 0.05f);
                 if (currentWeapon == null && offhandWeapon == null && HasExactHeroPerk(agent, "RogueryFleetFooted"))
-                    movementSpeedFactor += 0.1f;
+                    movementSpeedFactor += CoopSeaHeroPerks.Amount("RogueryFleetFooted", 0.1f);
                 if (movementSpeedFactor > 0f)
                     agentDrivenProperties.MaxSpeedMultiplier *= 1f + movementSpeedFactor;
 
             }
 
             if (HasExactHeroPerk(agent, "RogueryDirtyFighting"))
-                agentDrivenProperties.KickStunDurationMultiplier *= 1.5f;
+                agentDrivenProperties.KickStunDurationMultiplier *= CoopSeaHeroPerks.Factor("RogueryDirtyFighting", 1.5f);
 
             TryApplyExactPersonalMeleePerkDrivenProperties(
                 agent,
@@ -1584,7 +1585,7 @@ namespace CoopSpectator.MissionModels
             float maneuverFactor = HasExactHeroPerk(riderAgent, "RidingNimbleStead") ? 0.1f : 0f;
             float maneuverAddition = 0f;
             if (HasExactHeroPerk(riderAgent, "RidingTheWayOfTheSaddle") &&
-                CoopMissionSpawnLogic.TryGetExactHeroCombatProfileSkillValue(
+                CoopSeaHeroPerks.TryGetSkill(
                     riderAgent,
                     DefaultSkills.Riding,
                     out int ridingSkill,
@@ -1600,7 +1601,7 @@ namespace CoopSpectator.MissionModels
             }
 
             if (HasExactHeroPerk(riderAgent, "RidingSweepingWind"))
-                agentDrivenProperties.MountSpeed *= 1.05f;
+                agentDrivenProperties.MountSpeed *= CoopSeaHeroPerks.Factor("RidingSweepingWind", 1.05f);
         }
 
         private static void TryApplyExactPersonalMeleePerkDrivenProperties(
@@ -1614,22 +1615,22 @@ namespace CoopSpectator.MissionModels
                 return;
 
             int exactSkill = 0;
-            CoopMissionSpawnLogic.TryGetExactHeroCombatProfileSkillValue(agent, relevantSkill, out exactSkill, out _);
+            CoopSeaHeroPerks.TryGetSkill(agent, relevantSkill, out exactSkill, out _);
             float swingFactor = 0f;
             float readyFactor = 0f;
             float handlingFactor = 0f;
             if (!(agent.HasMount || agent.MountAgent != null) && HasExactHeroPerk(agent, "AthleticsFury"))
-                handlingFactor += 0.1f;
+                handlingFactor += CoopSeaHeroPerks.Amount("AthleticsFury", 0.1f);
 
             if (string.Equals(skillId, "OneHanded", StringComparison.OrdinalIgnoreCase))
             {
                 if (HasExactHeroPerk(agent, "OneHandedSwiftStrike"))
-                    swingFactor += 0.02f;
+                    swingFactor += CoopSeaHeroPerks.Amount("OneHandedSwiftStrike", 0.02f);
                 if (HasExactHeroPerk(agent, "OneHandedWrappedHandles"))
-                    handlingFactor += 0.2f;
+                    handlingFactor += CoopSeaHeroPerks.Amount("OneHandedWrappedHandles", 0.2f);
                 if (exactSkill > 250 && HasExactHeroPerk(agent, "OneHandedWayOfTheSword"))
                 {
-                    float epicFactor = (exactSkill - 250) * 0.002f;
+                    float epicFactor = (exactSkill - 250) * CoopSeaHeroPerks.Amount("OneHandedWayOfTheSword", 0.002f);
                     swingFactor += epicFactor;
                     readyFactor += epicFactor;
                 }
@@ -1637,12 +1638,12 @@ namespace CoopSpectator.MissionModels
             else if (string.Equals(skillId, "TwoHanded", StringComparison.OrdinalIgnoreCase))
             {
                 if (HasExactHeroPerk(agent, "TwoHandedOnTheEdge"))
-                    swingFactor += 0.03f;
+                    swingFactor += CoopSeaHeroPerks.Amount("TwoHandedOnTheEdge", 0.03f);
                 if (HasExactHeroPerk(agent, "TwoHandedStrongGrip"))
-                    handlingFactor += 0.1f;
+                    handlingFactor += CoopSeaHeroPerks.Amount("TwoHandedStrongGrip", 0.1f);
                 if (exactSkill > 250 && HasExactHeroPerk(agent, "TwoHandedWayOfTheGreatAxe"))
                 {
-                    float epicFactor = (exactSkill - 250) * 0.002f;
+                    float epicFactor = (exactSkill - 250) * CoopSeaHeroPerks.Amount("TwoHandedWayOfTheGreatAxe", 0.002f);
                     swingFactor += epicFactor;
                     readyFactor += epicFactor;
                 }
@@ -1650,12 +1651,12 @@ namespace CoopSpectator.MissionModels
             else if (string.Equals(skillId, "Polearm", StringComparison.OrdinalIgnoreCase))
             {
                 if (HasExactHeroPerk(agent, "PolearmSwiftSwing"))
-                    swingFactor += 0.05f;
+                    swingFactor += CoopSeaHeroPerks.Amount("PolearmSwiftSwing", 0.05f);
                 if ((int)currentWeapon.SwingDamageType != -1 && HasExactHeroPerk(agent, "PolearmCounterWeight"))
-                    handlingFactor += 0.15f;
+                    handlingFactor += CoopSeaHeroPerks.Amount("PolearmCounterWeight", 0.15f);
                 if (exactSkill > 250 && HasExactHeroPerk(agent, "PolearmWayOfTheSpear"))
                 {
-                    float epicFactor = (exactSkill - 250) * 0.002f;
+                    float epicFactor = (exactSkill - 250) * CoopSeaHeroPerks.Amount("PolearmWayOfTheSpear", 0.002f);
                     swingFactor += epicFactor;
                     readyFactor += epicFactor;
                 }
@@ -1678,9 +1679,9 @@ namespace CoopSpectator.MissionModels
                 return;
 
             if (HasExactHeroPerk(agent, "OneHandedArrowCatcher"))
-                agentDrivenProperties.AttributeShieldMissileCollisionBodySizeAdder += 0.01f;
+                agentDrivenProperties.AttributeShieldMissileCollisionBodySizeAdder += CoopSeaHeroPerks.Amount("OneHandedArrowCatcher", 0.01f);
             if (HasExactHeroPerk(agent, "OneHandedBasher"))
-                agentDrivenProperties.ShieldBashStunDurationMultiplier *= 1.5f;
+                agentDrivenProperties.ShieldBashStunDurationMultiplier *= CoopSeaHeroPerks.Factor("OneHandedBasher", 1.5f);
         }
 
         private static void TryRemoveExactPersonalRangedWeaponEncumbrance(
@@ -1814,7 +1815,7 @@ namespace CoopSpectator.MissionModels
                 : 0f;
             float healthFactor = 1f;
             if (HasExactHeroPerk(riderAgent, "RidingVeterinary"))
-                healthFactor += 0.2f;
+                healthFactor += CoopSeaHeroPerks.Amount("RidingVeterinary", 0.2f);
             if (HasPerkId(partyState?.Modifiers?.PartyLeaderPerkIds, "RidingVeterinary"))
                 healthFactor += 0.1f;
 
@@ -1903,16 +1904,16 @@ namespace CoopSpectator.MissionModels
             float desiredMissileSpeedMultiplier = currentMissileSpeedMultiplier;
             string appliedPerkSummary = string.Empty;
 
-            if (CoopMissionSpawnLogic.HasExactHeroCombatProfilePerk(agent, "ThrowingPerfectTechnique", out _))
+            if (CoopSeaHeroPerks.Has(agent, "ThrowingPerfectTechnique", out _))
             {
-                desiredMissileSpeedMultiplier *= 1.25f;
+                desiredMissileSpeedMultiplier *= CoopSeaHeroPerks.Factor("ThrowingPerfectTechnique", 1.25f);
                 appliedPerkSummary = AppendAppliedPerkSummary(appliedPerkSummary, "PerfectTechnique=1.25");
             }
 
             if (exactSkill > 200 &&
-                CoopMissionSpawnLogic.HasExactHeroCombatProfilePerk(agent, "ThrowingUnstoppableForce", out _))
+                CoopSeaHeroPerks.Has(agent, "ThrowingUnstoppableForce", out _))
             {
-                float epicFactor = 1f + (exactSkill - 200) * 0.002f;
+                float epicFactor = 1f + (exactSkill - 200) * CoopSeaHeroPerks.Amount("ThrowingUnstoppableForce", 0.002f);
                 desiredMissileSpeedMultiplier *= epicFactor;
                 appliedPerkSummary = AppendAppliedPerkSummary(
                     appliedPerkSummary,
@@ -1995,8 +1996,8 @@ namespace CoopSpectator.MissionModels
 
             if (isMounted && HasExactHeroPerk(agent, "RidingSagittarius"))
             {
-                movementPenalty *= 0.85f;
-                unsteadyPenalty *= 0.85f;
+                movementPenalty *= CoopSeaHeroPerks.Factor("RidingSagittarius", 0.85f);
+                unsteadyPenalty *= CoopSeaHeroPerks.Factor("RidingSagittarius", 0.85f);
                 appliedPerkSummary = AppendAppliedPerkSummary(appliedPerkSummary, "RidingSagittarius=0.85");
             }
 
@@ -2004,51 +2005,51 @@ namespace CoopSpectator.MissionModels
             {
                 if (HasExactHeroPerk(agent, "BowNockingPoint"))
                 {
-                    reloadMovementPenaltyFactor *= 0.5f;
+                    reloadMovementPenaltyFactor *= CoopSeaHeroPerks.Factor("BowNockingPoint", 0.5f);
                     appliedPerkSummary = AppendAppliedPerkSummary(appliedPerkSummary, "NockingPoint=0.5");
                 }
 
                 if (HasExactHeroPerk(agent, "BowBowControl"))
                 {
-                    movementPenalty *= 0.7f;
+                    movementPenalty *= CoopSeaHeroPerks.Factor("BowBowControl", 0.7f);
                     appliedPerkSummary = AppendAppliedPerkSummary(appliedPerkSummary, "BowControl=0.7");
                 }
 
                 if (HasExactHeroPerk(agent, "BowRapidFire"))
                 {
-                    reloadSpeed *= 1.25f;
+                    reloadSpeed *= CoopSeaHeroPerks.Factor("BowRapidFire", 1.25f);
                     appliedPerkSummary = AppendAppliedPerkSummary(appliedPerkSummary, "RapidFire=1.25");
                 }
 
                 if (HasExactHeroPerk(agent, "BowQuickAdjustments"))
                 {
-                    rotationalAccuracyPenalty *= 0.5f;
+                    rotationalAccuracyPenalty *= CoopSeaHeroPerks.Factor("BowQuickAdjustments", 0.5f);
                     appliedPerkSummary = AppendAppliedPerkSummary(appliedPerkSummary, "QuickAdjustments=0.5");
                 }
 
                 if (HasExactHeroPerk(agent, "BowDiscipline"))
                 {
-                    unsteadyBeginTime *= 1.5f;
-                    unsteadyEndTime *= 1.5f;
+                    unsteadyBeginTime *= CoopSeaHeroPerks.Factor("BowDiscipline", 1.5f);
+                    unsteadyEndTime *= CoopSeaHeroPerks.Factor("BowDiscipline", 1.5f);
                     appliedPerkSummary = AppendAppliedPerkSummary(appliedPerkSummary, "Discipline=1.5");
                 }
 
                 if (HasExactHeroPerk(agent, "BowQuickDraw"))
                 {
-                    readySpeed *= 1.25f;
+                    readySpeed *= CoopSeaHeroPerks.Factor("BowQuickDraw", 1.25f);
                     appliedPerkSummary = AppendAppliedPerkSummary(appliedPerkSummary, "QuickDraw=1.25");
                 }
 
                 if (isMounted && HasExactHeroPerk(agent, "BowMountedArchery"))
                 {
-                    movementPenalty *= 0.7f;
-                    unsteadyPenalty *= 0.7f;
+                    movementPenalty *= CoopSeaHeroPerks.Factor("BowMountedArchery", 0.7f);
+                    unsteadyPenalty *= CoopSeaHeroPerks.Factor("BowMountedArchery", 0.7f);
                     appliedPerkSummary = AppendAppliedPerkSummary(appliedPerkSummary, "MountedArchery=0.7");
                 }
 
                 if (exactSkill > 200 && HasExactHeroPerk(agent, "BowDeadshot"))
                 {
-                    float epicFactor = 1f + (exactSkill - 200) * 0.002f;
+                    float epicFactor = 1f + (exactSkill - 200) * CoopSeaHeroPerks.Amount("BowDeadshot", 0.002f);
                     reloadSpeed *= epicFactor;
                     appliedPerkSummary = AppendAppliedPerkSummary(
                         appliedPerkSummary,
@@ -2059,32 +2060,32 @@ namespace CoopSpectator.MissionModels
             {
                 if (isMounted && HasExactHeroPerk(agent, "CrossbowSteady"))
                 {
-                    movementPenalty *= 0.5f;
-                    rotationalAccuracyPenalty *= 0.5f;
+                    movementPenalty *= CoopSeaHeroPerks.Factor("CrossbowSteady", 0.5f);
+                    rotationalAccuracyPenalty *= CoopSeaHeroPerks.Factor("CrossbowSteady", 0.5f);
                     appliedPerkSummary = AppendAppliedPerkSummary(appliedPerkSummary, "Steady=0.5");
                 }
 
                 if (HasExactHeroPerk(agent, "CrossbowWindWinder"))
                 {
-                    reloadSpeed *= 1.25f;
+                    reloadSpeed *= CoopSeaHeroPerks.Factor("CrossbowWindWinder", 1.25f);
                     appliedPerkSummary = AppendAppliedPerkSummary(appliedPerkSummary, "WindWinder=1.25");
                 }
 
                 if (HasExactHeroPerk(agent, "CrossbowDonkeysSwiftness"))
                 {
-                    movementPenalty *= 0.7f;
+                    movementPenalty *= CoopSeaHeroPerks.Factor("CrossbowDonkeysSwiftness", 0.7f);
                     appliedPerkSummary = AppendAppliedPerkSummary(appliedPerkSummary, "DonkeysSwiftness=0.7");
                 }
 
                 if (HasExactHeroPerk(agent, "CrossbowMarksmen"))
                 {
-                    readySpeed *= 1.25f;
+                    readySpeed *= CoopSeaHeroPerks.Factor("CrossbowMarksmen", 1.25f);
                     appliedPerkSummary = AppendAppliedPerkSummary(appliedPerkSummary, "Marksmen=1.25");
                 }
 
                 if (exactSkill > 200 && HasExactHeroPerk(agent, "CrossbowMightyPull"))
                 {
-                    float epicFactor = 1f + (exactSkill - 200) * 0.002f;
+                    float epicFactor = 1f + (exactSkill - 200) * CoopSeaHeroPerks.Amount("CrossbowMightyPull", 0.002f);
                     reloadSpeed *= epicFactor;
                     appliedPerkSummary = AppendAppliedPerkSummary(
                         appliedPerkSummary,
@@ -2095,26 +2096,26 @@ namespace CoopSpectator.MissionModels
             {
                 if (HasExactHeroPerk(agent, "ThrowingQuickDraw"))
                 {
-                    reloadSpeed *= 1.2f;
+                    reloadSpeed *= CoopSeaHeroPerks.Factor("ThrowingQuickDraw", 1.2f);
                     appliedPerkSummary = AppendAppliedPerkSummary(appliedPerkSummary, "QuickDraw=1.2");
                 }
 
                 if (HasExactHeroPerk(agent, "ThrowingPerfectTechnique"))
                 {
-                    missileSpeedMultiplier *= 1.25f;
+                    missileSpeedMultiplier *= CoopSeaHeroPerks.Factor("ThrowingPerfectTechnique", 1.25f);
                     appliedPerkSummary = AppendAppliedPerkSummary(appliedPerkSummary, "PerfectTechnique=1.25");
                 }
 
                 if (isMounted && HasExactHeroPerk(agent, "ThrowingMountedSkirmisher"))
                 {
-                    movementPenalty *= 0.8f;
-                    unsteadyPenalty *= 0.8f;
+                    movementPenalty *= CoopSeaHeroPerks.Factor("ThrowingMountedSkirmisher", 0.8f);
+                    unsteadyPenalty *= CoopSeaHeroPerks.Factor("ThrowingMountedSkirmisher", 0.8f);
                     appliedPerkSummary = AppendAppliedPerkSummary(appliedPerkSummary, "MountedSkirmisher=0.8");
                 }
 
                 if (exactSkill > 200 && HasExactHeroPerk(agent, "ThrowingUnstoppableForce"))
                 {
-                    float epicFactor = 1f + (exactSkill - 200) * 0.002f;
+                    float epicFactor = 1f + (exactSkill - 200) * CoopSeaHeroPerks.Amount("ThrowingUnstoppableForce", 0.002f);
                     missileSpeedMultiplier *= epicFactor;
                     appliedPerkSummary = AppendAppliedPerkSummary(
                         appliedPerkSummary,
@@ -2291,7 +2292,7 @@ namespace CoopSpectator.MissionModels
 
         private static bool HasExactHeroPerk(Agent agent, string perkId)
         {
-            return CoopMissionSpawnLogic.HasExactHeroCombatProfilePerk(agent, perkId, out _);
+            return CoopSeaHeroPerks.Has(agent, perkId, out _);
         }
 
         private void TryLogExactRangedCampaignDrivenOverride(

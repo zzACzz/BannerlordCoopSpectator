@@ -21,7 +21,8 @@ namespace CoopSpectator.Infrastructure
 
         internal const float HawkInaccuracyReduction = 0.15f;
         internal const float LionMorale = 10f;
-        internal const float DragonMorale = 5f;
+        // Stock DefaultFigureheads: "Boarded enemy crew morale -5" (EffectAmount -5, Add).
+        internal const float DragonMorale = -5f;
         internal const float RamMoraleFactor = 0.2f;
         internal const float SaberToothArmorPenetration = 0.1f;
         internal const float SirenDamage = 0.1f;

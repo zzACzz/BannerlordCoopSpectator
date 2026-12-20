@@ -10,7 +10,8 @@ namespace CoopSpectator.Infrastructure
         private const int Magic = 0x43534231; // "CSB1"
         // 22: naval snapshots carry the Mariner skill and the mariner flag of every entry.
         // 23: also the Shipmaster skill of every entry and the Fraternal Fleet Doctrine flag of every party.
-        private const int SchemaVersion = 23;
+        // 24: also the host option for crew morale in fleet battles.
+        private const int SchemaVersion = 24;
         private const int LandSchemaVersion = 20;
 
         public static bool TrySerialize(BattleSnapshotMessage snapshot, out byte[] payloadBytes)
@@ -86,6 +87,7 @@ namespace CoopSpectator.Infrastructure
                         schemaVersion != LandSchemaVersion &&
                         schemaVersion != 21 &&
                         schemaVersion != 22 &&
+                        schemaVersion != 23 &&
                         schemaVersion != SchemaVersion)
                     {
                         ModLogger.Info(
@@ -147,6 +149,8 @@ namespace CoopSpectator.Infrastructure
             writer.Write(snapshot.ResolvedBattleSize);
             writer.Write(snapshot.RemoveCorpsesImmediately);
             writer.Write(snapshot.CullRiderlessMounts);
+            if (schemaVersion >= 24)
+                writer.Write(snapshot.NavalCrewMorale);
         }
 
         private static BattleSnapshotMessage ReadBattleSnapshot(BinaryReader reader, int schemaVersion)
@@ -196,7 +200,8 @@ namespace CoopSpectator.Infrastructure
                 RequestedBattleSize = schemaVersion >= 16 ? reader.ReadInt32() : 0,
                 ResolvedBattleSize = schemaVersion >= 16 ? reader.ReadInt32() : 0,
                 RemoveCorpsesImmediately = schemaVersion >= 16 && reader.ReadBoolean(),
-                CullRiderlessMounts = schemaVersion >= 16 && reader.ReadBoolean()
+                CullRiderlessMounts = schemaVersion >= 16 && reader.ReadBoolean(),
+                NavalCrewMorale = schemaVersion >= 24 && reader.ReadBoolean()
             };
         }
 

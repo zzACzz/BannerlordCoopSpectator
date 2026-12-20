@@ -374,6 +374,16 @@ namespace CoopSpectator.Infrastructure
             return CaptainFactor(CoopNavalShipCaptains.Of(affector.Formation), CoopNavalPerkEffects.TerrorOfTheSeas);
         }
 
+        // Naval crew morale (CoopNavalMoraleEffects): Terror of the Seas of the leader of
+        // the striker's party.
+        internal static bool PartyLeaderHasTerrorOfTheSeas(Agent striker)
+        {
+            if (striker == null || !TryGetParty(striker, out _, out var party) || !party.HasMobileParty ||
+                !Contains(party.Modifiers?.PartyLeaderPerkIds, CoopNavalPerkEffects.TerrorOfTheSeas)) return false;
+            LogPerk(striker, CoopNavalPerkEffects.TerrorOfTheSeas, "party leader");
+            return true;
+        }
+
         // Stock CalculateMoraleOnRamming: Shock and Awe of the fighter's captain.
         internal static float RammingMoraleFactor(Agent agent) => CaptainFactor(CaptainOf(agent), CoopNavalPerkEffects.ShockAndAwe);
 
@@ -418,8 +428,18 @@ namespace CoopSpectator.Infrastructure
 
         private static bool HasPerkId(RosterEntryState entry, string perkId) => entry?.PerkIds != null && Contains(entry.PerkIds, perkId);
 
-        private static bool Contains(List<string> ids, string id) =>
-            ids != null && ids.Any(candidate => string.Equals(candidate, id, StringComparison.OrdinalIgnoreCase));
+        // A plain loop: this runs several times on every hit, and a LINQ predicate
+        // would allocate a closure each time.
+        private static bool Contains(List<string> ids, string id)
+        {
+            if (ids == null) return false;
+            for (int i = 0; i < ids.Count; i++)
+                if (string.Equals(ids[i], id, StringComparison.OrdinalIgnoreCase)) return true;
+            return false;
+        }
+
+        // Any fighter with a roster entry: hero or troop.
+        internal static bool TryGetFighterEntry(Agent agent, out RosterEntryState entry) => TryGetEntry(agent, out entry);
 
         // A hero as the land perk code knows one (CoopMissionSpawnLogic
         // HasEntryExactPersonalPerkHeroIdentity).
