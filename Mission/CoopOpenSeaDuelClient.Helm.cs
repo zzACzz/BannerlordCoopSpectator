@@ -49,6 +49,38 @@ namespace CoopSpectator.MissionBehaviors
                 nameof(UsableMachine.GetValidStandingPointForAgentWithoutDistanceCheck) })
                 harmony.Patch(AccessTools.DeclaredMethod(typeof(UsableMachine), method, new[] { typeof(Agent) }),
                     transpiler: new HarmonyMethod(typeof(CoopOpenSeaDuelClient), nameof(AdaptReplicaStationTargetSelection)));
+            var focus = typeof(TaleWorlds.MountAndBlade.View.MissionViews.MissionMainAgentInteractionComponent);
+            harmony.Patch(AccessTools.DeclaredMethod(focus, "SetCurrentFocusedObject",
+                    new[] { typeof(IFocusable), typeof(IFocusable), typeof(sbyte), typeof(bool) }) ??
+                    throw new MissingMethodException(focus.FullName, "SetCurrentFocusedObject"),
+                prefix: new HarmonyMethod(typeof(CoopOpenSeaDuelClient), nameof(OfferReplicaHelmThroughHelmsman)));
+        }
+
+        // The original focus ray stops on a friendly fighter when no usable object lies
+        // behind him, so an AI helmsman standing at the helm hides it. When the original
+        // rule would offer his pilot point to the local fighter anyway (same checks as its
+        // station branch), focus the point instead of the helmsman.
+        private static void OfferReplicaHelmThroughHelmsman(ref IFocusable focusedObject, ref IFocusable focusedMachine,
+            ref sbyte focusedObjectBoneIndex, ref bool isInteractable)
+        {
+            if (!(focusedObject is Agent helmsman) || !GameNetwork.IsClient ||
+                !(helmsman.CurrentlyUsedGameObject is StandingPoint point) ||
+                !ReplicaHelmPoints.TryGetValue(point, out var helm)) return;
+            var owner = helm.Owner;
+            var mission = owner.Mission;
+            var main = mission?.MainAgent;
+            if (!ReferenceEquals(owner, Active) || mission == null || mission.MissionEnded || !owner.LiveReplica(helm.Ship) ||
+                main?.IsActive() != true || ReferenceEquals(main, helmsman) || helmsman.MissionPeer != null) return;
+            var machine = owner._controls.Helm(helm.Ship.Root);
+            if (machine == null || machine.IsDisabled || machine.IsDeactivated || !point.IsFocusable ||
+                !mission.IsMainAgentObjectInteractionEnabled || main.IsUsingGameObject || !main.IsAbleToUseMachine()) return;
+            var offered = machine.GetValidVacantReachableStandingPointForAgent(main);
+            if (!offered.IsValid || !ReferenceEquals(offered.GetFirstScriptOfType<UsableMissionObject>(), point) ||
+                !main.ObjectHasVacantPosition(point) || !main.CanUseObject(point)) return;
+            focusedObject = point;
+            focusedMachine = machine;
+            focusedObjectBoneIndex = -1;
+            isInteractable = true;
         }
 
         private void RegisterReplicaHelm(ClientShip ship)
