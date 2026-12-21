@@ -129,7 +129,7 @@ namespace CoopSpectator.MissionModels
                 TryResolveGlobalCaptainEntryId(agent, out string entryId))
             {
                 var accumulator = new CaptainPerkBonusAccumulator(inaccuracy);
-                GlobalCaptainPerkRuntimeState.AddEffect(entryId, "BowQuickAdjustments", accumulator);
+                CoopSeaCaptainPerks.AddEffect(agent, entryId, "BowQuickAdjustments", accumulator);
                 if (accumulator.HasEffects)
                     inaccuracy = accumulator.Result;
             }
@@ -303,39 +303,39 @@ namespace CoopSpectator.MissionModels
             if ((agent.Character?.IsInfantry == true && isRangedSkill) ||
                 (agent.Character?.IsRanged == true && isMeleeSkill))
             {
-                GlobalCaptainPerkRuntimeState.AddEffect(entryId, "ThrowingFlexibleFighter", accumulator);
+                CoopSeaCaptainPerks.AddEffect(agent, entryId, "ThrowingFlexibleFighter", accumulator);
             }
 
             if (string.Equals(skillId, "Bow", StringComparison.OrdinalIgnoreCase))
             {
-                GlobalCaptainPerkRuntimeState.AddEffect(entryId, "BowDeadAim", accumulator);
+                CoopSeaCaptainPerks.AddEffect(agent, entryId, "BowDeadAim", accumulator);
                 if (isMounted)
-                    GlobalCaptainPerkRuntimeState.AddEffect(entryId, "BowHorseMaster", accumulator);
+                    CoopSeaCaptainPerks.AddEffect(agent, entryId, "BowHorseMaster", accumulator);
             }
             else if (string.Equals(skillId, "Throwing", StringComparison.OrdinalIgnoreCase))
             {
-                GlobalCaptainPerkRuntimeState.AddEffect(entryId, "AthleticsStrongArms", accumulator);
-                GlobalCaptainPerkRuntimeState.AddEffect(entryId, "ThrowingRunningThrow", accumulator);
+                CoopSeaCaptainPerks.AddEffect(agent, entryId, "AthleticsStrongArms", accumulator);
+                CoopSeaCaptainPerks.AddEffect(agent, entryId, "ThrowingRunningThrow", accumulator);
             }
             else if (string.Equals(skillId, "Crossbow", StringComparison.OrdinalIgnoreCase))
             {
-                GlobalCaptainPerkRuntimeState.AddEffect(entryId, "CrossbowDonkeysSwiftness", accumulator);
+                CoopSeaCaptainPerks.AddEffect(agent, entryId, "CrossbowDonkeysSwiftness", accumulator);
             }
             else if (string.Equals(skillId, "Riding", StringComparison.OrdinalIgnoreCase) && isMounted)
             {
-                GlobalCaptainPerkRuntimeState.AddEffect(entryId, "RidingNimbleStead", accumulator);
+                CoopSeaCaptainPerks.AddEffect(agent, entryId, "RidingNimbleStead", accumulator);
             }
 
             if (!isMounted)
             {
                 if (string.Equals(skillId, "OneHanded", StringComparison.OrdinalIgnoreCase))
-                    GlobalCaptainPerkRuntimeState.AddEffect(entryId, "OneHandedWrappedHandles", accumulator);
+                    CoopSeaCaptainPerks.AddEffect(agent, entryId, "OneHandedWrappedHandles", accumulator);
                 else if (string.Equals(skillId, "TwoHanded", StringComparison.OrdinalIgnoreCase))
-                    GlobalCaptainPerkRuntimeState.AddEffect(entryId, "TwoHandedStrongGrip", accumulator);
+                    CoopSeaCaptainPerks.AddEffect(agent, entryId, "TwoHandedStrongGrip", accumulator);
                 else if (string.Equals(skillId, "Polearm", StringComparison.OrdinalIgnoreCase))
                 {
-                    GlobalCaptainPerkRuntimeState.AddEffect(entryId, "PolearmCleanThrust", accumulator);
-                    GlobalCaptainPerkRuntimeState.AddEffect(entryId, "PolearmCounterWeight", accumulator);
+                    CoopSeaCaptainPerks.AddEffect(agent, entryId, "PolearmCleanThrust", accumulator);
+                    CoopSeaCaptainPerks.AddEffect(agent, entryId, "PolearmCounterWeight", accumulator);
                 }
             }
 
@@ -360,11 +360,13 @@ namespace CoopSpectator.MissionModels
             if (!isMounted)
             {
                 ApplyGlobalCaptainEffects(
+                    agent,
                     entryId,
                     agentDrivenProperties,
                     DrivenProperty.HandlingMultiplier,
                     "AthleticsFury");
                 ApplyGlobalCaptainEffects(
+                    agent,
                     entryId,
                     agentDrivenProperties,
                     DrivenProperty.SwingSpeedMultiplier,
@@ -372,6 +374,7 @@ namespace CoopSpectator.MissionModels
                     "TwoHandedBladeMaster",
                     "PolearmSwiftSwing");
                 ApplyGlobalCaptainEffects(
+                    agent,
                     entryId,
                     agentDrivenProperties,
                     DrivenProperty.ThrustOrRangedReadySpeedMultiplier,
@@ -381,11 +384,13 @@ namespace CoopSpectator.MissionModels
             if (isMounted)
             {
                 ApplyGlobalCaptainEffects(
+                    agent,
                     entryId,
                     agentDrivenProperties,
                     DrivenProperty.WeaponWorstMobileAccuracyPenalty,
                     "RidingSagittarius");
                 ApplyGlobalCaptainEffects(
+                    agent,
                     entryId,
                     agentDrivenProperties,
                     DrivenProperty.WeaponWorstUnsteadyAccuracyPenalty,
@@ -394,10 +399,11 @@ namespace CoopSpectator.MissionModels
 
             if (string.Equals(skillId, "Bow", StringComparison.OrdinalIgnoreCase))
             {
-                ApplyGlobalCaptainEffects(entryId, agentDrivenProperties, DrivenProperty.ReloadSpeed, "BowRapidFire");
+                ApplyGlobalCaptainEffects(agent, entryId, agentDrivenProperties, DrivenProperty.ReloadSpeed, "BowRapidFire");
                 if (!isMounted)
                 {
                     ApplyGlobalCaptainEffects(
+                        agent,
                         entryId,
                         agentDrivenProperties,
                         DrivenProperty.ReloadMovementPenaltyFactor,
@@ -406,8 +412,9 @@ namespace CoopSpectator.MissionModels
             }
             else if (string.Equals(skillId, "Crossbow", StringComparison.OrdinalIgnoreCase))
             {
-                ApplyGlobalCaptainEffects(entryId, agentDrivenProperties, DrivenProperty.ReloadSpeed, "CrossbowWindWinder");
+                ApplyGlobalCaptainEffects(agent, entryId, agentDrivenProperties, DrivenProperty.ReloadSpeed, "CrossbowWindWinder");
                 ApplyGlobalCaptainEffects(
+                    agent,
                     entryId,
                     agentDrivenProperties,
                     DrivenProperty.WeaponWorstMobileAccuracyPenalty,
@@ -415,19 +422,21 @@ namespace CoopSpectator.MissionModels
             }
             else if (string.Equals(skillId, "Throwing", StringComparison.OrdinalIgnoreCase))
             {
-                ApplyGlobalCaptainEffects(entryId, agentDrivenProperties, DrivenProperty.ReloadSpeed, "ThrowingQuickDraw");
-                ApplyGlobalCaptainEffects(entryId, agentDrivenProperties, DrivenProperty.MissileSpeedMultiplier, "ThrowingPerfectTechnique");
+                ApplyGlobalCaptainEffects(agent, entryId, agentDrivenProperties, DrivenProperty.ReloadSpeed, "ThrowingQuickDraw");
+                ApplyGlobalCaptainEffects(agent, entryId, agentDrivenProperties, DrivenProperty.MissileSpeedMultiplier, "ThrowingPerfectTechnique");
             }
 
             if (agent.Formation != null && (int)agent.Formation.ArrangementOrder.OrderEnum == 5)
             {
                 ApplyGlobalCaptainEffects(
+                    agent,
                     entryId,
                     agentDrivenProperties,
                     DrivenProperty.AttributeShieldMissileCollisionBodySizeAdder,
                     "OneHandedShieldWall");
             }
             ApplyGlobalCaptainEffects(
+                agent,
                 entryId,
                 agentDrivenProperties,
                 DrivenProperty.AttributeShieldMissileCollisionBodySizeAdder,
@@ -456,6 +465,7 @@ namespace CoopSpectator.MissionModels
                     movementPerks.Add("TacticsDecisiveBattle");
             }
             ApplyGlobalCaptainEffects(
+                agent,
                 entryId,
                 agentDrivenProperties,
                 DrivenProperty.MaxSpeedMultiplier,
@@ -464,6 +474,7 @@ namespace CoopSpectator.MissionModels
         }
 
         private static void ApplyGlobalCaptainEffects(
+            Agent agent,
             string entryId,
             AgentDrivenProperties agentDrivenProperties,
             DrivenProperty property,
@@ -474,7 +485,7 @@ namespace CoopSpectator.MissionModels
 
             var accumulator = new CaptainPerkBonusAccumulator(agentDrivenProperties.GetStat(property));
             foreach (string perkId in perkIds)
-                GlobalCaptainPerkRuntimeState.AddEffect(entryId, perkId, accumulator);
+                CoopSeaCaptainPerks.AddEffect(agent, entryId, perkId, accumulator);
 
             if (accumulator.HasEffects)
                 agentDrivenProperties.SetStat(property, Math.Max(0f, accumulator.Result));
@@ -483,6 +494,17 @@ namespace CoopSpectator.MissionModels
         private static bool TryResolveGlobalCaptainEntryId(Agent agent, out string entryId)
         {
             entryId = null;
+            Mission mission = agent?.Mission;
+            if (mission != null && CoopNavalCrewShips.IsNavalMission(mission))
+            {
+                // A naval mission has no frozen land state; the captain is the ship's
+                // captain (CoopSeaCaptainPerks). In a naval battle no captain part that
+                // changes a stat acts (CoopPerkSeaRules.Captain), so only a raid goes on.
+                return !mission.IsNavalBattle &&
+                    CoopMissionSpawnLogic.TryResolveAuthoritativeTrackedEntryId(agent, out entryId) &&
+                    !string.IsNullOrWhiteSpace(entryId);
+            }
+
             BattleRuntimeState state = BattleSnapshotRuntimeState.GetState();
             return agent != null &&
                 GlobalCaptainPerkRuntimeState.AreAgentStatEffectsReadyFor(state) &&
@@ -517,21 +539,25 @@ namespace CoopSpectator.MissionModels
                 float baseArmArmor = spawnEquipment.GetArmArmorSum();
                 float baseLegArmor = spawnEquipment.GetLegArmorSum();
                 float finalHeadArmor = ResolveCampaignHumanArmor(
+                    agent,
                     baseHeadArmor,
                     entryId,
                     isMounted,
                     personalArmorFactor);
                 float finalTorsoArmor = ResolveCampaignHumanArmor(
+                    agent,
                     baseTorsoArmor,
                     entryId,
                     isMounted,
                     personalArmorFactor);
                 float finalArmArmor = ResolveCampaignHumanArmor(
+                    agent,
                     baseArmArmor,
                     entryId,
                     isMounted,
                     personalArmorFactor);
                 float finalLegArmor = ResolveCampaignHumanArmor(
+                    agent,
                     baseLegArmor,
                     entryId,
                     isMounted,
@@ -578,7 +604,8 @@ namespace CoopSpectator.MissionModels
                 if (TryResolveGlobalCaptainEntryId(riderAgent, out riderEntryId))
                 {
                     var captainAccumulator = new CaptainPerkBonusAccumulator(mountArmor);
-                    captainToughSteedApplied = GlobalCaptainPerkRuntimeState.AddEffect(
+                    captainToughSteedApplied = CoopSeaCaptainPerks.AddEffect(
+                        riderAgent,
                         riderEntryId,
                         "RidingToughSteed",
                         captainAccumulator);
@@ -606,6 +633,7 @@ namespace CoopSpectator.MissionModels
         }
 
         private static float ResolveCampaignHumanArmor(
+            Agent agent,
             float equipmentArmor,
             string entryId,
             bool isMounted,
@@ -615,11 +643,12 @@ namespace CoopSpectator.MissionModels
             if (!string.IsNullOrWhiteSpace(entryId))
             {
                 var accumulator = new CaptainPerkBonusAccumulator(armor);
-                GlobalCaptainPerkRuntimeState.AddEffect(
+                CoopSeaCaptainPerks.AddEffect(
+                    agent,
                     entryId,
                     isMounted ? "RidingDauntlessSteed" : "AthleticsIgnorePain",
                     accumulator);
-                GlobalCaptainPerkRuntimeState.AddEffect(entryId, "EngineeringMetallurgy", accumulator);
+                CoopSeaCaptainPerks.AddEffect(agent, entryId, "EngineeringMetallurgy", accumulator);
                 if (accumulator.HasEffects)
                     armor = accumulator.Result;
             }
@@ -647,6 +676,7 @@ namespace CoopSpectator.MissionModels
                 return;
 
             string captainPerks = BuildCaptainArmorEffectSummary(
+                agent,
                 entryId,
                 isMounted ? "RidingDauntlessSteed" : "AthleticsIgnorePain",
                 "EngineeringMetallurgy");
@@ -696,7 +726,7 @@ namespace CoopSpectator.MissionModels
             string horseId = spawnEquipment?[EquipmentIndex.Horse].Item?.StringId ?? "none";
             string harnessId = spawnEquipment?[EquipmentIndex.HorseHarness].Item?.StringId ?? "none";
             string captainPerk = captainToughSteedApplied
-                ? BuildCaptainArmorEffectSummary(riderEntryId, "RidingToughSteed")
+                ? BuildCaptainArmorEffectSummary(riderAgent, riderEntryId, "RidingToughSteed")
                 : "none";
             string logKey =
                 "mount|" + mountAgent.Index + "|" + (riderEntryId ?? string.Empty) + "|" + horseId + "|" + harnessId + "|" +
@@ -719,7 +749,7 @@ namespace CoopSpectator.MissionModels
                 " Mission=" + (mountAgent.Mission?.SceneName ?? "null") + ".");
         }
 
-        private static string BuildCaptainArmorEffectSummary(string entryId, params string[] perkIds)
+        private static string BuildCaptainArmorEffectSummary(Agent fighter, string entryId, params string[] perkIds)
         {
             if (string.IsNullOrWhiteSpace(entryId) || perkIds == null || perkIds.Length == 0)
                 return "none";
@@ -727,11 +757,11 @@ namespace CoopSpectator.MissionModels
             var summaries = new List<string>();
             foreach (string perkId in perkIds)
             {
-                if (GlobalCaptainPerkRuntimeState.TryGetEffect(entryId, perkId, out var effect))
+                if (CoopSeaCaptainPerks.TryGetEffect(fighter, entryId, perkId, out float bonus, out string incrementType))
                 {
                     summaries.Add(
-                        perkId + "=" + FormatDiagnosticFloat(effect.Bonus) +
-                        "(" + (string.IsNullOrWhiteSpace(effect.IncrementType) ? "additive" : effect.IncrementType) + ")");
+                        perkId + "=" + FormatDiagnosticFloat(bonus) +
+                        "(" + (string.IsNullOrWhiteSpace(incrementType) ? "additive" : incrementType) + ")");
                 }
             }
 
