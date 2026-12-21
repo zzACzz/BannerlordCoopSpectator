@@ -79,6 +79,31 @@ namespace CoopSpectator.MissionModels
             TryApplyExactPersonalDrivenPropertyOverrides(agent, agentDrivenProperties);
             TryApplyGlobalCaptainDrivenProperties(agent, agentDrivenProperties);
             TryApplyNavalCombatPenalty(agent, agentDrivenProperties);
+            ApplyCampaignWeather(agent, agentDrivenProperties);
+        }
+
+        // Rain slows fighters and mounts, night slows mounts, and rain, thick fog and night
+        // spoil the aim of fighters the AI controls (CoopWeatherRules). The campaign puts the
+        // same factors on the same three values; the base model sets each of them afresh on
+        // every update, so the factor is applied once per update.
+        private static void ApplyCampaignWeather(Agent agent, AgentDrivenProperties agentDrivenProperties)
+        {
+            if (agent == null || agentDrivenProperties == null)
+                return;
+
+            CoopWeatherRules weather = CoopBattleWeather.For(agent.Mission);
+            if (!weather.ChangesFighters)
+                return;
+
+            if (agent.IsHuman)
+            {
+                agentDrivenProperties.MaxSpeedMultiplier *= weather.FootSpeed;
+                agentDrivenProperties.AiShooterError *= weather.AiShooterError;
+            }
+            else
+            {
+                agentDrivenProperties.MountSpeed *= weather.MountSpeed;
+            }
         }
 
         public override float GetDifficultyModifier()

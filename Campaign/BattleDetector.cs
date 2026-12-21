@@ -3901,6 +3901,9 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
                 TaleWorlds.CampaignSystem.Campaign.Current == null)
                 return;
 
+            if (mission != null && mission.CurrentState == Mission.State.Continuing)
+                TraceCampaignSceneWeather(mission);
+
             if (DateTime.UtcNow < _nextMissionBattleResultPollUtc)
                 return;
 
@@ -6340,6 +6343,69 @@ namespace CoopSpectator.Campaign // Тримаємо battle/campaign логік�
             catch (Exception ex)
             {
                 ModLogger.Info("BattleDetector: failed to capture siege mission initializer profile. " + ex.Message);
+            }
+        }
+
+        // Off by default (CoopDebugConfig.WeatherTrace, weather=1). The campaign's weather
+        // rules read rain, snow and fog from the battle scene, and the engine fills those
+        // from the mission record in native code. This line puts the two side by side, once
+        // per mission, as soon as the mission runs. Only a battle the campaign opens itself
+        // (no co-op server started) has the stock scene: a co-op battle never opens it on
+        // the host, and there the line shows the network scene (Network=True).
+        private static Mission _weatherTracedMission;
+
+        private static void TraceCampaignSceneWeather(Mission mission)
+        {
+            if (!CoopDebugConfig.WeatherTrace || mission?.Scene == null || ReferenceEquals(_weatherTracedMission, mission))
+                return;
+
+            _weatherTracedMission = mission;
+            try
+            {
+                var scene = mission.Scene;
+                string record = "none";
+                object boxedRecord =
+                    TryGetPropertyValue(mission, "InitializerRecord") ??
+                    TryGetPropertyValue(mission, "<InitializerRecord>k__BackingField") ??
+                    (object)_hostCaptureInitializer;
+                if (boxedRecord is MissionInitializerRecord initializer)
+                {
+                    AtmosphereInfo asked = initializer.AtmosphereOnCampaign;
+                    record = "Rain=" + asked.RainInfo.Density.ToString("0.###", CultureInfo.InvariantCulture) +
+                        " Snow=" + asked.SnowInfo.Density.ToString("0.###", CultureInfo.InvariantCulture) +
+                        " Fog=" + asked.FogInfo.Density.ToString("0.###", CultureInfo.InvariantCulture) +
+                        " Hour=" + asked.TimeInfo.TimeOfDay.ToString("0.##", CultureInfo.InvariantCulture) +
+                        " Season=" + asked.TimeInfo.Season +
+                        " Weather=" + (asked.InterpolatedAtmosphereName ?? "null") +
+                        " Profile=" + (asked.AtmosphereName ?? "null");
+                }
+
+                string mapWeather = "unknown";
+                MobileParty mainParty = MobileParty.MainParty;
+                var weatherModel = TaleWorlds.CampaignSystem.Campaign.Current?.Models?.MapWeatherModel;
+                if (weatherModel != null && mainParty != null)
+                {
+                    Vec2 position = (mainParty.MapEvent != null ? mainParty.MapEvent.Position : mainParty.Position).ToVec2();
+                    mapWeather = weatherModel.GetWeatherEventInPosition(position) + "/" +
+                        weatherModel.GetWeatherEffectOnTerrainForPosition(position);
+                }
+
+                ModLogger.Info(
+                    "BattleDetector: weather trace, battle scene. Network=" + GameNetwork.IsClient +
+                    " Scene=" + (mission.SceneName ?? "null") +
+                    " SceneRain=" + scene.GetRainDensity().ToString("0.###", CultureInfo.InvariantCulture) +
+                    " SceneSnow=" + scene.GetSnowDensity().ToString("0.###", CultureInfo.InvariantCulture) +
+                    " SceneFog=" + scene.GetFog().ToString("0.###", CultureInfo.InvariantCulture) +
+                    " SceneIndoor=" + scene.IsAtmosphereIndoor +
+                    " SceneHour=" + scene.TimeOfDay.ToString("0.##", CultureInfo.InvariantCulture) +
+                    " CampaignHour=" + CampaignTime.Now.CurrentHourInDay.ToString("0.##", CultureInfo.InvariantCulture) +
+                    " CampaignNight=" + CampaignTime.Now.IsNightTime +
+                    " MapWeather=" + mapWeather +
+                    " Record={" + record + "}.");
+            }
+            catch (Exception ex)
+            {
+                ModLogger.Info("BattleDetector: weather trace failed. " + ex.GetType().Name + ": " + ex.Message);
             }
         }
 

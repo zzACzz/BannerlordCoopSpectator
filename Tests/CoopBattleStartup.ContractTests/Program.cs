@@ -49,6 +49,7 @@ internal static class Program
             ValidateNavalMoraleEffects();
             ValidateNavalAtmosphereProfiles();
         ValidateLandAtmosphereProfiles();
+        ValidateWeatherRules();
             ValidateSnapshotRefreshPreservesDeferredBootstrap();
             ValidateSnapshotReadyReplaysDeferredBootstrap();
             ValidateMissionBoundaryClearsDeferredBootstrap();
@@ -1269,6 +1270,39 @@ internal static class Program
                CoopLandAtmosphereProfiles.SnowDensity("dense_rainy", 0.85f) == 0f &&
                CoopLandAtmosphereProfiles.SnowDensity("semi_snowy", 0.6f) == 0.6f,
             "The campaign sends snow 0.85 in any weather and rain 0.6 for wet ground; only the weather's name lets either fall.");
+    }
+
+    private static void ValidateWeatherRules()
+    {
+        bool Near(float left, float right) => Math.Abs(left - right) < 0.0001f;
+        CoopWeatherRules clearDay = CoopWeatherRules.From("semicloudy_empire", 0f, 12f);
+        CoopWeatherRules clearNight = CoopWeatherRules.From("semicloudy_field_battle", 0f, 1.57f);
+        Assert(!clearDay.ChangesFighters && clearDay.MissileSpeed == 1f && clearDay.MissileRange == 1f &&
+               clearNight.FootSpeed == 1f && Near(clearNight.MountSpeed, 0.9f) && Near(clearNight.AiShooterError, 1.1f) &&
+               clearNight.MissileSpeed == 1f && clearNight.MissileRange == 1f,
+            "A clear day changes nothing; a clear night slows mounts and adds a tenth to the AI's aim error.");
+        CoopWeatherRules storm = CoopWeatherRules.From("dense_rainy", 0.951f, 11.44f);
+        CoopWeatherRules lightRain = CoopWeatherRules.From("wet", 0.7f, 15f);
+        CoopWeatherRules stormNight = CoopWeatherRules.From("dense_rainy", 0.94f, 1.96f);
+        Assert(Near(storm.MissileSpeed, 0.9f) && storm.MissileRange == 1f && Near(storm.FootSpeed, 0.9f) &&
+               Near(storm.MountSpeed, 0.9f) && Near(storm.AiShooterError, 1.3f) &&
+               Near(lightRain.MissileSpeed, 0.9f) && Near(lightRain.FootSpeed, 0.9f) && Near(lightRain.AiShooterError, 1.3f) &&
+               Near(stormNight.MountSpeed, 0.81f) && Near(stormNight.AiShooterError, 1.4f) && Near(stormNight.FootSpeed, 0.9f),
+            "Rain slows arrows, fighters and mounts and caps the AI's aim error at three tenths; night adds its own share.");
+        CoopWeatherRules snow = CoopWeatherRules.From("semi_snowy", 0.55f, 12f);
+        CoopWeatherRules blizzard = CoopWeatherRules.From("dense_snowy", 0.85f, 12f);
+        Assert(Near(CoopWeatherRules.FogStrength("semicloudy_vlandia"), 0f) && Near(CoopWeatherRules.FogStrength("dense_rainy"), 0f) &&
+               Near(CoopWeatherRules.FogStrength("semi_snowy"), 0.2f) && Near(CoopWeatherRules.FogStrength("dense_snowy"), 1f) &&
+               Near(snow.MissileSpeed, 0.9f) && Near(snow.MissileRange, 0.96f) && snow.FootSpeed == 1f && snow.MountSpeed == 1f &&
+               Near(snow.AiShooterError, 1.06f) &&
+               Near(blizzard.MissileRange, 0.8f) && Near(blizzard.AiShooterError, 1.3f) && blizzard.FootSpeed == 1f,
+            "The fog penalty grows with the fog the weather stores: none in haze, a fifth in snow, whole in a blizzard; snow does not slow movement.");
+        Assert(CoopWeatherRules.IsNight(0f) && CoopWeatherRules.IsNight(1.99f) && !CoopWeatherRules.IsNight(2f) &&
+               !CoopWeatherRules.IsNight(21.99f) && CoopWeatherRules.IsNight(22f) && CoopWeatherRules.IsNight(-1f) &&
+               !CoopWeatherRules.IsNight(float.NaN) &&
+               !CoopWeatherRules.From("semicloudy_empire", float.NaN, 12f).ChangesFighters &&
+               !CoopWeatherRules.None.ChangesFighters,
+            "The campaign's night runs from 22 to 2 by whole hours; a broken value changes nothing.");
     }
 
     private static void ValidateNavalMoraleEffects()

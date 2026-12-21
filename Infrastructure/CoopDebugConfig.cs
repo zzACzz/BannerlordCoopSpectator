@@ -27,12 +27,15 @@ namespace CoopSpectator.Infrastructure
         private const string EnvNavalMoraleTrace = "COOPSPECTATOR_NAVAL_MORALE_TRACE";
         private const string SharedNavalHelmTraceKey = "naval_helm";
         private const string EnvNavalHelmTrace = "COOPSPECTATOR_NAVAL_HELM_TRACE";
+        private const string SharedWeatherTraceKey = "weather";
+        private const string EnvWeatherTrace = "COOPSPECTATOR_WEATHER_TRACE";
         private static bool? _possessionDiagnosticsRuntimeOverride;
         private static bool? _moraleDiagnosticsRuntimeOverride;
         private static bool? _sharedPossessionDiagnosticsOverride;
         private static bool? _sharedMoraleDiagnosticsOverride;
         private static bool? _sharedNavalMoraleTraceOverride;
         private static bool? _sharedNavalHelmTraceOverride;
+        private static bool? _sharedWeatherTraceOverride;
         private static DateTime _sharedDebugOverrideCacheExpiresUtc = DateTime.MinValue;
         private static readonly object SharedDebugOverrideLock = new object();
 
@@ -100,6 +103,21 @@ namespace CoopSpectator.Infrastructure
             {
                 RefreshSharedDebugOverrideCacheIfNeeded();
                 return _sharedNavalHelmTraceOverride ?? GetEnvBool(EnvNavalHelmTrace);
+            }
+        }
+
+        /// <summary>
+        /// Weather facts of the host's campaign battle scene: one line per battle with the
+        /// rain, snow and fog the scene reports next to what the mission record asked for.
+        /// Off by default; flipped for one run with the line weather=1 in the shared
+        /// override file.
+        /// </summary>
+        public static bool WeatherTrace
+        {
+            get
+            {
+                RefreshSharedDebugOverrideCacheIfNeeded();
+                return _sharedWeatherTraceOverride ?? GetEnvBool(EnvWeatherTrace);
             }
         }
 
@@ -178,6 +196,7 @@ namespace CoopSpectator.Infrastructure
                 _sharedMoraleDiagnosticsOverride = null;
                 _sharedNavalMoraleTraceOverride = null;
                 _sharedNavalHelmTraceOverride = null;
+                _sharedWeatherTraceOverride = null;
                 try
                 {
                     string path = GetSharedDebugOverridePath();
@@ -208,6 +227,8 @@ namespace CoopSpectator.Infrastructure
                                 _sharedNavalMoraleTraceOverride = parsedValue.Value;
                             else if (string.Equals(key, SharedNavalHelmTraceKey, StringComparison.OrdinalIgnoreCase))
                                 _sharedNavalHelmTraceOverride = parsedValue.Value;
+                            else if (string.Equals(key, SharedWeatherTraceKey, StringComparison.OrdinalIgnoreCase))
+                                _sharedWeatherTraceOverride = parsedValue.Value;
                         }
                     }
                 }
@@ -217,6 +238,7 @@ namespace CoopSpectator.Infrastructure
                     _sharedMoraleDiagnosticsOverride = null;
                     _sharedNavalMoraleTraceOverride = null;
                     _sharedNavalHelmTraceOverride = null;
+                    _sharedWeatherTraceOverride = null;
                 }
                 finally
                 {

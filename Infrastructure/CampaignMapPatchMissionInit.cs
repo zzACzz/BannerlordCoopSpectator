@@ -359,9 +359,10 @@ namespace CoopSpectator.Infrastructure
         internal static AtmosphereInfo CreateNavalAtmosphere(CampaignAtmosphereSnapshotMessage snapshot)
         {
             var atmosphere = new AtmosphereInfo();
-            if (CoopNavalAtmosphereProfiles.HasCampaignWeather(snapshot.TimeOfDay, snapshot.SunMaxBrightness,
-                    snapshot.SkyBrightness, snapshot.AmbientEnvironmentMultiplier) &&
-                TryNormalizeCampaignTimeOfDay(snapshot.TimeOfDay, out float hour))
+            bool hasWeather = CoopNavalAtmosphereProfiles.HasCampaignWeather(snapshot.TimeOfDay, snapshot.SunMaxBrightness,
+                snapshot.SkyBrightness, snapshot.AmbientEnvironmentMultiplier);
+            CoopBattleWeather.RememberSeaWeather(hasWeather ? snapshot : null);
+            if (hasWeather && TryNormalizeCampaignTimeOfDay(snapshot.TimeOfDay, out float hour))
             {
                 string profile = CoopNavalAtmosphereProfiles.Pick(
                     hour, snapshot.InterpolatedAtmosphereName, snapshot.NauticalIsInsideStorm == 1);
