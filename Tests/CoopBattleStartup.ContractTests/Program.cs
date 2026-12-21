@@ -1308,6 +1308,26 @@ internal static class Program
                Math.Abs(CoopPerkSeaRules.AmountAtSea("EngineeringTorsionEngines", 3f) - 1.5f) < 0.0001f &&
                CoopPerkSeaRules.AmountAtSea("OneHandedCavalry", 0.3f) == 0f,
             "At sea an added bonus, a chance or a flat amount scales with the rule.");
+        Assert(CoopPerkSeaRules.CaptainPerkCount == 100 &&
+               CoopPerkSeaRules.CountCaptain(CoopPerkSeaRule.None) == 96 &&
+               CoopPerkSeaRules.CountCaptain(CoopPerkSeaRule.Half) == 4 &&
+               CoopPerkSeaRules.CountCaptain(CoopPerkSeaRule.Full) == 0,
+            "100 land perks have a captain part: at sea 96 give nothing, 4 give half and none acts fully.");
+        Assert(CoopPerkSeaRules.Captain("TwoHandedShieldBreaker") == CoopPerkSeaRule.Half &&
+               CoopPerkSeaRules.Captain("TwoHandedVandal") == CoopPerkSeaRule.Half &&
+               CoopPerkSeaRules.Captain("PolearmStandardBearer") == CoopPerkSeaRule.Half &&
+               CoopPerkSeaRules.Captain("LeadershipHeroicLeader") == CoopPerkSeaRule.Half,
+            "Shield Breaker, Vandal, Standard Bearer and Heroic Leader are the captain parts that act at sea.");
+        Assert(CoopPerkSeaRules.Captain("OneHandedDeadlyPurpose") == CoopPerkSeaRule.None &&
+               CoopPerkSeaRules.Personal("OneHandedDeadlyPurpose") == CoopPerkSeaRule.Half &&
+               CoopPerkSeaRules.Captain("OneHandedToBeBlunt") == CoopPerkSeaRule.None &&
+               CoopPerkSeaRules.Captain("Windborne") == CoopPerkSeaRule.None &&
+               CoopPerkSeaRules.Captain(null) == CoopPerkSeaRule.None,
+            "The captain's rule is the rule of the Captain part only; a perk without one and an unknown id give nothing.");
+        Assert(Math.Abs(CoopPerkSeaRules.CaptainBonusAtSea("TwoHandedShieldBreaker", 0.1f) - 0.05f) < 0.0001f &&
+               Math.Abs(CoopPerkSeaRules.CaptainBonusAtSea("PolearmStandardBearer", -0.2f) + 0.1f) < 0.0001f &&
+               CoopPerkSeaRules.CaptainBonusAtSea("OneHandedDeadlyPurpose", 0.05f) == 0f,
+            "At sea a captain's bonus scales with the rule of his part.");
     }
 
     private static void ValidateNavalPerkEffects()

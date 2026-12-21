@@ -204,15 +204,15 @@ namespace CoopSpectator.MissionModels
                 attackerAgent.HasMount ||
                 attackerAgent.MountAgent != null;
             if (isMounted)
-                TryAddTrackedCaptainEffect(entryId, "RidingNomadicTraditions", accumulator, appliedEffects);
+                TryAddTrackedCaptainEffect(attackerAgent, entryId, "RidingNomadicTraditions", accumulator, appliedEffects);
             else
-                TryAddTrackedCaptainEffect(entryId, "AthleticsSurgingBlow", accumulator, appliedEffects);
+                TryAddTrackedCaptainEffect(attackerAgent, entryId, "AthleticsSurgingBlow", accumulator, appliedEffects);
 
             if (ResolveRelevantSkill(weaponComponent) == DefaultSkills.Polearm)
             {
-                TryAddTrackedCaptainEffect(entryId, "PolearmLancer", accumulator, appliedEffects);
+                TryAddTrackedCaptainEffect(attackerAgent, entryId, "PolearmLancer", accumulator, appliedEffects);
                 if (isMounted)
-                    TryAddTrackedCaptainEffect(entryId, "PolearmUnstoppableForce", accumulator, appliedEffects);
+                    TryAddTrackedCaptainEffect(attackerAgent, entryId, "PolearmUnstoppableForce", accumulator, appliedEffects);
             }
 
             float adjustedExtraLinearSpeed = accumulator.HasEffects
@@ -250,11 +250,11 @@ namespace CoopSpectator.MissionModels
             var accumulator = new CaptainPerkBonusAccumulator(baseArmor);
             SkillObject relevantSkill = ResolveRelevantSkill(weaponComponent);
             if (relevantSkill == DefaultSkills.Bow)
-                GlobalCaptainPerkRuntimeState.AddEffect(entryId, "BowBodkin", accumulator);
+                CoopSeaCaptainPerks.AddEffect(attackerAgent, entryId, "BowBodkin", accumulator);
             else if (relevantSkill == DefaultSkills.Crossbow)
-                GlobalCaptainPerkRuntimeState.AddEffect(entryId, "CrossbowPuncture", accumulator);
+                CoopSeaCaptainPerks.AddEffect(attackerAgent, entryId, "CrossbowPuncture", accumulator);
             else if (relevantSkill == DefaultSkills.Throwing)
-                GlobalCaptainPerkRuntimeState.AddEffect(entryId, "ThrowingWeakSpot", accumulator);
+                CoopSeaCaptainPerks.AddEffect(attackerAgent, entryId, "ThrowingWeakSpot", accumulator);
 
             if (!accumulator.HasEffects)
                 return false;
@@ -380,22 +380,23 @@ namespace CoopSpectator.MissionModels
         }
 
         private static bool TryAddTrackedCaptainEffect(
+            Agent fighter,
             string entryId,
             string perkId,
             CaptainPerkBonusAccumulator accumulator,
             ICollection<string> appliedEffects)
         {
-            if (!GlobalCaptainPerkRuntimeState.AddEffect(entryId, perkId, accumulator))
+            if (!CoopSeaCaptainPerks.AddEffect(fighter, entryId, perkId, accumulator))
                 return false;
 
             if (appliedEffects != null)
             {
                 string effectSummary = perkId;
-                if (GlobalCaptainPerkRuntimeState.TryGetEffect(entryId, perkId, out var effect))
+                if (CoopSeaCaptainPerks.TryGetEffect(fighter, entryId, perkId, out float bonus, out string incrementType))
                 {
                     effectSummary +=
-                        "=" + FormatDiagnosticFloat(effect.Bonus) +
-                        "(" + (string.IsNullOrWhiteSpace(effect.IncrementType) ? "additive" : effect.IncrementType) + ")";
+                        "=" + FormatDiagnosticFloat(bonus) +
+                        "(" + (string.IsNullOrWhiteSpace(incrementType) ? "additive" : incrementType) + ")";
                 }
                 appliedEffects.Add(effectSummary);
             }

@@ -173,27 +173,27 @@ namespace CoopSpectator.MissionModels
             var captainAccumulator = new CaptainPerkBonusAccumulator(exactPersonalResult);
             if (collisionData.IsMissile && attackerWeapon != null && attackerWeapon.IsConsumable)
             {
-                GlobalCaptainPerkRuntimeState.AddEffect(victimEntryId, "ThrowingSkirmisher", captainAccumulator);
+                CoopSeaCaptainPerks.AddEffect(victimAgent, victimEntryId, "ThrowingSkirmisher", captainAccumulator);
                 if (victimAgent.Character?.IsRanged == true)
-                    GlobalCaptainPerkRuntimeState.AddEffect(victimEntryId, "BowSkirmishPhaseMaster", captainAccumulator);
+                    CoopSeaCaptainPerks.AddEffect(victimAgent, victimEntryId, "BowSkirmishPhaseMaster", captainAccumulator);
                 if (victimWeapon != null && IsCrossbowSkill(ResolveRelevantSkill(victimWeapon)?.StringId))
-                    GlobalCaptainPerkRuntimeState.AddEffect(victimEntryId, "CrossbowCounterFire", captainAccumulator);
+                    CoopSeaCaptainPerks.AddEffect(victimAgent, victimEntryId, "CrossbowCounterFire", captainAccumulator);
             }
 
             if (IsShieldHit(collisionData))
-                GlobalCaptainPerkRuntimeState.AddEffect(victimEntryId, "OneHandedSteelCoreShields", captainAccumulator);
+                CoopSeaCaptainPerks.AddEffect(victimAgent, victimEntryId, "OneHandedSteelCoreShields", captainAccumulator);
             if (collisionData.IsHorseCharge)
             {
-                GlobalCaptainPerkRuntimeState.AddEffect(victimEntryId, "PolearmSureFooted", captainAccumulator);
-                GlobalCaptainPerkRuntimeState.AddEffect(victimEntryId, "AthleticsBraced", captainAccumulator);
+                CoopSeaCaptainPerks.AddEffect(victimAgent, victimEntryId, "PolearmSureFooted", captainAccumulator);
+                CoopSeaCaptainPerks.AddEffect(victimAgent, victimEntryId, "AthleticsBraced", captainAccumulator);
             }
             if (victimAgent.Formation != null &&
                 (int)victimAgent.Formation.ArrangementOrder.OrderEnum == 5 &&
                 attackerWeapon?.IsMeleeWeapon == true)
             {
-                GlobalCaptainPerkRuntimeState.AddEffect(victimEntryId, "OneHandedBasher", captainAccumulator);
+                CoopSeaCaptainPerks.AddEffect(victimAgent, victimEntryId, "OneHandedBasher", captainAccumulator);
             }
-            GlobalCaptainPerkRuntimeState.AddEffect(victimEntryId, "TacticsEliteReserves", captainAccumulator);
+            CoopSeaCaptainPerks.AddEffect(victimAgent, victimEntryId, "TacticsEliteReserves", captainAccumulator);
 
             return captainAccumulator.HasEffects
                 ? MathF.Max(0f, captainAccumulator.Result)
@@ -299,7 +299,7 @@ namespace CoopSpectator.MissionModels
                 if (TryResolveGlobalCaptainEntryId(humanDefender, out string entryId))
                 {
                     var captainAccumulator = new CaptainPerkBonusAccumulator(1f);
-                    GlobalCaptainPerkRuntimeState.AddEffect(entryId, "CrossbowDeftHands", captainAccumulator);
+                    CoopSeaCaptainPerks.AddEffect(humanDefender, entryId, "CrossbowDeftHands", captainAccumulator);
                     if (captainAccumulator.HasEffects)
                         factor += MathF.Max(0f, captainAccumulator.Result - 1f);
                 }
@@ -1002,8 +1002,9 @@ namespace CoopSpectator.MissionModels
 
             if (string.Equals(skillId, "OneHanded", StringComparison.OrdinalIgnoreCase))
             {
-                TryAddTrackedCaptainEffect(entryId, "RogueryCarver", accumulator, appliedEffects);
+                TryAddTrackedCaptainEffect(attackerAgent, entryId, "RogueryCarver", accumulator, appliedEffects);
                 TryAddTrackedCaptainEffect(
+                    attackerAgent,
                     entryId,
                     isMounted ? "OneHandedCavalry" : "OneHandedDeadlyPurpose",
                     accumulator,
@@ -1013,92 +1014,92 @@ namespace CoopSpectator.MissionModels
             {
                 if (isShieldHit)
                 {
-                    TryAddTrackedCaptainEffect(entryId, "TwoHandedWoodChopper", accumulator, appliedEffects);
-                    TryAddTrackedCaptainEffect(entryId, "TwoHandedShieldBreaker", accumulator, appliedEffects);
+                    TryAddTrackedCaptainEffect(attackerAgent, entryId, "TwoHandedWoodChopper", accumulator, appliedEffects);
+                    TryAddTrackedCaptainEffect(attackerAgent, entryId, "TwoHandedShieldBreaker", accumulator, appliedEffects);
                 }
                 if (victimIsMount)
-                    TryAddTrackedCaptainEffect(entryId, "TwoHandedBeastSlayer", accumulator, appliedEffects);
+                    TryAddTrackedCaptainEffect(attackerAgent, entryId, "TwoHandedBeastSlayer", accumulator, appliedEffects);
                 if (!isMounted)
-                    TryAddTrackedCaptainEffect(entryId, "TwoHandedRecklessCharge", accumulator, appliedEffects);
-                TryAddTrackedCaptainEffect(entryId, "TwoHandedHeadBasher", accumulator, appliedEffects);
-                TryAddTrackedCaptainEffect(entryId, "RogueryDashAndSlash", accumulator, appliedEffects);
+                    TryAddTrackedCaptainEffect(attackerAgent, entryId, "TwoHandedRecklessCharge", accumulator, appliedEffects);
+                TryAddTrackedCaptainEffect(attackerAgent, entryId, "TwoHandedHeadBasher", accumulator, appliedEffects);
+                TryAddTrackedCaptainEffect(attackerAgent, entryId, "RogueryDashAndSlash", accumulator, appliedEffects);
             }
             else if (string.Equals(skillId, "Polearm", StringComparison.OrdinalIgnoreCase))
             {
                 if (victimIsMount)
-                    TryAddTrackedCaptainEffect(entryId, "PolearmSteadKiller", accumulator, appliedEffects);
-                TryAddTrackedCaptainEffect(entryId, "PolearmPhalanx", accumulator, appliedEffects);
+                    TryAddTrackedCaptainEffect(attackerAgent, entryId, "PolearmSteadKiller", accumulator, appliedEffects);
+                TryAddTrackedCaptainEffect(attackerAgent, entryId, "PolearmPhalanx", accumulator, appliedEffects);
                 if (isMounted)
-                    TryAddTrackedCaptainEffect(entryId, "PolearmCavalry", accumulator, appliedEffects);
+                    TryAddTrackedCaptainEffect(attackerAgent, entryId, "PolearmCavalry", accumulator, appliedEffects);
                 else
                 {
-                    TryAddTrackedCaptainEffect(entryId, "PolearmPikeman", accumulator, appliedEffects);
+                    TryAddTrackedCaptainEffect(attackerAgent, entryId, "PolearmPikeman", accumulator, appliedEffects);
                     if (IsThrustCollision(collisionData))
                     {
-                        TryAddTrackedCaptainEffect(entryId, "PolearmBraced", accumulator, appliedEffects);
-                        TryAddTrackedCaptainEffect(entryId, "PolearmSharpenTheTip", accumulator, appliedEffects);
+                        TryAddTrackedCaptainEffect(attackerAgent, entryId, "PolearmBraced", accumulator, appliedEffects);
+                        TryAddTrackedCaptainEffect(attackerAgent, entryId, "PolearmSharpenTheTip", accumulator, appliedEffects);
                     }
                 }
             }
             else if (string.Equals(skillId, "Bow", StringComparison.OrdinalIgnoreCase) && weapon?.IsConsumable == true)
             {
-                TryAddTrackedCaptainEffect(entryId, "BowBowControl", accumulator, appliedEffects);
+                TryAddTrackedCaptainEffect(attackerAgent, entryId, "BowBowControl", accumulator, appliedEffects);
                 if ((BattleSnapshotRuntimeState.GetEntryState(entryId)?.Tier ?? 0) >= 3)
-                    TryAddTrackedCaptainEffect(entryId, "BowStrongBows", accumulator, appliedEffects);
+                    TryAddTrackedCaptainEffect(attackerAgent, entryId, "BowStrongBows", accumulator, appliedEffects);
             }
             else if (IsCrossbowSkill(skillId) && weapon?.IsConsumable == true)
             {
                 if (victimIsMount)
-                    TryAddTrackedCaptainEffect(entryId, "CrossbowUnhorser", accumulator, appliedEffects);
+                    TryAddTrackedCaptainEffect(attackerAgent, entryId, "CrossbowUnhorser", accumulator, appliedEffects);
                 if (victimAgent?.Character?.IsInfantry == true)
-                    TryAddTrackedCaptainEffect(entryId, "CrossbowSheriff", accumulator, appliedEffects);
-                TryAddTrackedCaptainEffect(entryId, "CrossbowHammerBolts", accumulator, appliedEffects);
-                TryAddTrackedCaptainEffect(entryId, "EngineeringDreadfulSieger", accumulator, appliedEffects);
+                    TryAddTrackedCaptainEffect(attackerAgent, entryId, "CrossbowSheriff", accumulator, appliedEffects);
+                TryAddTrackedCaptainEffect(attackerAgent, entryId, "CrossbowHammerBolts", accumulator, appliedEffects);
+                TryAddTrackedCaptainEffect(attackerAgent, entryId, "EngineeringDreadfulSieger", accumulator, appliedEffects);
             }
             else if (string.Equals(skillId, "Throwing", StringComparison.OrdinalIgnoreCase))
             {
                 if (isShieldHit)
                 {
-                    TryAddTrackedCaptainEffect(entryId, "ThrowingShieldBreaker", accumulator, appliedEffects);
-                    TryAddTrackedCaptainEffect(entryId, "ThrowingSplinters", accumulator, appliedEffects);
+                    TryAddTrackedCaptainEffect(attackerAgent, entryId, "ThrowingShieldBreaker", accumulator, appliedEffects);
+                    TryAddTrackedCaptainEffect(attackerAgent, entryId, "ThrowingSplinters", accumulator, appliedEffects);
                 }
                 if (victimIsMount)
                 {
-                    TryAddTrackedCaptainEffect(entryId, "ThrowingHunter", accumulator, appliedEffects);
-                    TryAddTrackedCaptainEffect(entryId, "ThrowingKnockOff", accumulator, appliedEffects);
+                    TryAddTrackedCaptainEffect(attackerAgent, entryId, "ThrowingHunter", accumulator, appliedEffects);
+                    TryAddTrackedCaptainEffect(attackerAgent, entryId, "ThrowingKnockOff", accumulator, appliedEffects);
                 }
                 if (isMounted)
-                    TryAddTrackedCaptainEffect(entryId, "ThrowingMountedSkirmisher", accumulator, appliedEffects);
-                TryAddTrackedCaptainEffect(entryId, "ThrowingImpale", accumulator, appliedEffects);
+                    TryAddTrackedCaptainEffect(attackerAgent, entryId, "ThrowingMountedSkirmisher", accumulator, appliedEffects);
+                TryAddTrackedCaptainEffect(attackerAgent, entryId, "ThrowingImpale", accumulator, appliedEffects);
             }
 
             if (weapon?.IsMeleeWeapon == true)
             {
-                TryAddTrackedCaptainEffect(entryId, "AthleticsPowerful", accumulator, appliedEffects);
-                TryAddTrackedCaptainEffect(entryId, "EngineeringImprovedTools", accumulator, appliedEffects);
+                TryAddTrackedCaptainEffect(attackerAgent, entryId, "AthleticsPowerful", accumulator, appliedEffects);
+                TryAddTrackedCaptainEffect(attackerAgent, entryId, "EngineeringImprovedTools", accumulator, appliedEffects);
                 if (isMounted)
-                    TryAddTrackedCaptainEffect(entryId, "RidingMountedWarrior", accumulator, appliedEffects);
+                    TryAddTrackedCaptainEffect(attackerAgent, entryId, "RidingMountedWarrior", accumulator, appliedEffects);
             }
 
             if (weapon?.IsConsumable == true && isMounted)
-                TryAddTrackedCaptainEffect(entryId, "RidingHorseArcher", accumulator, appliedEffects);
+                TryAddTrackedCaptainEffect(attackerAgent, entryId, "RidingHorseArcher", accumulator, appliedEffects);
             if (collisionData.IsHorseCharge)
-                TryAddTrackedCaptainEffect(entryId, "RidingFullSpeed", accumulator, appliedEffects);
+                TryAddTrackedCaptainEffect(attackerAgent, entryId, "RidingFullSpeed", accumulator, appliedEffects);
             if (isShieldHit)
-                TryAddTrackedCaptainEffect(entryId, "EngineeringWallBreaker", accumulator, appliedEffects);
+                TryAddTrackedCaptainEffect(attackerAgent, entryId, "EngineeringWallBreaker", accumulator, appliedEffects);
             if (collisionData.EntityExists)
-                TryAddTrackedCaptainEffect(entryId, "TwoHandedVandal", accumulator, appliedEffects);
+                TryAddTrackedCaptainEffect(attackerAgent, entryId, "TwoHandedVandal", accumulator, appliedEffects);
 
             if (victimAgent?.Character != null)
             {
-                TryAddTrackedCaptainEffect(entryId, "TacticsCoaching", accumulator, appliedEffects);
+                TryAddTrackedCaptainEffect(attackerAgent, entryId, "TacticsCoaching", accumulator, appliedEffects);
                 if (victimAgent.Character.Culture?.IsBandit == true)
-                    TryAddTrackedCaptainEffect(entryId, "TacticsLawKeeper", accumulator, appliedEffects);
+                    TryAddTrackedCaptainEffect(attackerAgent, entryId, "TacticsLawKeeper", accumulator, appliedEffects);
                 if (isMounted && victimAgent.Character.IsInfantry)
-                    TryAddTrackedCaptainEffect(entryId, "TacticsGensdarmes", accumulator, appliedEffects);
+                    TryAddTrackedCaptainEffect(attackerAgent, entryId, "TacticsGensdarmes", accumulator, appliedEffects);
             }
             if (attackerAgent.Character?.Culture?.IsBandit == true)
-                TryAddTrackedCaptainEffect(entryId, "RogueryPartnersInCrime", accumulator, appliedEffects);
+                TryAddTrackedCaptainEffect(attackerAgent, entryId, "RogueryPartnersInCrime", accumulator, appliedEffects);
 
             if (!accumulator.HasEffects)
                 return false;
@@ -1111,22 +1112,23 @@ namespace CoopSpectator.MissionModels
         }
 
         private static bool TryAddTrackedCaptainEffect(
+            Agent fighter,
             string entryId,
             string perkId,
             CaptainPerkBonusAccumulator accumulator,
             ICollection<string> appliedEffects)
         {
-            if (!GlobalCaptainPerkRuntimeState.AddEffect(entryId, perkId, accumulator))
+            if (!CoopSeaCaptainPerks.AddEffect(fighter, entryId, perkId, accumulator))
                 return false;
 
             if (appliedEffects != null)
             {
                 string effectSummary = perkId;
-                if (GlobalCaptainPerkRuntimeState.TryGetEffect(entryId, perkId, out var effect))
+                if (CoopSeaCaptainPerks.TryGetEffect(fighter, entryId, perkId, out float bonus, out string incrementType))
                 {
                     effectSummary +=
-                        "=" + effect.Bonus.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) +
-                        "(" + (string.IsNullOrWhiteSpace(effect.IncrementType) ? "additive" : effect.IncrementType) + ")";
+                        "=" + bonus.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) +
+                        "(" + (string.IsNullOrWhiteSpace(incrementType) ? "additive" : incrementType) + ")";
                 }
                 appliedEffects.Add(effectSummary);
             }

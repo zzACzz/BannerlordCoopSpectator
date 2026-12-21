@@ -38,6 +38,21 @@ namespace CoopSpectator.Infrastructure
             }
         }
 
+        // The same rule for a bonus that is not a stored effect (a sea-scaled one).
+        public void Add(float bonus, string incrementType)
+        {
+            HasEffects = true;
+            if (!string.IsNullOrWhiteSpace(incrementType) &&
+                incrementType.IndexOf("factor", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                _factorBonus += bonus;
+            }
+            else
+            {
+                _additiveBonus += bonus;
+            }
+        }
+
         public float Result => (_baseValue + _additiveBonus) * Math.Max(0f, 1f + _factorBonus);
     }
 

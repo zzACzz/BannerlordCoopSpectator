@@ -43,6 +43,29 @@ namespace CoopSpectator.Infrastructure
         internal static CoopPerkSeaRule Secondary(string perkId) =>
             perkId != null && Table.TryGetValue(perkId, out var entry) ? entry.Secondary : CoopPerkSeaRule.Full;
 
+        // The rule of the part a formation captain gives to his troops. A land perk
+        // without a captain part, and an id the table does not know, give nothing.
+        internal static CoopPerkSeaRule Captain(string perkId) =>
+            perkId == null || !Table.TryGetValue(perkId, out var entry) ? CoopPerkSeaRule.None :
+            CaptainPrimary.Contains(perkId) ? entry.Primary :
+            CaptainSecondary.Contains(perkId) ? entry.Secondary : CoopPerkSeaRule.None;
+
+        // How many land perks carry this rule for the captain's part.
+        internal static int CountCaptain(CoopPerkSeaRule rule)
+        {
+            int count = 0;
+            foreach (string perkId in CaptainPrimary)
+                if (Captain(perkId) == rule) count++;
+            foreach (string perkId in CaptainSecondary)
+                if (Captain(perkId) == rule) count++;
+            return count;
+        }
+
+        internal const int CaptainPerkCount = 100;
+
+        // The bonus of a captain's part (added share or added amount) at sea.
+        internal static float CaptainBonusAtSea(string perkId, float bonus) => bonus * Scale(Captain(perkId));
+
         internal static bool IsKnown(string perkId) => perkId != null && Table.ContainsKey(perkId);
 
         // How many land perks carry this rule for the hero's own part.
@@ -62,6 +85,40 @@ namespace CoopSpectator.Infrastructure
 
         // A multiplier written as 1 + bonus (1.05, 0.9) at sea: the bonus part scales.
         internal static float FactorAtSea(string perkId, float factor) => 1f + (factor - 1f) * Scale(Personal(perkId));
+
+        // Land perks whose primary part has the role Captain.
+        private static readonly HashSet<string> CaptainPrimary = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "PolearmStandardBearer", "TacticsGensdarmes",
+        };
+
+        // Land perks whose secondary part has the role Captain.
+        private static readonly HashSet<string> CaptainSecondary = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "OneHandedWrappedHandles", "OneHandedBasher", "OneHandedCavalry", "OneHandedShieldBearer",
+            "OneHandedShieldWall", "OneHandedArrowCatcher", "OneHandedSteelCoreShields", "OneHandedFleetOfFoot",
+            "OneHandedDeadlyPurpose", "TwoHandedStrongGrip", "TwoHandedWoodChopper", "TwoHandedOnTheEdge",
+            "TwoHandedHeadBasher", "TwoHandedBeastSlayer", "TwoHandedShieldBreaker", "TwoHandedRecklessCharge",
+            "TwoHandedBladeMaster", "TwoHandedVandal", "PolearmPikeman", "PolearmCavalry", "PolearmBraced",
+            "PolearmSwiftSwing", "PolearmCleanThrust", "PolearmFootwork", "PolearmSteadKiller", "PolearmLancer",
+            "PolearmPhalanx", "PolearmSureFooted", "PolearmUnstoppableForce", "PolearmCounterweight",
+            "PolearmSharpenTheTip", "BowBowControl", "BowDeadAim", "BowBodkin", "BowNockingPoint", "BowRapidFire",
+            "BowQuickAdjustments", "BowStrongBows", "BowSkirmishPhaseMaster", "BowHorseMaster", "CrossbowUnhorser",
+            "CrossbowWindWinder", "CrossbowDonkeysSwiftness", "CrossbowSheriff", "CrossbowPuncture",
+            "CrossbowLooseAndMove", "CrossbowDeftHands", "CrossbowCounterFire", "CrossbowHammerBolts",
+            "CrossbowTerror", "ThrowingQuickDraw", "ThrowingShieldBreaker", "ThrowingHunter",
+            "ThrowingFlexibleFighter", "ThrowingMountedSkirmisher", "ThrowingRunningThrow", "ThrowingKnockOff",
+            "ThrowingSkirmisher", "ThrowingSplinters", "ThrowingPerfectTechnique", "ThrowingWeakSpot",
+            "ThrowingImpale", "RidingFullSpeed", "RidingNimbleStead", "RidingNomadicTraditions", "RidingSagittarius",
+            "RidingMountedWarrior", "RidingHorseArcher", "RidingThunderousCharge", "RidingAnnoyingBuzz",
+            "RidingDauntlessSteed", "RidingToughSteed", "AthleticsMorningExercise", "AthleticsFury",
+            "AthleticsFormFittingArmor", "AthleticsSprint", "AthleticsPowerful", "AthleticsSurgingBlow",
+            "AthleticsBraced", "AthleticsStrongArms", "AthleticsIgnorePain", "TacticsTightFormations",
+            "TacticsLooseFormations", "TacticsExtendedSkirmish", "TacticsDecisiveBattle", "TacticsSmallUnitTactics",
+            "TacticsLawkeeper", "TacticsCoaching", "TacticsEliteReserves", "RogueryPartnersInCrime", "RogueryCarver",
+            "RogueryDashAndSlash", "LeadershipHeroicLeader", "LeadershipInspiringLeader", "EngineeringWallBreaker",
+            "EngineeringDreadfulSieger", "EngineeringMetallurgy", "EngineeringImprovedTools",
+        };
 
         // perk id -> primary part, secondary part, the hero's own part.
         private static readonly Dictionary<string, Entry> Table = new Dictionary<string, Entry>(StringComparer.OrdinalIgnoreCase)

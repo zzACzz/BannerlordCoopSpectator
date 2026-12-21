@@ -117,7 +117,7 @@ namespace CoopSpectator.MissionModels
                 agent?.Team?.Side ?? BattleSideEnum.None) * 1.1f;
             var lossAccumulator = new CaptainPerkBonusAccumulator(moraleLossBase);
             if (TryResolveEntry(agent, out string entryId, out RosterEntryState entry))
-                GlobalCaptainPerkRuntimeState.AddEffect(entryId, "PolearmStandardBearer", lossAccumulator);
+                CoopSeaCaptainPerks.AddEffect(agent, entryId, "PolearmStandardBearer", lossAccumulator, captainIncluded: true);
             AddQuartermasterPriceOfLoyalty(entry, lossAccumulator);
 
             float moraleLoss = Math.Max(0f, lossAccumulator.Result);
@@ -255,19 +255,19 @@ namespace CoopSpectator.MissionModels
                 if (isMelee && isMounted)
                 {
                     AddPersonalFactor(affectorEntry, "RidingThunderousCharge", 0.2f, accumulator);
-                    GlobalCaptainPerkRuntimeState.AddEffect(affectorEntryId, "RidingThunderousCharge", accumulator);
+                    CoopSeaCaptainPerks.AddEffect(affectorAgent, affectorEntryId, "RidingThunderousCharge", accumulator, captainIncluded: true);
                 }
 
                 if (relevantSkill == DefaultSkills.Crossbow)
-                    GlobalCaptainPerkRuntimeState.AddEffect(affectorEntryId, "CrossbowTerror", accumulator);
+                    CoopSeaCaptainPerks.AddEffect(affectorAgent, affectorEntryId, "CrossbowTerror", accumulator, captainIncluded: true);
 
                 if (isRanged && isMounted)
                 {
                     AddPersonalFactor(affectorEntry, "RidingAnnoyingBuzz", 0.2f, accumulator);
-                    GlobalCaptainPerkRuntimeState.AddEffect(affectorEntryId, "RidingAnnoyingBuzz", accumulator);
+                    CoopSeaCaptainPerks.AddEffect(affectorAgent, affectorEntryId, "RidingAnnoyingBuzz", accumulator, captainIncluded: true);
                 }
 
-                GlobalCaptainPerkRuntimeState.AddEffect(affectorEntryId, "LeadershipHeroicLeader", accumulator);
+                CoopSeaCaptainPerks.AddEffect(affectorAgent, affectorEntryId, "LeadershipHeroicLeader", accumulator, captainIncluded: true);
             }
 
             if (TryResolveEntry(affectedAgent, out string affectedEntryId, out RosterEntryState affectedEntry))
@@ -279,7 +279,7 @@ namespace CoopSpectator.MissionModels
                     arrangement == ArrangementOrder.ArrangementOrderEnum.Skein ||
                     arrangement == ArrangementOrder.ArrangementOrderEnum.Column)
                 {
-                    GlobalCaptainPerkRuntimeState.AddEffect(affectedEntryId, "TacticsTightFormations", accumulator);
+                    CoopSeaCaptainPerks.AddEffect(affectedAgent, affectedEntryId, "TacticsTightFormations", accumulator, captainIncluded: true);
                 }
 
                 if (arrangement == ArrangementOrder.ArrangementOrderEnum.Line ||
@@ -287,10 +287,10 @@ namespace CoopSpectator.MissionModels
                     arrangement == ArrangementOrder.ArrangementOrderEnum.Circle ||
                     arrangement == ArrangementOrder.ArrangementOrderEnum.Scatter)
                 {
-                    GlobalCaptainPerkRuntimeState.AddEffect(affectedEntryId, "TacticsLooseFormations", accumulator);
+                    CoopSeaCaptainPerks.AddEffect(affectedAgent, affectedEntryId, "TacticsLooseFormations", accumulator, captainIncluded: true);
                 }
 
-                GlobalCaptainPerkRuntimeState.AddEffect(affectedEntryId, "PolearmStandardBearer", accumulator);
+                CoopSeaCaptainPerks.AddEffect(affectedAgent, affectedEntryId, "PolearmStandardBearer", accumulator, captainIncluded: true);
                 AddQuartermasterPriceOfLoyalty(affectedEntry, accumulator);
             }
 
