@@ -286,6 +286,7 @@
     <Compile Include="..\Infrastructure\CoopMaterializedAgentEntrySnapshotContract.cs" Link="Infrastructure\CoopMaterializedAgentEntrySnapshotContract.cs" />
     <Compile Include="..\Infrastructure\CoopNavalCombatPenalty.cs" Link="Infrastructure\CoopNavalCombatPenalty.cs" />
     <Compile Include="..\Infrastructure\CoopNavalCrewEffects.cs" Link="Infrastructure\CoopNavalCrewEffects.cs" />
+    <Compile Include="..\Infrastructure\CoopLandAtmosphereProfiles.cs" Link="Infrastructure\CoopLandAtmosphereProfiles.cs" />
     <Compile Include="..\Infrastructure\CoopNavalAtmosphereProfiles.cs" Link="Infrastructure\CoopNavalAtmosphereProfiles.cs" />
     <Compile Include="..\Infrastructure\CoopNavalCrewShips.cs" Link="Infrastructure\CoopNavalCrewShips.cs" />
     <Compile Include="..\Infrastructure\CoopNavalMoraleEffects.cs" Link="Infrastructure\CoopNavalMoraleEffects.cs" />

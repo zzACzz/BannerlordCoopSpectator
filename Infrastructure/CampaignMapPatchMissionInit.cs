@@ -31,7 +31,8 @@ namespace CoopSpectator.Infrastructure
         public static bool TryApplyCampaignAtmosphereToLiveScene(Mission mission, string logSource)
         {
             if (mission?.Scene == null ||
-                !SceneRuntimeClassifier.IsExactSiegeAssaultWithDeploymentScene(mission.SceneName ?? string.Empty))
+                !SceneRuntimeClassifier.IsSceneAwareBattleRuntimeScene(mission.SceneName ?? string.Empty) ||
+                CoopNavalCrewShips.IsNavalMission(mission))
             {
                 return false;
             }
@@ -43,19 +44,20 @@ namespace CoopSpectator.Infrastructure
                 ? "CampaignMapPatchMissionInit.Atmosphere"
                 : logSource;
             BattleSnapshotMessage snapshot = TryResolveSnapshot(source);
-            if (snapshot == null ||
-                !ExactCampaignSiegeAssaultWithDeploymentRuntime.IsExactSiegeWithDeploymentScenario(snapshot.ScenarioContext))
-            {
+            if (snapshot == null || !UsesCampaignSky(snapshot.ScenarioContext))
                 return false;
-            }
 
             CampaignAtmosphereSnapshotMessage atmosphereSnapshot = snapshot.CampaignAtmosphere;
             if (atmosphereSnapshot == null)
-                return TryApplyCampaignTimeOfDayFallbackToLiveScene(mission, snapshot, source);
+            {
+                // The hour alone does not rebuild the sky; this path stays with the siege it was made for.
+                return ExactCampaignSiegeAssaultWithDeploymentRuntime.IsExactSiegeWithDeploymentScenario(snapshot.ScenarioContext) &&
+                    TryApplyCampaignTimeOfDayFallbackToLiveScene(mission, snapshot, source);
+            }
 
             try
             {
-                AtmosphereInfo atmosphere = CreateCampaignAtmosphereInfo(atmosphereSnapshot);
+                AtmosphereInfo atmosphere = CreateLandAtmosphere(atmosphereSnapshot);
                 float previousTimeOfDay = mission.Scene.TimeOfDay;
                 if (TryGetMissionInitializerRecord(mission, out MissionInitializerRecord initializerRecord) &&
                     AreCampaignAtmospheresEquivalent(initializerRecord.AtmosphereOnCampaign, atmosphere) &&
@@ -89,7 +91,7 @@ namespace CoopSpectator.Infrastructure
                 mission.Scene.SetGlobalWindStrengthVector(atmosphere.NauticalInfo.WindVector);
 
                 ModLogger.Info(
-                    "CampaignMapPatchMissionInit: applied reduced late campaign atmosphere fallback to live exact siege scene. " +
+                    "CampaignMapPatchMissionInit: applied reduced late campaign atmosphere fallback to the live scene. " +
                     "Scene=" + (mission.SceneName ?? "null") +
                     " PreviousTimeOfDay=" + previousTimeOfDay.ToString("0.###") +
                     " TimeOfDay=" + atmosphere.TimeInfo.TimeOfDay.ToString("0.###") +
@@ -102,7 +104,7 @@ namespace CoopSpectator.Infrastructure
             catch (Exception ex)
             {
                 ModLogger.Info(
-                    "CampaignMapPatchMissionInit: failed to apply campaign atmosphere to live exact siege scene. " +
+                    "CampaignMapPatchMissionInit: failed to apply campaign atmosphere to the live scene. " +
                     "Scene=" + (mission.SceneName ?? "null") +
                     " TimeOfDay=" + atmosphereSnapshot.TimeOfDay.ToString("0.###") +
                     " Message=" + ex.Message +
@@ -173,6 +175,7 @@ namespace CoopSpectator.Infrastructure
                 record.SceneHasMapPatch = false;
                 record.PatchCoordinates = new Vec2(0f, 0f);
                 record.PatchEncounterDir = new Vec2(0f, 0f);
+                ApplyCampaignAtmosphereContext(ref record, TryResolveSnapshot(source), runtimeScene, source);
                 ModLogger.Info(
                     source + ": skipped campaign map patch context for fixed day hideout scene. " +
                     "RuntimeScene=" + runtimeScene + ".");
@@ -193,6 +196,7 @@ namespace CoopSpectator.Infrastructure
 
             ApplyCampaignDifficultyContext(ref record, snapshot, runtimeScene, source);
             ApplySiegeSceneLevelContext(ref record, snapshot, runtimeScene, source);
+            ApplyCampaignAtmosphereContext(ref record, snapshot, runtimeScene, source);
 
             if (IsSiegeScenario(snapshot))
             {
@@ -201,7 +205,6 @@ namespace CoopSpectator.Infrastructure
                     .IsExactSiegeWithDeploymentScenario(
                         snapshot.ScenarioContext))
                 {
-                    ApplyCampaignAtmosphereContext(ref record, snapshot, runtimeScene, source);
                     ApplyOpenSiegeAssaultSceneProfile(ref record, snapshot, runtimeScene, source);
                     record.SceneHasMapPatch = false;
                     record.PatchCoordinates = new Vec2(0f, 0f);
@@ -302,31 +305,50 @@ namespace CoopSpectator.Infrastructure
             string source)
         {
             CampaignAtmosphereSnapshotMessage atmosphereSnapshot = snapshot?.CampaignAtmosphere;
-            if (atmosphereSnapshot == null ||
-                !ExactCampaignSiegeAssaultWithDeploymentRuntime.IsExactSiegeWithDeploymentScenario(snapshot?.ScenarioContext))
-            {
+            if (atmosphereSnapshot == null || !UsesCampaignSky(snapshot.ScenarioContext))
                 return;
-            }
 
-            AtmosphereInfo atmosphere = CreateCampaignAtmosphereInfo(atmosphereSnapshot);
-            if (TryNormalizeCampaignTimeOfDay(atmosphere.TimeInfo.TimeOfDay, out float normalizedTimeOfDay))
-                atmosphere.TimeInfo.TimeOfDay = normalizedTimeOfDay;
-
+            AtmosphereInfo atmosphere = CreateLandAtmosphere(atmosphereSnapshot);
             AtmosphereInfo previousAtmosphere = record.AtmosphereOnCampaign;
             if (AreCampaignAtmospheresEquivalent(previousAtmosphere, atmosphere))
                 return;
 
             record.AtmosphereOnCampaign = atmosphere;
             ModLogger.Info(
-                source + ": applied full campaign atmosphere to exact siege mission initializer. " +
-                "RuntimeScene=" + (runtimeScene ?? "unknown") +
-                " PreviousTimeOfDay=" + previousAtmosphere.TimeInfo.TimeOfDay.ToString("0.###") +
-                " TimeOfDay=" + atmosphere.TimeInfo.TimeOfDay.ToString("0.###") +
-                " AtmosphereName=" + (atmosphere.AtmosphereName ?? "null") +
-                " InterpolatedAtmosphereName=" + (atmosphere.InterpolatedAtmosphereName ?? "null") +
-                " SunBrightness=" + atmosphere.SunInfo.Brightness.ToString("0.###") +
-                " EnvironmentMultiplier=" + atmosphere.AmbientInfo.EnvironmentMultiplier.ToString("0.###") +
+                source + ": campaign sky for the land battle. Hour=" + atmosphere.TimeInfo.TimeOfDay.ToString("0.##") +
+                " Profile=" + atmosphere.AtmosphereName +
+                " CampaignWeather=" + (atmosphereSnapshot.InterpolatedAtmosphereName ?? "null") +
+                " Rain=" + atmosphereSnapshot.RainDensity.ToString("0.##") +
+                " Snow=" + atmosphereSnapshot.SnowDensity.ToString("0.##") +
+                " Season=" + atmosphereSnapshot.Season +
+                " RuntimeScene=" + (runtimeScene ?? "unknown") +
                 " AtmosphereSource=" + (atmosphereSnapshot.Source ?? "unknown") + ".");
+        }
+
+        // Battles under the open sky follow the campaign's hour and weather. The lord's hall
+        // is indoors, the night raid on a hideout depends on its own darkness, and a port
+        // blockade is a sea battle with its own sky (CreateNavalAtmosphere).
+        private static bool UsesCampaignSky(BattleScenarioContextMessage scenario) =>
+            !LordsHallScenarioContract.IsLordsHallScenario(scenario) &&
+            !CoopHideoutAmbushContract.IsHideoutAmbushScenario(scenario?.ScenarioKind) &&
+            scenario?.SiegeContext?.SiegeSubtype?.StartsWith("Blockade", StringComparison.OrdinalIgnoreCase) != true;
+
+        // The sky of a land battle: the campaign's state under a stand-alone profile picked
+        // by hour and weather (CoopLandAtmosphereProfiles). It goes into the mission record
+        // before the mission opens, on the server and on every client; a client that gets
+        // the battle after its scene opened applies the same profile to the open scene.
+        private static AtmosphereInfo CreateLandAtmosphere(CampaignAtmosphereSnapshotMessage snapshot)
+        {
+            AtmosphereInfo atmosphere = CreateCampaignAtmosphereInfo(snapshot);
+            if (!TryNormalizeCampaignTimeOfDay(snapshot.TimeOfDay, out float hour))
+                hour = 12f;
+
+            string weather = snapshot.InterpolatedAtmosphereName;
+            atmosphere.AtmosphereName = CoopLandAtmosphereProfiles.Pick(hour, weather);
+            atmosphere.TimeInfo.TimeOfDay = hour;
+            atmosphere.RainInfo.Density = CoopLandAtmosphereProfiles.RainDensity(weather, snapshot.RainDensity);
+            atmosphere.SnowInfo.Density = CoopLandAtmosphereProfiles.SnowDensity(weather, snapshot.SnowDensity);
+            return atmosphere;
         }
 
         // The sea battle's sky: the campaign hour, sun, rain, snow and fog under a
@@ -375,12 +397,10 @@ namespace CoopSpectator.Infrastructure
         private static AtmosphereInfo CreateCampaignAtmosphereInfo(
             CampaignAtmosphereSnapshotMessage snapshot)
         {
-            string atmosphereName = ResolveStandaloneSemiCloudyAtmosphereName(snapshot.TimeOfDay);
-
+            // The caller names the stand-alone profile: CreateLandAtmosphere or CreateNavalAtmosphere.
             return new AtmosphereInfo
             {
                 Seed = snapshot.Seed,
-                AtmosphereName = atmosphereName,
                 InterpolatedAtmosphereName = snapshot.InterpolatedAtmosphereName,
                 SunInfo = new SunInformation
                 {
@@ -484,67 +504,6 @@ namespace CoopSpectator.Infrastructure
             float difference = Math.Abs(normalizedLeft - normalizedRight);
             difference = Math.Min(difference, 24f - difference);
             return difference <= Math.Max(0f, tolerance);
-        }
-
-        private static string ResolveStandaloneSemiCloudyAtmosphereName(float campaignTimeOfDay)
-        {
-            if (!TryNormalizeCampaignTimeOfDay(campaignTimeOfDay, out float normalizedTimeOfDay))
-                normalizedTimeOfDay = 12f;
-
-            int profileHour;
-            if (normalizedTimeOfDay <= 12f)
-            {
-                profileHour = ClampStandaloneAtmosphereProfileHour(
-                    (int)Math.Round(normalizedTimeOfDay, MidpointRounding.AwayFromZero));
-            }
-            else if (normalizedTimeOfDay <= 15f)
-            {
-                profileHour = InterpolateStandaloneAtmosphereProfileHour(
-                    12,
-                    4,
-                    (normalizedTimeOfDay - 12f) / 3f);
-            }
-            else if (normalizedTimeOfDay <= 18f)
-            {
-                profileHour = InterpolateStandaloneAtmosphereProfileHour(
-                    4,
-                    3,
-                    (normalizedTimeOfDay - 15f) / 3f);
-            }
-            else if (normalizedTimeOfDay <= 22f)
-            {
-                profileHour = InterpolateStandaloneAtmosphereProfileHour(
-                    3,
-                    1,
-                    (normalizedTimeOfDay - 18f) / 4f);
-            }
-            else
-            {
-                profileHour = 1;
-            }
-
-            return "TOD_" + profileHour.ToString("00") + "_00_SemiCloudy";
-        }
-
-        private static int InterpolateStandaloneAtmosphereProfileHour(
-            int startProfileHour,
-            int endProfileHour,
-            float amount)
-        {
-            float clampedAmount = Math.Max(0f, Math.Min(1f, amount));
-            float interpolated = startProfileHour +
-                                 (endProfileHour - startProfileHour) * clampedAmount;
-            return ClampStandaloneAtmosphereProfileHour(
-                (int)Math.Round(interpolated, MidpointRounding.AwayFromZero));
-        }
-
-        private static int ClampStandaloneAtmosphereProfileHour(int profileHour)
-        {
-            if (profileHour < 1)
-                return 1;
-            if (profileHour > 12)
-                return 12;
-            return profileHour;
         }
 
         private static void ApplyCampaignDifficultyContext(

@@ -48,6 +48,7 @@ internal static class Program
             ValidatePerkSeaRules();
             ValidateNavalMoraleEffects();
             ValidateNavalAtmosphereProfiles();
+        ValidateLandAtmosphereProfiles();
             ValidateSnapshotRefreshPreservesDeferredBootstrap();
             ValidateSnapshotReadyReplaysDeferredBootstrap();
             ValidateMissionBoundaryClearsDeferredBootstrap();
@@ -1235,6 +1236,39 @@ internal static class Program
                !CoopNavalAtmosphereProfiles.HasCampaignWeather(0f, 0f, 0f, 0f) &&
                !CoopNavalAtmosphereProfiles.HasCampaignWeather(float.NaN, 35f, 25f, 0.5f),
             "An opening that carries wind and waves only keeps the scene's own sky.");
+    }
+
+    private static void ValidateLandAtmosphereProfiles()
+    {
+        Assert(CoopLandAtmosphereProfiles.Pick(12f, "semicloudy_field_battle") == "TOD_12_00_SemiCloudy" &&
+               CoopLandAtmosphereProfiles.Pick(9.207f, "semicloudy_empire") == "TOD_10_00_SemiCloudy" &&
+               CoopLandAtmosphereProfiles.Pick(9f, null) == CoopLandAtmosphereProfiles.Pick(15f, null) &&
+               CoopLandAtmosphereProfiles.Pick(6f, null) == "TOD_08_00_SemiCloudy" &&
+               CoopLandAtmosphereProfiles.Pick(18f, null) == "TOD_08_00_SemiCloudy" &&
+               CoopLandAtmosphereProfiles.Pick(21f, null) == "TOD_05_00_SemiCloudy",
+            "The land sky follows the campaign sun: highest at noon and the same height at equal hours before and after it.");
+        Assert(CoopLandAtmosphereProfiles.Pick(2f, null) == "TOD_03_00_SemiCloudy" &&
+               CoopLandAtmosphereProfiles.Pick(22.3f, null) == "TOD_03_00_SemiCloudy" &&
+               CoopLandAtmosphereProfiles.Pick(22.8f, null) == CoopLandAtmosphereProfiles.EarlyNight &&
+               CoopLandAtmosphereProfiles.Pick(0f, null) == CoopLandAtmosphereProfiles.Night &&
+               CoopLandAtmosphereProfiles.Pick(24.5f, "semi_snowy") == CoopLandAtmosphereProfiles.Night &&
+               CoopLandAtmosphereProfiles.Pick(-1f, "wet") == CoopLandAtmosphereProfiles.EarlyNight &&
+               CoopLandAtmosphereProfiles.Pick(0f, "dense_rainy") == CoopLandAtmosphereProfiles.RainyNight,
+            "The campaign sun rises at 2 and sets at 22; outside that the land battle is at night, with rain only when it rains.");
+        Assert(CoopLandAtmosphereProfiles.Pick(12f, "dense_rainy") == "TOD_12_00_HeavyRain" &&
+               CoopLandAtmosphereProfiles.Pick(16f, "semi_rainy") == "TOD_photo_09_00_rain" &&
+               CoopLandAtmosphereProfiles.Pick(20f, "dense_rainy") == "TOD_photo_08_00_rain_storm" &&
+               CoopLandAtmosphereProfiles.Pick(12f, "wet") == "TOD_12_00_Overcast" &&
+               CoopLandAtmosphereProfiles.Pick(17f, "dense_snowy") == "TOD_08_00_Overcast" &&
+               CoopLandAtmosphereProfiles.Pick(21f, "semi_snowy") == "TOD_06_00_Overcast",
+            "Falling rain takes a profile that stores rain; light rain and snow take the grey sky.");
+        Assert(CoopLandAtmosphereProfiles.RainDensity("dense_rainy", 0.89f) == 0.89f &&
+               CoopLandAtmosphereProfiles.RainDensity("wet", 0.7f) == 0.7f &&
+               CoopLandAtmosphereProfiles.RainDensity("semicloudy_vlandia", 0.6f) == 0f &&
+               CoopLandAtmosphereProfiles.SnowDensity("semicloudy_vlandia", 0.85f) == 0f &&
+               CoopLandAtmosphereProfiles.SnowDensity("dense_rainy", 0.85f) == 0f &&
+               CoopLandAtmosphereProfiles.SnowDensity("semi_snowy", 0.6f) == 0.6f,
+            "The campaign sends snow 0.85 in any weather and rain 0.6 for wet ground; only the weather's name lets either fall.");
     }
 
     private static void ValidateNavalMoraleEffects()
