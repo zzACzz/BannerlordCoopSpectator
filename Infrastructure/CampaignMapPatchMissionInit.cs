@@ -329,9 +329,36 @@ namespace CoopSpectator.Infrastructure
                 " AtmosphereSource=" + (atmosphereSnapshot.Source ?? "unknown") + ".");
         }
 
+        // The sea battle's sky: the campaign hour, sun, rain, snow and fog under a
+        // stand-alone War Sails profile (CoopNavalAtmosphereProfiles), plus the wind and
+        // waves. It goes into the mission record before the mission opens, on the server
+        // and on every client, which is the only stage where the engine builds the sky
+        // from it. An opening without campaign weather keeps the scene's own sky.
         internal static AtmosphereInfo CreateNavalAtmosphere(CampaignAtmosphereSnapshotMessage snapshot)
         {
             var atmosphere = new AtmosphereInfo();
+            if (CoopNavalAtmosphereProfiles.HasCampaignWeather(snapshot.TimeOfDay, snapshot.SunMaxBrightness,
+                    snapshot.SkyBrightness, snapshot.AmbientEnvironmentMultiplier) &&
+                TryNormalizeCampaignTimeOfDay(snapshot.TimeOfDay, out float hour))
+            {
+                string profile = CoopNavalAtmosphereProfiles.Pick(
+                    hour, snapshot.InterpolatedAtmosphereName, snapshot.NauticalIsInsideStorm == 1);
+                atmosphere = CreateCampaignAtmosphereInfo(snapshot);
+                atmosphere.AtmosphereName = profile;
+                atmosphere.TimeInfo.TimeOfDay = hour;
+                ModLogger.Info(
+                    "CampaignMapPatchMissionInit: campaign sky for the sea battle. Hour=" + hour.ToString("0.##") +
+                    " Profile=" + profile +
+                    " CampaignWeather=" + (snapshot.InterpolatedAtmosphereName ?? "null") +
+                    " Storm=" + snapshot.NauticalIsInsideStorm +
+                    " Rain=" + snapshot.RainDensity.ToString("0.##") +
+                    " Snow=" + snapshot.SnowDensity.ToString("0.##") + ".");
+            }
+            else
+            {
+                ModLogger.Info("CampaignMapPatchMissionInit: the sea battle opening has no campaign weather; the scene keeps its own sky.");
+            }
+
             atmosphere.NauticalInfo = new NauticalInformation
             {
                 WaveStrength = snapshot.NauticalWaveStrength,

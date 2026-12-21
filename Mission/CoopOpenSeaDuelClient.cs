@@ -176,6 +176,7 @@ namespace CoopSpectator.MissionBehaviors
             if (_offFleetReplicaCrew.Count > 0) HideOffFleetReplicaCrew();
             if (ControlTraceEnabled)
                 TraceControlState();
+            TraceHelmState();
             TickCollisionShake(dt);
             ReleaseStaleShipCamera();
             if (!GameNetwork.IsClient || GameNetwork.MyPeer?.IsSynchronized != true ||

@@ -21,12 +21,14 @@ namespace CoopSpectator.GameMode
                 throw new InvalidOperationException("The experimental naval duel mode is disabled.");
 
             CoopOpenSeaSceneBinding binding;
+            Network.Messages.CampaignAtmosphereSnapshotMessage weather;
             MissionBehavior role;
             if (GameNetwork.IsServer)
             {
 #if COOPSPECTATOR_DEDICATED
                 var arena = DedicatedServer.CoopCampaignMissionServer.TakeOpenSeaDuel(scene);
                 binding = arena.Binding;
+                weather = arena.Weather;
                 role = arena;
 #else
                 throw new InvalidOperationException("The naval duel requires the owned dedicated server.");
@@ -40,6 +42,7 @@ namespace CoopSpectator.GameMode
                     !CoopOpenSeaSceneBinding.TryDecodeForScenario(contract.ScenarioContext, out binding) ||
                     !binding.MatchesOpening(opening, binding.Digest))
                     throw new InvalidOperationException("The client has no admitted naval manifest.");
+                weather = opening.Atmosphere;
                 role = new CoopOpenSeaDuelClient(manifest, opening);
 #else
                 throw new InvalidOperationException("The dedicated process cannot join a naval duel as a client.");
@@ -50,7 +53,8 @@ namespace CoopSpectator.GameMode
             {
                 SceneLevels = binding.SceneLevels,
                 SceneHasMapPatch = binding.MapPatch.HasValue,
-                AtmosphereOnCampaign = CampaignMapPatchMissionInit.CreateNavalAtmosphere(binding.Atmosphere)
+                // Hour, sun and rain come from the whole opening, which both sides hold by now.
+                AtmosphereOnCampaign = CampaignMapPatchMissionInit.CreateNavalAtmosphere(weather ?? binding.Atmosphere)
             };
             if (binding.MapPatch.HasValue)
             {

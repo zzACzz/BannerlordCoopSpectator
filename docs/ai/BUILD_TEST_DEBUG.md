@@ -1836,6 +1836,7 @@ Then enable only the targeted second-level flag:
 | `COOPSPECTATOR_POSSESSION_DIAGNOSTICS` | controlled agent/corpse/possession |
 | `COOPSPECTATOR_MORALE_DIAGNOSTICS` | siege morale/panic/retreat |
 | `COOPSPECTATOR_NAVAL_MORALE_TRACE` or the line `naval_morale=1` in the shared override file | fleet battle crew morale: a line per ship every 5 s and a line per casualty; needs no verbose mode |
+| `COOPSPECTATOR_NAVAL_HELM_TRACE` or the line `naval_helm=1` in the shared override file | fleet battle helm: `CoopOpenSea: helm trace (server), battle start.` per ship (helm object id, pilot, formation captain, picked captain), then every 2 s `helm trace (server).` (is the player allowed, named refusal) and `helm trace (client).` (every condition of the original use-key offer: disabled flags, user, replaceable, reach, height, the helmsman's offset from the helm point, the server-sent permission) for the ship the player's fighter belongs to |
 | `COOPSPECTATOR_COMBAT_MODEL_DIAGNOSTICS` | cooperative combat model |
 | `COOPSPECTATOR_HIDEOUT_BOSS_CHOREOGRAPHY_DIAGNOSTICS` | hideout boss choreography |
 | `COOPSPECTATOR_SIEGE_TEAM_ADD_DIAGNOSTICS` | native siege team-add boundary |

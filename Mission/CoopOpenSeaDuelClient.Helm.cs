@@ -24,7 +24,7 @@ namespace CoopSpectator.MissionBehaviors
             internal CoopOpenSeaDuelClient Owner;
             internal ClientShip Ship;
             internal volatile ReplicaHelmState Source;
-            internal Agent Pilot, Actor;
+            internal Agent Pilot, Actor, Held;
             internal int PilotRevision, ActorRevision;
             internal bool Observed;
         }
@@ -99,6 +99,68 @@ namespace CoopSpectator.MissionBehaviors
             return replica;
         }
 
+        // Off by default (CoopDebugConfig.NavalHelmTrace, naval_helm=1): every 2 s, each
+        // condition the original focus code checks before it offers the use key on the
+        // helm of the ship the local fighter belongs to. Reads state only.
+        private float _nextHelmTrace;
+        private void TraceHelmState()
+        {
+            var mission = Mission;
+            if (mission == null || !GameNetwork.IsClient || mission.MissionEnded || mission.CurrentTime < _nextHelmTrace) return;
+            _nextHelmTrace = mission.CurrentTime + 2f;
+            if (!CoopDebugConfig.NavalHelmTrace) return;
+            var agent = mission.MainAgent;
+            if (agent?.IsActive() != true || agent.Formation == null) return;
+            try
+            {
+                foreach (var ship in _ships)
+                {
+                    if (!LiveReplica(ship) || !ReferenceEquals(CurrentReplicaFormation(ship), agent.Formation)) continue;
+                    var machine = _controls.Helm(ship.Root);
+                    var point = machine?.PilotStandingPoint;
+                    if (point == null) continue;
+                    ReplicaHelms.TryGetValue(machine, out var replica);
+                    var source = replica?.Source;
+                    var user = point.UserAgent;
+                    var entity = point.GameEntity.GlobalPosition;
+                    var userFrame = point.GetUserFrameForAgent(agent).Origin;
+                    float distanceSq = userFrame.AsVec2.DistanceSquared(agent.Position.AsVec2);
+                    float height = (point.UseOwnPositionInsteadOfWorldPosition ? entity.z : userFrame.GetGroundVec3().z) - agent.Position.z;
+                    var offset = user == null ? default : user.Position - entity;
+                    var targetOffset = user == null ? default : user.GetTargetPosition() - entity.AsVec2;
+                    var focus = mission.GetMissionBehavior<TaleWorlds.MountAndBlade.View.MissionViews.MissionMainAgentController>()?.InteractionComponent;
+                    ModLogger.Info("CoopOpenSea: helm trace (client). Formation=" + agent.Formation.Index + " Prefab=" + ship.Prefab +
+                        " Helm=" + point.Id.Id + " Agent=" + agent.Index + " Battle=" + (mission.Mode == TaleWorlds.Core.MissionMode.Battle) +
+                        " Offered=" + machine.GetValidVacantReachableStandingPointForAgent(agent).IsValid +
+                        " InteractionEnabled=" + mission.IsMainAgentObjectInteractionEnabled +
+                        " MachineDisabled=" + machine.IsDisabled + " MachineDeactivated=" + machine.IsDeactivated +
+                        " PointDeactivated=" + point.IsDeactivated + " DisabledForPlayers=" + point.IsDisabledForPlayers +
+                        " Controller=" + typeof(StandingPoint).GetField("_validControllerType", BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(point) +
+                        " DisabledForAgent=" + point.IsDisabledForAgent(agent) + " UsableByAgent=" + point.IsUsableByAgent(agent) +
+                        " AbleToUseMachine=" + agent.IsAbleToUseMachine() + " UsingObject=" + agent.IsUsingGameObject +
+                        " User=" + (user?.Index ?? -1) + " UserActive=" + (user?.IsActive() == true) +
+                        " UserIsPlayer=" + (user?.MissionPeer != null) + " UserSameTeam=" + (user != null && ReferenceEquals(user.Team, agent.Team)) +
+                        " UserHoldsPoint=" + (user != null && ReferenceEquals(user.CurrentlyUsedGameObject, point)) +
+                        " Replaceable=" + HasReplaceableStationUser(point, agent) + " Vacant=" + agent.ObjectHasVacantPosition(point) +
+                        " DistanceSq=" + distanceSq.ToString("0.00") + " Reach=" + agent.CanReachAndUseObject(point, distanceSq) +
+                        " Height=" + height.ToString("0.00") +
+                        " UserOffset=" + (user == null ? "none" : offset.x.ToString("0.00") + "," + offset.y.ToString("0.00") + "," + offset.z.ToString("0.00")) +
+                        " UserLocked=" + (user?.MovementLockedState.ToString() ?? "none") +
+                        " UserTargetOffset=" + (user == null ? "none" : targetOffset.x.ToString("0.00") + "," + targetOffset.y.ToString("0.00")) +
+                        " ServerRevision=" + (source?.Revision ?? -1) + " ServerActor=" + (source?.Value.Actor ?? -1) +
+                        " ServerAllowed=" + (source?.Value.Allowed == true) + " ServerPilot=" + (source?.Value.Pilot ?? -1) +
+                        " ServerVacant=" + (source?.Value.Vacant == true) + " ActorRevision=" + (replica?.ActorRevision ?? -1) +
+                        " PilotRevision=" + (replica?.PilotRevision ?? -1) +
+                        " Focus=" + (focus?.CurrentFocusedObject?.GetType().Name ?? "none") +
+                        " FocusMachine=" + (focus?.CurrentFocusedMachine?.GetType().Name ?? "none"));
+                }
+            }
+            catch (Exception exception)
+            {
+                ModLogger.Info("CoopOpenSea: helm trace (client) failed. " + exception.GetType().Name + ": " + exception.Message);
+            }
+        }
+
         private static bool HasReplaceableStationUser(UsableMissionObject point, Agent agent)
         {
             bool replaceable = point.HasAIUser;
@@ -143,7 +205,48 @@ namespace CoopSpectator.MissionBehaviors
             bool allowed = source != null && source.Revision > replica.ActorRevision && actor?.IsActive() == true &&
                 source.Value.Actor == actor.Index && source.Value.Allowed;
             replica.Owner._controls.MirrorHelmPermission(__instance.PilotStandingPoint, allowed);
+            HoldReplicaHelmsman(replica, __instance.PilotStandingPoint, pilot);
             return true;
+        }
+
+        // An AI helmsman seated when the crew spawns has no target frame on the server
+        // (the original OnPilotAssignedDuringSpawn turns scripted movement off), so none is
+        // synchronized. The client's own target is taken once, when the user is applied
+        // during the first synchronization, and nothing refreshes it: he drifts away from
+        // the helm he holds. Keep his target on the helm point and place him once per
+        // occupancy, as for rowers and ballista gunners. Presentation only.
+        private static void HoldReplicaHelmsman(ReplicaHelm replica, StandingPoint point, Agent pilot)
+        {
+            var mission = replica.Owner.Mission;
+            if (pilot == null || point == null || pilot.MissionPeer != null || ReferenceEquals(pilot, mission.MainAgent) ||
+                !pilot.IsActive() || !ReferenceEquals(pilot.Mission, mission) || !point.LockUserFrames ||
+                !point.GameEntity.IsValid || !ReferenceEquals(pilot.CurrentlyUsedGameObject, point))
+            {
+                replica.Held = null;
+                return;
+            }
+            var frame = point.GetUserFrameForAgent(pilot);
+            var position = frame.Origin.GetVec3WithoutValidity();
+            var direction = frame.Rotation.f;
+            if (!FiniteShipVector(position) || !FiniteShipVector(direction)) return;
+            var target = position.AsVec2;
+            bool placed = ReferenceEquals(replica.Held, pilot);
+            bool stale = pilot.MovementLockedState != AgentMovementLockedState.FrameLocked ||
+                pilot.GetTargetPosition().DistanceSquared(target) > 0.0001f ||
+                TaleWorlds.Library.Vec3.DotProduct(pilot.GetTargetDirection(), direction) < 0.9999f;
+            if (!placed && CoopDebugConfig.NavalHelmTrace)
+            {
+                var targetOffset = pilot.GetTargetPosition() - target;
+                var offset = pilot.Position - position;
+                ModLogger.Info("CoopOpenSea: helmsman held at the helm (client). Helm=" + point.Id.Id + " Pilot=" + pilot.Index +
+                    " Locked=" + pilot.MovementLockedState + " StaleTarget=" + stale +
+                    " TargetOffset=" + targetOffset.x.ToString("0.00") + "," + targetOffset.y.ToString("0.00") +
+                    " PositionOffset=" + offset.x.ToString("0.00") + "," + offset.y.ToString("0.00") + "," + offset.z.ToString("0.00"));
+            }
+            if (stale) pilot.SetTargetPositionAndDirection(in target, in direction);
+            if (placed) return;
+            replica.Held = pilot;
+            if (pilot.Position.DistanceSquared(position) > 0.25f) pilot.TeleportToPosition(position);
         }
 
         private static bool ConfirmedHelmPilot(ReplicaHelm replica, Agent pilot) =>

@@ -25,11 +25,14 @@ namespace CoopSpectator.Infrastructure
         private const string SharedMoraleDiagnosticsKey = "morale";
         private const string SharedNavalMoraleTraceKey = "naval_morale";
         private const string EnvNavalMoraleTrace = "COOPSPECTATOR_NAVAL_MORALE_TRACE";
+        private const string SharedNavalHelmTraceKey = "naval_helm";
+        private const string EnvNavalHelmTrace = "COOPSPECTATOR_NAVAL_HELM_TRACE";
         private static bool? _possessionDiagnosticsRuntimeOverride;
         private static bool? _moraleDiagnosticsRuntimeOverride;
         private static bool? _sharedPossessionDiagnosticsOverride;
         private static bool? _sharedMoraleDiagnosticsOverride;
         private static bool? _sharedNavalMoraleTraceOverride;
+        private static bool? _sharedNavalHelmTraceOverride;
         private static DateTime _sharedDebugOverrideCacheExpiresUtc = DateTime.MinValue;
         private static readonly object SharedDebugOverrideLock = new object();
 
@@ -82,6 +85,21 @@ namespace CoopSpectator.Infrastructure
             {
                 RefreshSharedDebugOverrideCacheIfNeeded();
                 return _sharedNavalMoraleTraceOverride ?? GetEnvBool(EnvNavalMoraleTrace);
+            }
+        }
+
+        /// <summary>
+        /// Trace of the helm in fleet battles: who holds it and why a player is or is not
+        /// offered it (a line per ship at battle start, then every 2 s for the ship each
+        /// player stands on, on the server and on the client). Off by default; flipped for
+        /// one run with the line naval_helm=1 in the shared override file.
+        /// </summary>
+        public static bool NavalHelmTrace
+        {
+            get
+            {
+                RefreshSharedDebugOverrideCacheIfNeeded();
+                return _sharedNavalHelmTraceOverride ?? GetEnvBool(EnvNavalHelmTrace);
             }
         }
 
@@ -159,6 +177,7 @@ namespace CoopSpectator.Infrastructure
                 _sharedPossessionDiagnosticsOverride = null;
                 _sharedMoraleDiagnosticsOverride = null;
                 _sharedNavalMoraleTraceOverride = null;
+                _sharedNavalHelmTraceOverride = null;
                 try
                 {
                     string path = GetSharedDebugOverridePath();
@@ -187,6 +206,8 @@ namespace CoopSpectator.Infrastructure
                                 _sharedMoraleDiagnosticsOverride = parsedValue.Value;
                             else if (string.Equals(key, SharedNavalMoraleTraceKey, StringComparison.OrdinalIgnoreCase))
                                 _sharedNavalMoraleTraceOverride = parsedValue.Value;
+                            else if (string.Equals(key, SharedNavalHelmTraceKey, StringComparison.OrdinalIgnoreCase))
+                                _sharedNavalHelmTraceOverride = parsedValue.Value;
                         }
                     }
                 }
@@ -195,6 +216,7 @@ namespace CoopSpectator.Infrastructure
                     _sharedPossessionDiagnosticsOverride = null;
                     _sharedMoraleDiagnosticsOverride = null;
                     _sharedNavalMoraleTraceOverride = null;
+                    _sharedNavalHelmTraceOverride = null;
                 }
                 finally
                 {

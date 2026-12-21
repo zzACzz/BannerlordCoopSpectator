@@ -47,6 +47,7 @@ internal static class Program
             ValidateNavalPerkEffects();
             ValidatePerkSeaRules();
             ValidateNavalMoraleEffects();
+            ValidateNavalAtmosphereProfiles();
             ValidateSnapshotRefreshPreservesDeferredBootstrap();
             ValidateSnapshotReadyReplaysDeferredBootstrap();
             ValidateMissionBoundaryClearsDeferredBootstrap();
@@ -1206,6 +1207,34 @@ internal static class Program
             "Only Hawk and Boar are kept per fighter from the end of deployment.");
         Assert(Math.Abs(CoopNavalCrewEffects.RammingMoraleFactor("ram") - 0.2f) < 0.0001f && CoopNavalCrewEffects.RammingMoraleFactor("lion") == 0f,
             "Ram is a 20 percent factor that adds to Shock and Awe in one ExplainedNumber.");
+    }
+
+    private static void ValidateNavalAtmosphereProfiles()
+    {
+        Assert(CoopNavalAtmosphereProfiles.Pick(12f, "semicloudy_field_battle", false) == "TOD_naval_12_00_SemiCloudy" &&
+               CoopNavalAtmosphereProfiles.Pick(11.49f, null, false) == "TOD_naval_12_00_SemiCloudy" &&
+               CoopNavalAtmosphereProfiles.Pick(9f, null, false) == CoopNavalAtmosphereProfiles.Pick(15f, null, false) &&
+               CoopNavalAtmosphereProfiles.Pick(15f, null, false) == "TOD_naval_11_00_SemiCloudy",
+            "The sea sky follows the campaign sun: highest at noon and the same height at equal hours before and after it.");
+        Assert(CoopNavalAtmosphereProfiles.Pick(2f, null, false) == "TOD_naval_05_00_sunset" &&
+               CoopNavalAtmosphereProfiles.Pick(22f, null, false) == "TOD_naval_05_00_sunset" &&
+               CoopNavalAtmosphereProfiles.Pick(22.4f, null, false) == "TOD_naval_03_00_sunset" &&
+               CoopNavalAtmosphereProfiles.Pick(23f, null, false) == CoopNavalAtmosphereProfiles.Night &&
+               CoopNavalAtmosphereProfiles.Pick(0f, "dense_rainy", true) == CoopNavalAtmosphereProfiles.Night &&
+               CoopNavalAtmosphereProfiles.Pick(24.5f, null, false) == CoopNavalAtmosphereProfiles.Night &&
+               CoopNavalAtmosphereProfiles.Pick(-1f, null, false) == CoopNavalAtmosphereProfiles.Night,
+            "The campaign sun rises at 2 and sets at 22; outside that the sea battle is at night in any weather.");
+        Assert(CoopNavalAtmosphereProfiles.Pick(11.49f, "dense_rainy", true) == "TOD_naval_10_00_rain_storm" &&
+               CoopNavalAtmosphereProfiles.Pick(12f, "semicloudy_field_battle", true) == "TOD_naval_10_00_rain_storm" &&
+               CoopNavalAtmosphereProfiles.Pick(19.5f, "dense_rainy", false) == "TOD_naval_08_00_rain_storm" &&
+               CoopNavalAtmosphereProfiles.Pick(12f, "semi_rainy", false) == "TOD_naval_11_00_Overcast" &&
+               CoopNavalAtmosphereProfiles.Pick(17f, "dense_snowy", false) == "TOD_naval_09_00_Overcast" &&
+               CoopNavalAtmosphereProfiles.Pick(12f, "wet", false) == "TOD_naval_12_00_SemiCloudy",
+            "A storm or dense rain takes the storm sky, lighter rain and snow the overcast one, wet ground alone stays clear.");
+        Assert(CoopNavalAtmosphereProfiles.HasCampaignWeather(11.49f, 35f, 25f, 0.5f) &&
+               !CoopNavalAtmosphereProfiles.HasCampaignWeather(0f, 0f, 0f, 0f) &&
+               !CoopNavalAtmosphereProfiles.HasCampaignWeather(float.NaN, 35f, 25f, 0.5f),
+            "An opening that carries wind and waves only keeps the scene's own sky.");
     }
 
     private static void ValidateNavalMoraleEffects()

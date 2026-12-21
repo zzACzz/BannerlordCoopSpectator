@@ -61,6 +61,8 @@ namespace CoopSpectator.DedicatedServer
         private MissionBehavior _raidController;
 
         internal CoopOpenSeaSceneBinding Binding { get; }
+        // The whole campaign weather of the opening; the binding carries wind and waves only.
+        internal CoopSpectator.Network.Messages.CampaignAtmosphereSnapshotMessage Weather => _opening?.Atmosphere;
         internal string PlayerSide { get; }
         internal BattleSideEnum MissionPlayerSide => ToMissionSide(PlayerSide == "Attacker" ? BattleSideEnum.Attacker : BattleSideEnum.Defender);
         internal string Scene { get; }
@@ -566,6 +568,7 @@ namespace CoopSpectator.DedicatedServer
                 CoopNavalShipCaptains.Follow(Mission);
                 CoopNavalCrewShips.RefreshCaptainSailForce(Mission);
                 UpdateCrewSpirit();
+                TraceHelmState(peers);
                 if (peers.Length > 0) PublishFleetAssignments(peers);
                 var actors = peers.Select(RemoteHelmActor).ToArray();
                 foreach (var ship in _fleet)

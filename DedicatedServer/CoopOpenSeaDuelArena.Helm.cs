@@ -84,6 +84,77 @@ namespace CoopSpectator.DedicatedServer
             return captain == null || ReferenceEquals(captain, actor);
         }
 
+        // Off by default (CoopDebugConfig.NavalHelmTrace, naval_helm=1): a line per ship
+        // when the battle starts, then every 2 s the helm of the ship each player's fighter
+        // belongs to, with the reason a request would be refused. Reads state only.
+        private float _nextHelmTrace;
+        private bool _helmTraceStarted;
+        private void TraceHelmState(NetworkCommunicator[] peers)
+        {
+            if (Mission.CurrentTime < _nextHelmTrace) return;
+            _nextHelmTrace = Mission.CurrentTime + 2f;
+            if (!CoopDebugConfig.NavalHelmTrace) return;
+            try
+            {
+                if (_battleStarted && !_helmTraceStarted)
+                {
+                    _helmTraceStarted = true;
+                    foreach (var ship in _fleet)
+                        if (IsLiveFleetShip(ship)) ModLogger.Info("CoopOpenSea: helm trace (server), battle start. " + DescribeHelm(ship));
+                }
+                foreach (var peer in peers)
+                {
+                    var actor = RemoteHelmActor(peer);
+                    if (actor?.IsActive() != true || actor.Formation == null) continue;
+                    var ship = _fleet.FirstOrDefault(item => IsLiveFleetShip(item) && ReferenceEquals(CurrentShipFormation(item), actor.Formation));
+                    if (ship == null) continue;
+                    ModLogger.Info("CoopOpenSea: helm trace (server). Actor=" + actor.Index + " Allowed=" + CanUseHelm(ship, actor) +
+                        " Refusal=" + HelmRefusal(ship, actor) + " Delegated=" + ship.PlayerDelegated + " " + DescribeHelm(ship));
+                }
+            }
+            catch (System.Exception exception)
+            {
+                ModLogger.Info("CoopOpenSea: helm trace (server) failed. " + exception.GetType().Name + ": " + exception.Message);
+            }
+        }
+
+        private string DescribeHelm(FleetShip ship)
+        {
+            var formation = CurrentShipFormation(ship);
+            var machine = _controls.Helm(ship.Root);
+            var point = machine.PilotStandingPoint;
+            var pilot = machine.PilotAgent;
+            var offset = pilot == null ? default : pilot.Position - point.GameEntity.GlobalPosition;
+            return "Ship=" + ship.Captured.Name + " Side=" + (formation?.Team?.Side.ToString() ?? "none") +
+                " Formation=" + (formation?.Index ?? -1) + " Helm=" + point.Id.Id +
+                " Pilot=" + (pilot?.Index ?? -1) + " PilotIsPlayer=" + HumanControlledCrew(pilot) +
+                " PilotOffset=" + (pilot == null ? "none" : offset.x.ToString("0.00") + "," + offset.y.ToString("0.00") + "," + offset.z.ToString("0.00")) +
+                " MovingTo=" + (point.MovingAgent?.Index ?? -1) +
+                " FormationCaptain=" + (formation?.Captain?.Index ?? -1) +
+                " PickedCaptain=" + (ship.DeploymentCommander?.Index ?? -1) +
+                " PickedCaptainCounts=" + (GetDeploymentCommander(ship, formation) != null) +
+                " PointDeactivated=" + point.IsDeactivated + " DisabledForPlayers=" + point.IsDisabledForPlayers +
+                " MachineDisabled=" + machine.IsDisabled + " DisabledForAI=" + machine.IsDisabledForAI;
+        }
+
+        // The same order of checks as CanUseHelm, named.
+        private string HelmRefusal(FleetShip ship, Agent actor)
+        {
+            if (IsNativeRaid) return "raid";
+            if (actor?.Formation == null) return "no-formation";
+            if (!ReferenceEquals(actor.Formation.Team, actor.Team)) return "formation-of-another-team";
+            if (!IsLiveFleetShip(ship)) return "ship-not-live";
+            if (ship.Origin.HitPoints <= 0f) return "ship-destroyed";
+            var pilot = _controls.Helm(ship.Root).PilotAgent;
+            if (pilot?.MissionPeer != null && !ReferenceEquals(pilot, actor)) return "another-player-at-the-helm";
+            var formation = CurrentShipFormation(ship);
+            if (ReferenceEquals(formation?.Team, actor.Team))
+                return CanPilotAssignedShip(ship, formation, actor) ? "none" : "picked-captain-is-another-fighter";
+            if (!_battleStarted) return "enemy-ship-before-battle";
+            var source = _fleet.SingleOrDefault(item => ReferenceEquals(CurrentShipFormation(item), actor.Formation));
+            return source != null && _controls.CanTakeOver(source.Root, ship.Root) ? "none" : "enemy-ship-not-capturable";
+        }
+
         private void RefreshHelm(FleetShip ship)
         {
             if (!IsLiveFleetShip(ship)) return;
