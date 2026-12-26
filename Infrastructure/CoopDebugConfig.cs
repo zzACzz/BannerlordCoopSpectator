@@ -37,6 +37,8 @@ namespace CoopSpectator.Infrastructure
         private const string EnvWaveClockFollow = "COOPSPECTATOR_WAVE_CLOCK_FOLLOW";
         private const string SharedWaveClockOwnKey = "wave_clock_own";
         private const string EnvWaveClockOwn = "COOPSPECTATOR_WAVE_CLOCK_OWN";
+        private const string SharedSeaFloorRaysKey = "sea_floor_rays";
+        private const string EnvSeaFloorRays = "COOPSPECTATOR_SEA_FLOOR_RAYS";
         private static bool? _possessionDiagnosticsRuntimeOverride;
         private static bool? _moraleDiagnosticsRuntimeOverride;
         private static bool? _sharedPossessionDiagnosticsOverride;
@@ -48,6 +50,7 @@ namespace CoopSpectator.Infrastructure
         private static bool? _sharedFlatSeaOverride;
         private static bool? _sharedWaveClockFollowOverride;
         private static bool? _sharedWaveClockOwnOverride;
+        private static bool? _sharedSeaFloorRaysOverride;
         private static DateTime _sharedDebugOverrideCacheExpiresUtc = DateTime.MinValue;
         private static readonly object SharedDebugOverrideLock = new object();
 
@@ -197,6 +200,23 @@ namespace CoopSpectator.Infrastructure
             }
         }
 
+        /// <summary>
+        /// Dedicated server, sea missions: leaves the scene's sea floor visible to the ground
+        /// query of fighters, as the game made it (CoopSeaFloorGuard does nothing). With the
+        /// floor visible a fighter's formation place can be anchored to that stretched sheet and
+        /// end up millions of kilometres away, which ends the server process. The way out if
+        /// hiding the floor ever harms a battle. Line sea_floor_rays=1 in the shared override
+        /// file. Read at the start of a sea mission.
+        /// </summary>
+        public static bool SeaFloorRays
+        {
+            get
+            {
+                RefreshSharedDebugOverrideCacheIfNeeded();
+                return _sharedSeaFloorRaysOverride ?? GetEnvBool(EnvSeaFloorRays);
+            }
+        }
+
         /// <summary>Enable per-agent combat-model damage and projectile samples.</summary>
         public static bool CombatModelDiagnostics =>
             VerboseDiagnostics && GetEnvBool(EnvCombatModelDiagnostics);
@@ -277,6 +297,7 @@ namespace CoopSpectator.Infrastructure
                 _sharedFlatSeaOverride = null;
                 _sharedWaveClockFollowOverride = null;
                 _sharedWaveClockOwnOverride = null;
+                _sharedSeaFloorRaysOverride = null;
                 try
                 {
                     string path = GetSharedDebugOverridePath();
@@ -317,6 +338,8 @@ namespace CoopSpectator.Infrastructure
                                 _sharedWaveClockFollowOverride = parsedValue.Value;
                             else if (string.Equals(key, SharedWaveClockOwnKey, StringComparison.OrdinalIgnoreCase))
                                 _sharedWaveClockOwnOverride = parsedValue.Value;
+                            else if (string.Equals(key, SharedSeaFloorRaysKey, StringComparison.OrdinalIgnoreCase))
+                                _sharedSeaFloorRaysOverride = parsedValue.Value;
                         }
                     }
                 }
@@ -331,6 +354,7 @@ namespace CoopSpectator.Infrastructure
                     _sharedFlatSeaOverride = null;
                     _sharedWaveClockFollowOverride = null;
                     _sharedWaveClockOwnOverride = null;
+                    _sharedSeaFloorRaysOverride = null;
                 }
                 finally
                 {

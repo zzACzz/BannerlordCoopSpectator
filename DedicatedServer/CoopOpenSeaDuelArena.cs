@@ -425,6 +425,8 @@ namespace CoopSpectator.DedicatedServer
             ApplyRainWind();
             // The server's waves; a flat sea on any doubt (see the class).
             CoopServerSeaWaves.Start(Mission);
+            // No fighter's place may be anchored to the stretched sea floor (see the class).
+            CoopSeaFloorGuard.Start(Mission);
             try
             {
                 // The dedicated process outlives the battle and nothing else resets this shared state for a

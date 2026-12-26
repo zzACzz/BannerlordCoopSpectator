@@ -52,6 +52,7 @@
     <Compile Include="CoopOpenSeaServerCatalog.cs" />
     <Compile Include="CoopNativeFootIkGuard.cs" />
     <Compile Include="CoopServerSeaWaves.cs" />
+    <Compile Include="CoopSeaFloorGuard.cs" />
     <Compile Include="CoopOpenSeaDuelArena.cs" />
     <Compile Include="CoopOpenSeaDuelArena.Deployment.cs" />
     <Compile Include="CoopOpenSeaDuelArena.DeploymentShips.cs" />
@@ -295,6 +296,7 @@
     <Compile Include="..\Infrastructure\CoopSeaWaveProbe.cs" Link="Infrastructure\CoopSeaWaveProbe.cs" />
     <Compile Include="..\Infrastructure\CoopRainWind.cs" Link="Infrastructure\CoopRainWind.cs" />
     <Compile Include="..\Infrastructure\CoopSeaClockFollow.cs" Link="Infrastructure\CoopSeaClockFollow.cs" />
+    <Compile Include="..\Infrastructure\CoopSeaFloorRule.cs" Link="Infrastructure\CoopSeaFloorRule.cs" />
     <Compile Include="..\Infrastructure\CoopNavalAtmosphereProfiles.cs" Link="Infrastructure\CoopNavalAtmosphereProfiles.cs" />
     <Compile Include="..\Infrastructure\CoopNavalCrewShips.cs" Link="Infrastructure\CoopNavalCrewShips.cs" />
     <Compile Include="..\Infrastructure\CoopNavalMoraleEffects.cs" Link="Infrastructure\CoopNavalMoraleEffects.cs" />

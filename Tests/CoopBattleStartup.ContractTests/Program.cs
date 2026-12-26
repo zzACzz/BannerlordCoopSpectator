@@ -52,6 +52,7 @@ internal static class Program
         ValidateWeatherRules();
         ValidateRainWind();
         ValidateSeaClockFollow();
+        ValidateSeaFloorRule();
             ValidateSnapshotRefreshPreservesDeferredBootstrap();
             ValidateSnapshotReadyReplaysDeferredBootstrap();
             ValidateMissionBoundaryClearsDeferredBootstrap();
@@ -1298,6 +1299,25 @@ internal static class Program
                Near(CoopSeaClockFollow.Slew(5.0, 6.0, 0.0), 5.0) && Near(CoopSeaClockFollow.Slew(5.0, 6.0, -1.0), 5.0) &&
                Near(CoopSeaClockFollow.Slew(5.0, double.NaN, 1.0), 5.0),
             "A sea clock closes a small gap at a tenth of a second per second, stops at the target and never moves on no time or no target.");
+    }
+
+    private static void ValidateSeaFloorRule()
+    {
+        // The sea floor of battle_terrain_coastal_04: scale 6000, origin height 256.038, water level 357.
+        Assert(CoopSeaFloorRule.Stretched(true, 6000.008f, 6000f) && CoopSeaFloorRule.Stretched(true, -60f, 1f) &&
+               CoopSeaFloorRule.Stretched(true, 1f, 50.01f) && !CoopSeaFloorRule.Stretched(false, 6000f, 6000f) &&
+               !CoopSeaFloorRule.Stretched(true, 50f, 50f) && !CoopSeaFloorRule.Stretched(true, 1f, 1f) &&
+               !CoopSeaFloorRule.Stretched(true, float.NaN, 1f),
+            "Only an object with a physics body and a horizontal stretch above fifty is looked at as a sea floor.");
+        Assert(CoopSeaFloorRule.DeepSheet(1f, 256.038f, 256.04f, 357f) && CoopSeaFloorRule.DeepSheet(0.9995f, 352f, 351.6f, 357f) &&
+               !CoopSeaFloorRule.DeepSheet(0.99f, 256.038f, 256.04f, 357f) && !CoopSeaFloorRule.DeepSheet(1f, 256.038f, 300f, 357f) &&
+               !CoopSeaFloorRule.DeepSheet(1f, 256.038f, float.NaN, 357f) && !CoopSeaFloorRule.DeepSheet(1f, 352.5f, 352.5f, 357f) &&
+               !CoopSeaFloorRule.DeepSheet(1f, 360f, 360f, 357f) && !CoopSeaFloorRule.DeepSheet(1f, 256f, 256f, float.NaN),
+            "A sea floor is a level sheet that the ground query of fighters sees at its origin and that lies five metres or more under the water.");
+        Assert(CoopSeaFloorRule.Hidden(256.038f, 0f) && CoopSeaFloorRule.Hidden(256.038f, -3.4e38f) &&
+               CoopSeaFloorRule.Hidden(256.038f, float.NaN) && CoopSeaFloorRule.Hidden(256.038f, 255.5f) &&
+               !CoopSeaFloorRule.Hidden(256.038f, 256.04f) && !CoopSeaFloorRule.Hidden(256.038f, 300f),
+            "A sea floor is hidden once the ground query answers below it or with no number, and not while it answers at or above it.");
     }
 
     private static void ValidateWeatherRules()
