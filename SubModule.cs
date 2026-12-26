@@ -860,6 +860,9 @@ namespace CoopSpectator // Ð’Ð¸ÐºÐ¾Ñ€Ð¸ÑÑ‚Ð¾Ð²ÑƒÑ”�
         { // ÐŸÐ¾Ñ‡Ð¸Ð½Ð°Ñ”Ð¼Ð¾ Ð±Ð»Ð¾Ðº Ð¼ÐµÑ‚Ð¾Ð´Ñƒ
             base.OnApplicationTick(dt); // Ð’Ð¸ÐºÐ»Ð¸ÐºÐ°Ñ”Ð¼Ð¾ Ð±Ð°Ð·Ð¾Ð²Ñƒ Ñ€ÐµÐ°Ð»Ñ–Ð·Ð°Ñ†Ñ–ÑŽ
 
+#if !COOPSPECTATOR_DEDICATED
+            MissionBehaviors.CoopClientSeaClock.FrameTick();
+#endif
             CoopHostModeCycleProbe.Tick();
             CoopHostCheckpointRecovery.Tick();
             CoopHostBattleParticipation.Tick(_battleDetector);

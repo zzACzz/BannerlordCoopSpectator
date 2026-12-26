@@ -45,6 +45,7 @@ namespace CoopSpectator.Network
                 registerer.RegisterBaseHandler<CoopOpenSeaBallistaInput>(HandleNavalBallistaInput);
                 registerer.RegisterBaseHandler<CoopOpenSeaOrderMessage>(HandleNavalOrder);
                 registerer.RegisterBaseHandler<CoopOpenSeaStartBattle>(HandleNavalBattleStart);
+                registerer.RegisterBaseHandler<CoopOpenSeaWaveClock>(HandleNavalWaveClock);
             }
 #endif
         }

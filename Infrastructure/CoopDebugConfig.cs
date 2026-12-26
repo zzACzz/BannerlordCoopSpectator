@@ -29,6 +29,14 @@ namespace CoopSpectator.Infrastructure
         private const string EnvNavalHelmTrace = "COOPSPECTATOR_NAVAL_HELM_TRACE";
         private const string SharedWeatherTraceKey = "weather";
         private const string EnvWeatherTrace = "COOPSPECTATOR_WEATHER_TRACE";
+        private const string SharedNavalWavesTraceKey = "naval_waves";
+        private const string EnvNavalWavesTrace = "COOPSPECTATOR_NAVAL_WAVES_TRACE";
+        private const string SharedFlatSeaKey = "flat_sea";
+        private const string EnvFlatSea = "COOPSPECTATOR_FLAT_SEA";
+        private const string SharedWaveClockFollowKey = "wave_clock_follow";
+        private const string EnvWaveClockFollow = "COOPSPECTATOR_WAVE_CLOCK_FOLLOW";
+        private const string SharedWaveClockOwnKey = "wave_clock_own";
+        private const string EnvWaveClockOwn = "COOPSPECTATOR_WAVE_CLOCK_OWN";
         private static bool? _possessionDiagnosticsRuntimeOverride;
         private static bool? _moraleDiagnosticsRuntimeOverride;
         private static bool? _sharedPossessionDiagnosticsOverride;
@@ -36,6 +44,10 @@ namespace CoopSpectator.Infrastructure
         private static bool? _sharedNavalMoraleTraceOverride;
         private static bool? _sharedNavalHelmTraceOverride;
         private static bool? _sharedWeatherTraceOverride;
+        private static bool? _sharedNavalWavesTraceOverride;
+        private static bool? _sharedFlatSeaOverride;
+        private static bool? _sharedWaveClockFollowOverride;
+        private static bool? _sharedWaveClockOwnOverride;
         private static DateTime _sharedDebugOverrideCacheExpiresUtc = DateTime.MinValue;
         private static readonly object SharedDebugOverrideLock = new object();
 
@@ -121,6 +133,70 @@ namespace CoopSpectator.Infrastructure
             }
         }
 
+        /// <summary>
+        /// Diagnostics of the sea's waves (CoopSeaWaveProbe, CoopServerSeaWaves.Trace): the
+        /// client and the dedicated server write the sea's strength, wind, wave clock and the
+        /// water level at three fixed points five times a second, and the server writes the
+        /// sea under one ship of each side every 5 s. Read only. Off by default; flipped for
+        /// one run with the line naval_waves=1 in the shared override file.
+        /// </summary>
+        public static bool NavalWavesTrace
+        {
+            get
+            {
+                RefreshSharedDebugOverrideCacheIfNeeded();
+                return _sharedNavalWavesTraceOverride ?? GetEnvBool(EnvNavalWavesTrace);
+            }
+        }
+
+        /// <summary>
+        /// Turns the dedicated server's waves off (CoopServerSeaWaves): the server's sea is flat
+        /// again and ships do not rock. The waves are on by default and written into the
+        /// engine's memory; this is the way out if they ever crash a server. Line flat_sea=1
+        /// in the shared override file. Read at the start of a sea mission.
+        /// </summary>
+        public static bool FlatSea
+        {
+            get
+            {
+                RefreshSharedDebugOverrideCacheIfNeeded();
+                return _sharedFlatSeaOverride ?? GetEnvBool(EnvFlatSea);
+            }
+        }
+
+        /// <summary>
+        /// TEST switch of the dedicated server, for checking the wave clock of a second player
+        /// on one machine: the server's sea follows nobody's clock and the server tells its
+        /// sea clock to every player, the host included, so the host's client moves its waves
+        /// to the server's clock exactly as another player's client does (CoopClientSeaClock).
+        /// Line wave_clock_follow=1 in the shared override file of the server's machine.
+        /// </summary>
+        public static bool WaveClockFollow
+        {
+            get
+            {
+                RefreshSharedDebugOverrideCacheIfNeeded();
+                return _sharedWaveClockFollowOverride ?? GetEnvBool(EnvWaveClockFollow);
+            }
+        }
+
+        /// <summary>
+        /// Keeps the game client's own wave clock (CoopClientSeaClock): the client ignores the
+        /// server's sea clock and does not rewrite the four bytes of the game's code in memory
+        /// that move its waves to it. Ships then sit out of step with the waves for a player
+        /// who is not the host. The way out if moving the waves ever harms a game. Line
+        /// wave_clock_own=1 in the shared override file. Read at the server's first clock
+        /// message of a sea mission.
+        /// </summary>
+        public static bool WaveClockOwn
+        {
+            get
+            {
+                RefreshSharedDebugOverrideCacheIfNeeded();
+                return _sharedWaveClockOwnOverride ?? GetEnvBool(EnvWaveClockOwn);
+            }
+        }
+
         /// <summary>Enable per-agent combat-model damage and projectile samples.</summary>
         public static bool CombatModelDiagnostics =>
             VerboseDiagnostics && GetEnvBool(EnvCombatModelDiagnostics);
@@ -197,6 +273,10 @@ namespace CoopSpectator.Infrastructure
                 _sharedNavalMoraleTraceOverride = null;
                 _sharedNavalHelmTraceOverride = null;
                 _sharedWeatherTraceOverride = null;
+                _sharedNavalWavesTraceOverride = null;
+                _sharedFlatSeaOverride = null;
+                _sharedWaveClockFollowOverride = null;
+                _sharedWaveClockOwnOverride = null;
                 try
                 {
                     string path = GetSharedDebugOverridePath();
@@ -229,6 +309,14 @@ namespace CoopSpectator.Infrastructure
                                 _sharedNavalHelmTraceOverride = parsedValue.Value;
                             else if (string.Equals(key, SharedWeatherTraceKey, StringComparison.OrdinalIgnoreCase))
                                 _sharedWeatherTraceOverride = parsedValue.Value;
+                            else if (string.Equals(key, SharedNavalWavesTraceKey, StringComparison.OrdinalIgnoreCase))
+                                _sharedNavalWavesTraceOverride = parsedValue.Value;
+                            else if (string.Equals(key, SharedFlatSeaKey, StringComparison.OrdinalIgnoreCase))
+                                _sharedFlatSeaOverride = parsedValue.Value;
+                            else if (string.Equals(key, SharedWaveClockFollowKey, StringComparison.OrdinalIgnoreCase))
+                                _sharedWaveClockFollowOverride = parsedValue.Value;
+                            else if (string.Equals(key, SharedWaveClockOwnKey, StringComparison.OrdinalIgnoreCase))
+                                _sharedWaveClockOwnOverride = parsedValue.Value;
                         }
                     }
                 }
@@ -239,6 +327,10 @@ namespace CoopSpectator.Infrastructure
                     _sharedNavalMoraleTraceOverride = null;
                     _sharedNavalHelmTraceOverride = null;
                     _sharedWeatherTraceOverride = null;
+                    _sharedNavalWavesTraceOverride = null;
+                    _sharedFlatSeaOverride = null;
+                    _sharedWaveClockFollowOverride = null;
+                    _sharedWaveClockOwnOverride = null;
                 }
                 finally
                 {

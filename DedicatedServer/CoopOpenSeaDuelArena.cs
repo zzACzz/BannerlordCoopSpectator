@@ -423,6 +423,8 @@ namespace CoopSpectator.DedicatedServer
         public override void AfterStart()
         {
             ApplyRainWind();
+            // The server's waves; a flat sea on any doubt (see the class).
+            CoopServerSeaWaves.Start(Mission);
             try
             {
                 // The dedicated process outlives the battle and nothing else resets this shared state for a
@@ -609,6 +611,9 @@ namespace CoopSpectator.DedicatedServer
 
         public override void OnMissionTick(float dt)
         {
+            CoopServerSeaWaves.Tick(Mission);
+            SendSeaClock();
+            if (CoopServerSeaWaves.TraceDue(Mission)) TraceSeaWaves();
             UpdateNavalOrderAuthority();
             if (ManifestBytes == null || Failure != null || _resultPublished || Mission.CurrentTime < _nextShipUpdate)
                 return;

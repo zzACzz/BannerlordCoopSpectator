@@ -51,6 +51,7 @@
     <Compile Include="SandBoxSceneScriptTypeRegistrar.cs" />
     <Compile Include="CoopOpenSeaServerCatalog.cs" />
     <Compile Include="CoopNativeFootIkGuard.cs" />
+    <Compile Include="CoopServerSeaWaves.cs" />
     <Compile Include="CoopOpenSeaDuelArena.cs" />
     <Compile Include="CoopOpenSeaDuelArena.Deployment.cs" />
     <Compile Include="CoopOpenSeaDuelArena.DeploymentShips.cs" />
@@ -181,6 +182,8 @@
     <Compile Include="..\Network\Messages\CoopOpenSeaBoardingOrder.cs" Link="Network\Messages\CoopOpenSeaBoardingOrder.cs" />
     <Compile Include="..\Network\Messages\CoopOpenSeaBallistaInput.cs" Link="Network\Messages\CoopOpenSeaBallistaInput.cs" />
     <Compile Include="..\Network\Messages\CoopOpenSeaStartBattle.cs" Link="Network\Messages\CoopOpenSeaStartBattle.cs" />
+    <Compile Include="..\Network\Messages\CoopOpenSeaWaveClock.cs" Link="Network\Messages\CoopOpenSeaWaveClock.cs" />
+    <Compile Include="..\Network\Messages\CoopOpenSeaSeaClock.cs" Link="Network\Messages\CoopOpenSeaSeaClock.cs" />
     <Compile Include="..\Network\Messages\CoopOpenSeaOrderAuthority.cs" Link="Network\Messages\CoopOpenSeaOrderAuthority.cs" />
     <Compile Include="..\Network\Messages\CoopOpenSeaFleetAssignments.cs" Link="Network\Messages\CoopOpenSeaFleetAssignments.cs" />
     <Compile Include="..\Network\Messages\CoopBattleSelectionNetworkMessages.cs" Link="Network\Messages\CoopBattleSelectionNetworkMessages.cs" />
@@ -289,7 +292,9 @@
     <Compile Include="..\Infrastructure\CoopBattleWeather.cs" Link="Infrastructure\CoopBattleWeather.cs" />
     <Compile Include="..\Infrastructure\CoopLandAtmosphereProfiles.cs" Link="Infrastructure\CoopLandAtmosphereProfiles.cs" />
     <Compile Include="..\Infrastructure\CoopWeatherRules.cs" Link="Infrastructure\CoopWeatherRules.cs" />
+    <Compile Include="..\Infrastructure\CoopSeaWaveProbe.cs" Link="Infrastructure\CoopSeaWaveProbe.cs" />
     <Compile Include="..\Infrastructure\CoopRainWind.cs" Link="Infrastructure\CoopRainWind.cs" />
+    <Compile Include="..\Infrastructure\CoopSeaClockFollow.cs" Link="Infrastructure\CoopSeaClockFollow.cs" />
     <Compile Include="..\Infrastructure\CoopNavalAtmosphereProfiles.cs" Link="Infrastructure\CoopNavalAtmosphereProfiles.cs" />
     <Compile Include="..\Infrastructure\CoopNavalCrewShips.cs" Link="Infrastructure\CoopNavalCrewShips.cs" />
     <Compile Include="..\Infrastructure\CoopNavalMoraleEffects.cs" Link="Infrastructure\CoopNavalMoraleEffects.cs" />

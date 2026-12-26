@@ -128,8 +128,15 @@ namespace CoopSpectator.MissionBehaviors
             _releaseMissionModels = CoopOpenSeaPhysicsModels.PrepareMission(_naval);
         }
 
+        public override void OnRemoveBehavior()
+        {
+            CoopClientSeaClock.Stop("the sea mission's logic is removed");
+            base.OnRemoveBehavior();
+        }
+
         public override void OnMissionStateFinalized()
         {
+            CoopClientSeaClock.Stop("the sea mission is finalized");
             try
             {
                 _releaseMissionModels?.Invoke();
@@ -151,6 +158,8 @@ namespace CoopSpectator.MissionBehaviors
             // and authenticated start authority still govern the actual battle.
             Mission.SetMissionMode(MissionMode.Battle, true);
             _controls.InitializeSceneEnvironment(Mission);
+            // Touches nothing until the server tells its sea clock (HandleSeaClock).
+            CoopClientSeaClock.Start(Mission);
         }
 
         protected override void AddRemoveMessageHandlers(GameNetwork.NetworkMessageHandlerRegistererContainer registerer)
@@ -163,11 +172,35 @@ namespace CoopSpectator.MissionBehaviors
                 registerer.RegisterBaseHandler<CoopOpenSeaFleetAssignments>(HandleFleetAssignments);
                 registerer.RegisterBaseHandler<CoopOpenSeaDeploymentResult>(HandleDeploymentResult);
                 registerer.RegisterBaseHandler<CoopOpenSeaCrewAssignment>(HandleCrewAssignment);
+                registerer.RegisterBaseHandler<CoopOpenSeaSeaClock>(HandleSeaClock);
             }
         }
 
+        // Tells the server the clock this machine's sea moves by, every two seconds, so the
+        // server can compute its waves on the same clock (CoopServerSeaWaves). The server
+        // follows the host's report and tells its clock to everybody else (HandleSeaClock).
+        private void ReportWaveClock()
+        {
+            if (!GameNetwork.IsClient || GameNetwork.MyPeer?.IsSynchronized != true) return;
+            float now = MBCommon.GetApplicationTime();
+            if (now < _nextWaveClockReport) return;
+            _nextWaveClockReport = now + 2f;
+            GameNetwork.BeginModuleEventAsClient();
+            GameNetwork.WriteMessage(new CoopOpenSeaWaveClock(CoopClientSeaClock.Seconds));
+            GameNetwork.EndModuleEventAsClient();
+        }
+
+        private float _nextWaveClockReport;
+
+        // The server's sea clock, sent to every player whose clock the server does not follow.
+        private void HandleSeaClock(GameNetworkMessage raw) =>
+            CoopClientSeaClock.Receive(Mission, ((CoopOpenSeaSeaClock)raw).Seconds);
+
         public override void OnMissionTick(float dt)
         {
+            CoopClientSeaClock.FrameTick();
+            if (CoopSeaWaveProbe.Due(Mission)) CoopSeaWaveProbe.Write(Mission, "Client", CoopClientSeaClock.ProbeText);
+            ReportWaveClock();
             ApplyPendingReplicaStationUsers();
             ExpireDeploymentResult();
             ApplyFleetAssignments();

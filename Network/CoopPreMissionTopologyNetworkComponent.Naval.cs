@@ -38,6 +38,10 @@ namespace CoopSpectator.Network
         private static bool HandleNavalBattleStart(NetworkCommunicator peer, GameNetworkMessage raw) =>
             Mission.Current?.GetMissionBehavior<DedicatedServer.CoopOpenSeaDuelArena>()?.ReceiveBattleStart(
                 peer, (CoopOpenSeaStartBattle)raw) == true;
+
+        private static bool HandleNavalWaveClock(NetworkCommunicator peer, GameNetworkMessage raw) =>
+            Mission.Current?.GetMissionBehavior<DedicatedServer.CoopOpenSeaDuelArena>()?.ReceiveWaveClock(
+                peer, (CoopOpenSeaWaveClock)raw) == true;
 #endif
 
         private void HandleNavalManifest(GameNetworkMessage raw)

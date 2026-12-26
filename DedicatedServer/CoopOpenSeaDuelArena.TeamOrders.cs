@@ -16,6 +16,8 @@ namespace CoopSpectator.DedicatedServer
         private float _nextOrderAuthorityCheck;
         private bool _orderAuthorityFailed;
         private bool _orderAuthorityTransportFailed;
+        private float _nextSeaClock;
+        private bool _seaClockFailed;
 
         private CoopBattlePhase NavalPresentationPhase =>
             _resultPublished || Failure != null || Mission.MissionEnded ? CoopBattlePhase.BattleEnded :
@@ -269,8 +271,70 @@ namespace CoopSpectator.DedicatedServer
 
         protected override void OnEndMission()
         {
+            CoopServerSeaWaves.Stop(Mission);
             try { ReleaseAllOrderRoles(false); }
             finally { base.OnEndMission(); }
+        }
+
+        public override void OnRemoveBehavior()
+        {
+            CoopServerSeaWaves.Stop(Mission);
+            base.OnRemoveBehavior();
+        }
+
+        // A client reports the clock its sea moves by; the server's sea follows the host's. A
+        // report that is not used is still a valid message, so the peer is not dropped. With
+        // the test switch wave_clock_follow the server follows nobody.
+        internal bool ReceiveWaveClock(NetworkCommunicator peer, CoopOpenSeaWaveClock report)
+        {
+            if (report?.IsValid() != true || !IsNavalParticipant(peer)) return false;
+            if (IsHost(peer) && peer.IsSynchronized && !CoopDebugConfig.WaveClockFollow)
+                CoopServerSeaWaves.ReceiveClientClock(Mission, report.Seconds, (float)peer.AveragePingInMilliseconds);
+            return true;
+        }
+
+        // Every two seconds each player but the host, whose clock the server's sea follows,
+        // is told the server's sea clock and moves its own waves to it (CoopClientSeaClock).
+        // The message leaves with the ship states of this tick, so nothing is added for the
+        // road. With the test switch wave_clock_follow the host is told as well. Nothing is
+        // sent while the server has no waves of its own.
+        private void SendSeaClock()
+        {
+            if (_seaClockFailed || Mission.CurrentTime < _nextSeaClock) return;
+            _nextSeaClock = Mission.CurrentTime + 2f;
+            if (!CoopServerSeaWaves.TryGetSeaSeconds(Mission, out float seconds)) return;
+            var clock = new CoopOpenSeaSeaClock(seconds);
+            if (!clock.IsValid()) return;
+            bool hostToo = CoopDebugConfig.WaveClockFollow;
+            try
+            {
+                foreach (var peer in GameNetwork.NetworkPeers)
+                {
+                    if (!IsSynchronizedNavalPeer(peer) || (!hostToo && IsHost(peer))) continue;
+                    GameNetwork.BeginModuleEventAsServer(peer);
+                    GameNetwork.WriteMessage(clock);
+                    GameNetwork.EndModuleEventAsServer();
+                }
+            }
+            catch (Exception ex)
+            {
+                // A failed packet write may leave the native event open, so it is not retried.
+                _seaClockFailed = true;
+                ModLogger.Error("CoopOpenSea: the server's sea clock could not be sent; players keep their own wave clocks.", ex);
+            }
+        }
+
+        // The first ship of each side that is still afloat (switch naval_waves).
+        private void TraceSeaWaves()
+        {
+            foreach (var side in _fleet.Select(ship => ship.Side).Distinct().ToArray())
+            {
+                var ship = _fleet.FirstOrDefault(item => item.Side == side && item.Root != null &&
+                    item.Root.GameEntity.IsValid && IsLiveFleetShip(item));
+                if (ship != null)
+                    CoopServerSeaWaves.Trace(Mission, ship.Captured?.Name?.ToString() ?? "?", side.ToString(),
+                        ship.Root.GameEntity.GetGlobalFrame());
+            }
         }
     }
 }

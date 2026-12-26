@@ -51,6 +51,7 @@ internal static class Program
         ValidateLandAtmosphereProfiles();
         ValidateWeatherRules();
         ValidateRainWind();
+        ValidateSeaClockFollow();
             ValidateSnapshotRefreshPreservesDeferredBootstrap();
             ValidateSnapshotReadyReplaysDeferredBootstrap();
             ValidateMissionBoundaryClearsDeferredBootstrap();
@@ -1283,6 +1284,20 @@ internal static class Program
                Near(CoopRainWind.Speed(0.7f), 13.279f) && Near(CoopRainWind.Speed(0.8f), 15.429f) &&
                Near(CoopRainWind.Speed(0.89f), 15.429f) && Near(CoopRainWind.Speed(1f), 15.429f),
             "The rain wind is the engine's: none up to half density, 15.429 m/s from eight tenths (measured on a client in a storm).");
+    }
+
+    private static void ValidateSeaClockFollow()
+    {
+        bool Near(double left, double right) => Math.Abs(left - right) < 1e-9;
+        Assert(CoopSeaClockFollow.Jumps(true, 5.0, 5.0) && !CoopSeaClockFollow.Jumps(false, 5.0, 7.0) &&
+               CoopSeaClockFollow.Jumps(false, 5.0, 7.01) && CoopSeaClockFollow.Jumps(false, 5.0, 2.9) &&
+               !CoopSeaClockFollow.Jumps(false, -40.0, -41.5),
+            "A sea clock jumps to the clock it follows on the first report and across a gap wider than two seconds.");
+        Assert(Near(CoopSeaClockFollow.Slew(5.0, 6.0, 1.0), 5.1) && Near(CoopSeaClockFollow.Slew(5.0, 4.0, 2.0), 4.8) &&
+               Near(CoopSeaClockFollow.Slew(5.0, 5.03, 1.0), 5.03) && Near(CoopSeaClockFollow.Slew(5.0, 4.99, 1.0), 4.99) &&
+               Near(CoopSeaClockFollow.Slew(5.0, 6.0, 0.0), 5.0) && Near(CoopSeaClockFollow.Slew(5.0, 6.0, -1.0), 5.0) &&
+               Near(CoopSeaClockFollow.Slew(5.0, double.NaN, 1.0), 5.0),
+            "A sea clock closes a small gap at a tenth of a second per second, stops at the target and never moves on no time or no target.");
     }
 
     private static void ValidateWeatherRules()
