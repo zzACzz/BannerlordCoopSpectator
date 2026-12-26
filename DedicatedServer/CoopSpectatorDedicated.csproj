@@ -289,6 +289,7 @@
     <Compile Include="..\Infrastructure\CoopBattleWeather.cs" Link="Infrastructure\CoopBattleWeather.cs" />
     <Compile Include="..\Infrastructure\CoopLandAtmosphereProfiles.cs" Link="Infrastructure\CoopLandAtmosphereProfiles.cs" />
     <Compile Include="..\Infrastructure\CoopWeatherRules.cs" Link="Infrastructure\CoopWeatherRules.cs" />
+    <Compile Include="..\Infrastructure\CoopRainWind.cs" Link="Infrastructure\CoopRainWind.cs" />
     <Compile Include="..\Infrastructure\CoopNavalAtmosphereProfiles.cs" Link="Infrastructure\CoopNavalAtmosphereProfiles.cs" />
     <Compile Include="..\Infrastructure\CoopNavalCrewShips.cs" Link="Infrastructure\CoopNavalCrewShips.cs" />
     <Compile Include="..\Infrastructure\CoopNavalMoraleEffects.cs" Link="Infrastructure\CoopNavalMoraleEffects.cs" />

@@ -368,8 +368,61 @@ namespace CoopSpectator.DedicatedServer
                 !mission.MissionObjects.Any(item => ReferenceEquals(item, __instance));
         }
 
+        // The engine gives a rainy scene its own wind speed only where it draws (see
+        // CoopRainWind); the server sets the same speed here. The direction stays. The sea's
+        // strength follows the wind as in DefaultNavalMissionLogic.UpdateSceneWaterStrength,
+        // which a raid's mission does not have and which may already have run otherwise.
+        private void ApplyRainWind()
+        {
+            try
+            {
+                Scene scene = Mission.Scene;
+                // The rain comes from the weather the mission was opened with (CreateNavalAtmosphere),
+                // the one a client's engine gets. A server's scene does not hold it: measured
+                // 2026-12-22, the scene said 0 under a record of 0.988.
+                var weather = Weather ?? Binding?.Atmosphere;
+                bool recorded = weather != null && CoopNavalAtmosphereProfiles.HasCampaignWeather(weather.TimeOfDay,
+                    weather.SunMaxBrightness, weather.SkyBrightness, weather.AmbientEnvironmentMultiplier);
+                float sceneRain = scene.GetRainDensity();
+                float rain = Math.Max(sceneRain, recorded ? weather.RainDensity : 0f);
+                int season = recorded ? weather.Season : 0;
+                Vec2 before = scene.GetGlobalWindVelocity();
+                if (!CoopRainWind.Applies(rain, season))
+                {
+                    ModLogger.Info("CoopOpenSea: rain wind not applied. Rain=" + Precise(rain) + " SceneRain=" +
+                        Precise(sceneRain) + " Season=" + season + " WindSpeed=" + Precise(before.Length) + ".");
+                    return;
+                }
+
+                Vec2 direction = before.IsNonZero() ? before.Normalized()
+                    : weather != null ? new Vec2(weather.NauticalWindX, weather.NauticalWindY).Normalized() : Vec2.Zero;
+                if (!direction.IsNonZero())
+                {
+                    ModLogger.Info("CoopOpenSea: rain wind not applied, the scene has no wind direction. Rain=" + Precise(rain) + ".");
+                    return;
+                }
+
+                // The engine's setter divides by the vector's length; a still wind is kept just above nothing.
+                float speed = Math.Max(CoopRainWind.Speed(rain), 0.01f);
+                Vec2 wind = direction * speed;
+                scene.SetGlobalWindVelocity(in wind);
+                if ((int)Mission.TerrainType != 11) scene.SetWaterStrength(speed * 10f / 30f);
+                ModLogger.Info("CoopOpenSea: rain wind applied. Rain=" + Precise(rain) + " SceneRain=" +
+                    Precise(sceneRain) + " Season=" + season + " WindSpeedBefore=" + Precise(before.Length) +
+                    " WindSpeed=" + Precise(scene.GetGlobalWindVelocity().Length) + " WaterStrength=" +
+                    Precise(scene.GetWaterStrength()) + ".");
+            }
+            catch (Exception exception)
+            {
+                ModLogger.Info("CoopOpenSea: rain wind failed. " + exception.GetType().Name + ": " + exception.Message);
+            }
+        }
+
+        private static string Precise(float value) => value.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+
         public override void AfterStart()
         {
+            ApplyRainWind();
             try
             {
                 // The dedicated process outlives the battle and nothing else resets this shared state for a

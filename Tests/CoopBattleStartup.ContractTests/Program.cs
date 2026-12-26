@@ -50,6 +50,7 @@ internal static class Program
             ValidateNavalAtmosphereProfiles();
         ValidateLandAtmosphereProfiles();
         ValidateWeatherRules();
+        ValidateRainWind();
             ValidateSnapshotRefreshPreservesDeferredBootstrap();
             ValidateSnapshotReadyReplaysDeferredBootstrap();
             ValidateMissionBoundaryClearsDeferredBootstrap();
@@ -1270,6 +1271,18 @@ internal static class Program
                CoopLandAtmosphereProfiles.SnowDensity("dense_rainy", 0.85f) == 0f &&
                CoopLandAtmosphereProfiles.SnowDensity("semi_snowy", 0.6f) == 0.6f,
             "The campaign sends snow 0.85 in any weather and rain 0.6 for wet ground; only the weather's name lets either fall.");
+    }
+
+    private static void ValidateRainWind()
+    {
+        bool Near(float left, float right) => Math.Abs(left - right) < 0.001f;
+        Assert(!CoopRainWind.Applies(0f, 1) && !CoopRainWind.Applies(0.1f, 1) && CoopRainWind.Applies(0.11f, 0) &&
+               CoopRainWind.Applies(0.89f, 2) && !CoopRainWind.Applies(0.89f, 3),
+            "The rain wind is for rain above a tenth outside winter; winter has the engine's snowy weather, which keeps the wind.");
+        Assert(CoopRainWind.Speed(0.3f) == 0f && CoopRainWind.Speed(0.5f) == 0f && Near(CoopRainWind.Speed(0.6f), 7.856f) &&
+               Near(CoopRainWind.Speed(0.7f), 13.279f) && Near(CoopRainWind.Speed(0.8f), 15.429f) &&
+               Near(CoopRainWind.Speed(0.89f), 15.429f) && Near(CoopRainWind.Speed(1f), 15.429f),
+            "The rain wind is the engine's: none up to half density, 15.429 m/s from eight tenths (measured on a client in a storm).");
     }
 
     private static void ValidateWeatherRules()
