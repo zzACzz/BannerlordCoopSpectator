@@ -210,6 +210,7 @@ namespace CoopSpectator.MissionBehaviors
             if (ControlTraceEnabled)
                 TraceControlState();
             TraceHelmState();
+            TraceUseKey();
             TickCollisionShake(dt);
             ReleaseStaleShipCamera();
             if (!GameNetwork.IsClient || GameNetwork.MyPeer?.IsSynchronized != true ||

@@ -54,6 +54,10 @@ namespace CoopSpectator.MissionBehaviors
                     new[] { typeof(IFocusable), typeof(IFocusable), typeof(sbyte), typeof(bool) }) ??
                     throw new MissingMethodException(focus.FullName, "SetCurrentFocusedObject"),
                 prefix: new HarmonyMethod(typeof(CoopOpenSeaDuelClient), nameof(OfferReplicaHelmThroughHelmsman)));
+            foreach (string method in new[] { "FocusTick", "FocusStateCheckTick" })
+                harmony.Patch(AccessTools.DeclaredMethod(focus, method, Type.EmptyTypes) ??
+                        throw new MissingMethodException(focus.FullName, method),
+                    transpiler: new HarmonyMethod(typeof(CoopOpenSeaDuelClient), nameof(AdaptReplicaStationVacancy)));
         }
 
         // The original focus ray stops on a friendly fighter when no usable object lies
@@ -140,7 +144,9 @@ namespace CoopSpectator.MissionBehaviors
             var mission = Mission;
             if (mission == null || !GameNetwork.IsClient || mission.MissionEnded || mission.CurrentTime < _nextHelmTrace) return;
             _nextHelmTrace = mission.CurrentTime + 2f;
-            if (!CoopDebugConfig.NavalHelmTrace) return;
+            _useKeyTraceOn = CoopDebugConfig.NavalHelmTrace;
+            _gameVacancyTrace = _useKeyTraceOn;
+            if (!_useKeyTraceOn) return;
             var agent = mission.MainAgent;
             if (agent?.IsActive() != true || agent.Formation == null) return;
             try
@@ -193,6 +199,65 @@ namespace CoopSpectator.MissionBehaviors
             }
         }
 
+        // Off by default (the same switch, read every 2 s by TraceHelmState): one line per
+        // press of the F key, with every condition the original use-key code
+        // (MissionMainAgentInteractionComponent.FocusStateCheckTick) checks before it sends
+        // the use request, and the screen's layers with their hold on the keyboard. At most
+        // 40 lines a mission. Reads state only.
+        private bool _useKeyTraceOn;
+        private int _useKeyTraceLines;
+        private void TraceUseKey()
+        {
+            var mission = Mission;
+            if (!_useKeyTraceOn || _useKeyTraceLines >= 40 || mission == null || !GameNetwork.IsClient || mission.MissionEnded ||
+                !TaleWorlds.InputSystem.Input.IsKeyPressed(TaleWorlds.InputSystem.InputKey.F)) return;
+            _useKeyTraceLines++;
+            try
+            {
+                var agent = mission.MainAgent;
+                var controller = mission.GetMissionBehavior<TaleWorlds.MountAndBlade.View.MissionViews.MissionMainAgentController>();
+                var screen = controller?.MissionScreen;
+                var scene = screen?.SceneLayer;
+                var interaction = controller?.InteractionComponent;
+                object interactable = interaction?.GetType().GetField("_currentInteractableObject",
+                    BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(interaction);
+                object activated = controller?.GetType().GetField("_activated",
+                    BindingFlags.Instance | BindingFlags.NonPublic)?.GetValue(controller);
+                var focused = TaleWorlds.ScreenSystem.ScreenManager.FocusedLayer;
+                string layers = screen == null ? "none" : string.Join(",", screen.Layers.Where(layer => layer != null).Select(layer =>
+                    layer.Name + ":" + (layer.IsActive ? "on" : "off") + ":" + (layer.IsFocusLayer ? "focus" : "-") + ":" +
+                    layer.InputRestrictions.InputUsageMask + ":" + (layer.Input?.IsKeysAllowed == true ? "keys" : "-")));
+                ModLogger.Info("CoopOpenSea: use key trace (client). N=" + _useKeyTraceLines +
+                    " Agent=" + (agent?.Index ?? -1) + " Side=" + (agent?.Team?.Side.ToString() ?? "none") +
+                    " Mode=" + mission.Mode +
+                    " SceneKeyPressed=" + (scene?.Input.IsGameKeyPressed(13).ToString() ?? "none") +
+                    " SceneKeyDown=" + (scene?.Input.IsGameKeyDown(13).ToString() ?? "none") +
+                    " SceneKeysAllowed=" + (scene?.Input.IsKeysAllowed.ToString() ?? "none") +
+                    " SceneLayerActive=" + (scene?.IsActive.ToString() ?? "none") +
+                    " FocusedLayer=" + (focused?.Name ?? "none") +
+                    " OrderMenu=" + mission.IsOrderMenuOpen + " Radial=" + (screen?.IsRadialMenuActive.ToString() ?? "none") +
+                    " ItemInteraction=" + mission.IsMainAgentItemInteractionEnabled +
+                    " ObjectInteraction=" + mission.IsMainAgentObjectInteractionEnabled +
+                    " ControllerDisabled=" + (controller?.IsDisabled.ToString() ?? "none") + " Activated=" + (activated ?? "unavailable") +
+                    " AIControlled=" + (agent?.IsAIControlled.ToString() ?? "none") +
+                    " Ghost=" + (screen?.IsCheatGhostMode.ToString() ?? "none") + " Photo=" + (screen?.IsPhotoModeEnabled.ToString() ?? "none") +
+                    " Chat=" + (controller?.IsChatOpen.ToString() ?? "none") +
+                    " Focus=" + (interaction?.CurrentFocusedObject?.GetType().Name ?? "none") +
+                    " FocusMachine=" + (interaction?.CurrentFocusedMachine?.GetType().Name ?? "none") +
+                    " Interactable=" + (interactable?.GetType().Name ?? "none") +
+                    " UsingObject=" + (agent?.IsUsingGameObject.ToString() ?? "none") +
+                    " AbleToUseMachine=" + (agent?.IsAbleToUseMachine().ToString() ?? "none") +
+                    " Vacant=" + (agent != null && interactable is UsableMissionObject usable ? agent.ObjectHasVacantPosition(usable).ToString() : "none") +
+                    " GameVacancyCalls=" + _gameVacancyCalls + " GameVacancyObject=" + _gameVacancyObject +
+                    " GameVacancyStock=" + _gameVacancyStock + " GameVacancy=" + _gameVacancy +
+                    " Layers=[" + layers + "]");
+            }
+            catch (Exception exception)
+            {
+                ModLogger.Info("CoopOpenSea: use key trace (client) failed. " + exception.GetType().Name + ": " + exception.Message);
+            }
+        }
+
         private static bool HasReplaceableStationUser(UsableMissionObject point, Agent agent)
         {
             bool replaceable = point.HasAIUser;
@@ -218,6 +283,49 @@ namespace CoopSpectator.MissionBehaviors
                 yield return actor;
                 yield return new CodeInstruction(OpCodes.Call,
                     AccessTools.DeclaredMethod(typeof(CoopOpenSeaDuelClient), nameof(HasReplaceableStationUser)));
+            }
+        }
+
+        // The original focus step (which offers the use key) and use-key step (which
+        // sends the use request) did not see the postfix on Agent.ObjectHasVacantPosition:
+        // with an NPC at the helm the key was missing and no request left the client,
+        // while the same call from the mod returned true (run of 2026-12-25). The method
+        // is 17 bytes of IL, small enough to be compiled into its callers, where a patch
+        // on it cannot reach. Give both steps the rule itself.
+        private static bool ReplicaStationVacant(Agent agent, UsableMissionObject gameObject)
+        {
+            bool stock = agent.ObjectHasVacantPosition(gameObject);
+            bool vacant = stock;
+            AllowReplicaStationHandoff(agent, gameObject, ref vacant);
+            if (_gameVacancyTrace)
+            {
+                _gameVacancyCalls++;
+                _gameVacancyObject = gameObject.Id.Id;
+                _gameVacancyStock = stock;
+                _gameVacancy = vacant;
+            }
+            return vacant;
+        }
+
+        // The last answer the game's focus and use-key steps got, for the use key trace.
+        private static bool _gameVacancyTrace, _gameVacancyStock, _gameVacancy;
+        private static int _gameVacancyCalls, _gameVacancyObject = -1;
+
+        private static IEnumerable<CodeInstruction> AdaptReplicaStationVacancy(IEnumerable<CodeInstruction> instructions)
+        {
+            var code = instructions.ToList();
+            var vacant = AccessTools.DeclaredMethod(typeof(Agent), nameof(Agent.ObjectHasVacantPosition));
+            if (code.Count(instruction => instruction.Calls(vacant)) != 1)
+                throw new InvalidOperationException("The original station focus or use-key step differs.");
+            foreach (var instruction in code)
+            {
+                // Same stack (agent, object) and result: only the callee changes.
+                if (instruction.Calls(vacant))
+                {
+                    instruction.opcode = OpCodes.Call;
+                    instruction.operand = AccessTools.DeclaredMethod(typeof(CoopOpenSeaDuelClient), nameof(ReplicaStationVacant));
+                }
+                yield return instruction;
             }
         }
 
