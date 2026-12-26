@@ -53,6 +53,7 @@ internal static class Program
         ValidateRainWind();
         ValidateSeaClockFollow();
         ValidateSeaFloorRule();
+        ValidateStackStep();
             ValidateSnapshotRefreshPreservesDeferredBootstrap();
             ValidateSnapshotReadyReplaysDeferredBootstrap();
             ValidateMissionBoundaryClearsDeferredBootstrap();
@@ -1318,6 +1319,21 @@ internal static class Program
                CoopSeaFloorRule.Hidden(256.038f, float.NaN) && CoopSeaFloorRule.Hidden(256.038f, 255.5f) &&
                !CoopSeaFloorRule.Hidden(256.038f, 256.04f) && !CoopSeaFloorRule.Hidden(256.038f, 300f),
             "A sea floor is hidden once the ground query answers below it or with no number, and not while it answers at or above it.");
+    }
+
+    private static void ValidateStackStep()
+    {
+        Assert(CoopStackStep.Count(false, false, 12) == 1 && CoopStackStep.Count(true, false, 12) == 5 &&
+               CoopStackStep.Count(true, false, 3) == 3 && CoopStackStep.Count(false, true, 12) == 12 &&
+               CoopStackStep.Count(true, true, 12) == 12 && CoopStackStep.Count(false, true, 1) == 1 &&
+               CoopStackStep.Count(false, false, 0) == 0 && CoopStackStep.Count(true, true, -2) == 0,
+            "One click moves one troop, five with Shift, the whole row with Ctrl, and never more than may move.");
+        Assert(CoopStackStep.Step(4, 1, false, false, 0, 12) == 5 && CoopStackStep.Step(4, -1, false, false, 0, 12) == 3 &&
+               CoopStackStep.Step(4, 1, true, false, 0, 12) == 9 && CoopStackStep.Step(9, 1, true, false, 0, 12) == 12 &&
+               CoopStackStep.Step(4, -1, true, false, 0, 12) == 0 && CoopStackStep.Step(4, 1, false, true, 0, 12) == 12 &&
+               CoopStackStep.Step(4, -1, true, true, 2, 12) == 2 && CoopStackStep.Step(12, 1, false, false, 0, 12) == 12 &&
+               CoopStackStep.Step(4, 0, true, true, 0, 12) == 4 && CoopStackStep.Step(int.MaxValue, 1, true, false, 0, int.MaxValue) == int.MaxValue,
+            "A counter steps by one, by five with Shift and to its end with Ctrl, and stays inside its range.");
     }
 
     private static void ValidateWeatherRules()

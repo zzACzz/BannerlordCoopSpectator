@@ -470,6 +470,7 @@ namespace CoopSpectator.UI
     internal sealed class CoopNavalCrewFighterVM : ViewModel
     {
         private readonly Action<int> _move;
+        private readonly int _maximum;
         private readonly Agent _agent;
         private CharacterImageIdentifierVM _portrait;
         internal CoopNavalCrewFighterVM(string name, int ship, bool aboard, int count, int reserved,
@@ -488,6 +489,7 @@ namespace CoopSpectator.UI
                 unassigned ? "{=coop_naval_crew_row_seat}Seat on the selected ship." :
                     "{=coop_naval_crew_row_move}Move to the selected ship."));
             _move = move;
+            _maximum = maximum;
             _agent = agent;
             if (move != null && maximum > 1)
                 Transfer = new CoopNavalCrewChoiceVM(string.Empty, string.Empty, 0, count, 0, maximum, move);
@@ -536,13 +538,26 @@ namespace CoopSpectator.UI
         [DataSourceProperty] public bool Expanded { get; private set; }
         [DataSourceProperty] public CoopNavalCrewChoiceVM Transfer { get; }
         internal bool Aboard { get; }
-        public void ExecuteAssign() => _move?.Invoke(1);
+        // As on the game's party screen: one, five with Shift, with Ctrl as many of this
+        // row as may move now. The row is one troop type on one ship.
+        public void ExecuteAssign() =>
+            _move?.Invoke(Math.Max(1, CoopStackStep.Count(CoopStackKeys.Five, CoopStackKeys.Entire, _maximum)));
         public void ExecuteToggle()
         {
             if (!CanChooseCount) return;
             Expanded = !Expanded;
             OnPropertyChanged(nameof(Expanded));
         }
+    }
+
+    // The keys of the game's FiveStackModifier and EntireStackModifier hot keys
+    // (GenericCampaignPanelsGameKeyCategory), which the game also sets in code.
+    internal static class CoopStackKeys
+    {
+        internal static bool Five => TaleWorlds.InputSystem.Input.IsKeyDown(TaleWorlds.InputSystem.InputKey.LeftShift) ||
+                                     TaleWorlds.InputSystem.Input.IsKeyDown(TaleWorlds.InputSystem.InputKey.RightShift);
+        internal static bool Entire => TaleWorlds.InputSystem.Input.IsKeyDown(TaleWorlds.InputSystem.InputKey.LeftControl) ||
+                                       TaleWorlds.InputSystem.Input.IsKeyDown(TaleWorlds.InputSystem.InputKey.RightControl);
     }
 
     internal sealed class CoopNavalCrewChoiceVM : ViewModel
@@ -610,8 +625,8 @@ namespace CoopSpectator.UI
             if (!CanApply) return;
             _apply(_value);
         }
-        public void ExecuteDecrease() => Value--;
-        public void ExecuteIncrease() => Value++;
+        public void ExecuteDecrease() => Value = CoopStackStep.Step(_value, -1, CoopStackKeys.Five, CoopStackKeys.Entire, _lowest, _highest);
+        public void ExecuteIncrease() => Value = CoopStackStep.Step(_value, 1, CoopStackKeys.Five, CoopStackKeys.Entire, _lowest, _highest);
 
         private static string CountLabel(string ship, int count) =>
             new TextObject("{=coop_naval_crew_panel_count}{SHIP}  •  {COUNT}").SetTextVariable("SHIP", ship)
