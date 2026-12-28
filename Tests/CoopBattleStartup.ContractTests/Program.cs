@@ -54,6 +54,8 @@ internal static class Program
         ValidateSeaClockFollow();
         ValidateSeaFloorRule();
         ValidateStackStep();
+        ValidateLocalAddressRule();
+        ValidateServerLinkRule();
             ValidateSnapshotRefreshPreservesDeferredBootstrap();
             ValidateSnapshotReadyReplaysDeferredBootstrap();
             ValidateMissionBoundaryClearsDeferredBootstrap();
@@ -1334,6 +1336,72 @@ internal static class Program
                CoopStackStep.Step(4, -1, true, true, 2, 12) == 2 && CoopStackStep.Step(12, 1, false, false, 0, 12) == 12 &&
                CoopStackStep.Step(4, 0, true, true, 0, 12) == 4 && CoopStackStep.Step(int.MaxValue, 1, true, false, 0, int.MaxValue) == int.MaxValue,
             "A counter steps by one, by five with Shift and to its end with Ctrl, and stays inside its range.");
+    }
+
+    private static void ValidateLocalAddressRule()
+    {
+        var locals = new System.Collections.Generic.List<CoopLocalAddressRule.Local>
+        {
+            new CoopLocalAddressRule.Local("10.169.200.170", "ZeroTier One"),
+            new CoopLocalAddressRule.Local("192.168.1.70", "Wi-Fi")
+        };
+        Assert(CoopLocalAddressRule.Check("10.169.200.170", locals) == CoopLocalAddressRule.Verdict.Own &&
+               CoopLocalAddressRule.Check(" 192.168.1.70 ", locals) == CoopLocalAddressRule.Verdict.Own &&
+               CoopLocalAddressRule.Check("10.169.200.134", locals) == CoopLocalAddressRule.Verdict.Foreign,
+            "An advertised address is this PC's own only when one of its adapters has it.");
+        Assert(CoopLocalAddressRule.Check("my-host.ts.net", locals) == CoopLocalAddressRule.Verdict.NotChecked &&
+               CoopLocalAddressRule.Check("10.1", locals) == CoopLocalAddressRule.Verdict.NotChecked &&
+               CoopLocalAddressRule.Check("fd7a:115c:a1e0::1", locals) == CoopLocalAddressRule.Verdict.NotChecked &&
+               CoopLocalAddressRule.Check("", locals) == CoopLocalAddressRule.Verdict.NotChecked &&
+               CoopLocalAddressRule.Check("10.169.200.134", null) == CoopLocalAddressRule.Verdict.NotChecked &&
+               CoopLocalAddressRule.Check("10.169.200.134", new System.Collections.Generic.List<CoopLocalAddressRule.Local>()) ==
+               CoopLocalAddressRule.Verdict.NotChecked,
+            "A name, a short number, an IPv6 address or a missing adapter list is not judged.");
+        Assert(CoopLocalAddressRule.ForeignText(" 10.169.200.134 ", locals) ==
+               "This PC has no address 10.169.200.134. Its addresses: 10.169.200.170 (ZeroTier One), 192.168.1.70 (Wi-Fi). Enter the one from your VPN.",
+            "The warning names the typed address and the PC's own addresses with their adapters.");
+    }
+
+    private static void ValidateServerLinkRule()
+    {
+        CoopServerLinkRule.State state = CoopServerLinkRule.Start(100d);
+        Assert(CoopServerLinkRule.Step(ref state, 107.9d, true, false, 0d) == CoopServerLinkRule.Notice.None &&
+               CoopServerLinkRule.Step(ref state, 108d, true, false, 0d) == CoopServerLinkRule.Notice.NoAnswer &&
+               CoopServerLinkRule.Step(ref state, 130d, true, false, 0d) == CoopServerLinkRule.Notice.None &&
+               CoopServerLinkRule.Step(ref state, 131d, true, true, 0.1d) == CoopServerLinkRule.Notice.Back,
+            "A join with no answer for eight seconds is reported once, and a late answer is reported too.");
+
+        state = CoopServerLinkRule.Start(0d);
+        Assert(CoopServerLinkRule.Step(ref state, 0.1d, true, true, 0d) == CoopServerLinkRule.Notice.None &&
+               CoopServerLinkRule.Step(ref state, 5d, true, true, 9.9d) == CoopServerLinkRule.Notice.None &&
+               CoopServerLinkRule.Step(ref state, 6d, true, true, 30d) == CoopServerLinkRule.Notice.None &&
+               CoopServerLinkRule.Step(ref state, 6.5d, true, true, 0.2d) == CoopServerLinkRule.Notice.None &&
+               CoopServerLinkRule.Step(ref state, 20d, true, true, 10.5d) == CoopServerLinkRule.Notice.None &&
+               CoopServerLinkRule.Step(ref state, 20.9d, true, true, 11.4d) == CoopServerLinkRule.Notice.None &&
+               CoopServerLinkRule.Step(ref state, 21d, true, true, 11.5d) == CoopServerLinkRule.Notice.Silent &&
+               CoopServerLinkRule.Step(ref state, 40d, true, true, 30.5d) == CoopServerLinkRule.Notice.None &&
+               CoopServerLinkRule.Step(ref state, 41d, true, true, 3d) == CoopServerLinkRule.Notice.None &&
+               CoopServerLinkRule.Step(ref state, 42d, true, true, 0.1d) == CoopServerLinkRule.Notice.Back &&
+               CoopServerLinkRule.Step(ref state, 43d, true, true, 0.1d) == CoopServerLinkRule.Notice.None,
+            "Silence is reported once after ten seconds held for a second, a stale counter right after a load is not, and the return is reported once.");
+
+        state = CoopServerLinkRule.Start(0d);
+        CoopServerLinkRule.Step(ref state, 9d, true, false, 0d);
+        Assert(CoopServerLinkRule.Step(ref state, 10d, false, false, 0d) == CoopServerLinkRule.Notice.None &&
+               state.Phase == CoopServerLinkRule.Phase.Idle &&
+               CoopServerLinkRule.Step(ref state, 11d, true, true, 50d) == CoopServerLinkRule.Notice.None &&
+               state.Phase == CoopServerLinkRule.Phase.Linked,
+            "Leaving the server forgets the state, and a session nobody announced starts counting afresh.");
+
+        Assert(CoopServerLinkRule.Text(CoopServerLinkRule.Notice.NoAnswer, "10.169.200.170", 7210) ==
+               "No answer from the server at 10.169.200.170:7210 for 8 seconds. If this lasts, check that the VPN is connected on both PCs and that the host started the server with their own VPN address." &&
+               CoopServerLinkRule.Text(CoopServerLinkRule.Notice.Silent, "10.169.200.170", 7210) ==
+               "Nothing received from the server at 10.169.200.170:7210 for 10 seconds. If this lasts, the connection is lost: check your VPN or internet connection." &&
+               CoopServerLinkRule.Text(CoopServerLinkRule.Notice.NoAnswer, "127.0.0.1", 7210) ==
+               "No answer from the server at 127.0.0.1:7210 for 8 seconds. If this lasts, check that the dedicated server window is still open." &&
+               CoopServerLinkRule.Text(CoopServerLinkRule.Notice.Back, "10.169.200.170", 7210) == "The server answers again." &&
+               CoopServerLinkRule.Text(CoopServerLinkRule.Notice.None, "x", 1) == string.Empty,
+            "Each notice says what happened and what to check; the host's own server gets its own advice.");
     }
 
     private static void ValidateWeatherRules()

@@ -32,6 +32,9 @@ namespace CoopSpectator.Campaign
         private bool _hasPersistedCloseSnapshot;
         private string _heroCreationAvailabilityText;
         private int _observedHeroCreationStatusRevision;
+        private string _seenForeignAddressText;
+        private string _foreignAddressStatusText;
+        private string _confirmedForeignAddress;
 
         public CoopDedicatedServerSettingsVM(Action onClose)
         {
@@ -228,6 +231,23 @@ namespace CoopSpectator.Campaign
             {
                 StatusText = error;
                 UiFeedback.ShowMessageDeferred(error);
+                return;
+            }
+
+            // An address this PC does not have reaches nobody. Hold the first press and name the PC's own
+            // addresses; a second press with the same text starts anyway, for a network this check cannot see.
+            string foreignAddress = ForeignAddressText(normalized);
+            if (foreignAddress != null &&
+                !string.Equals(_confirmedForeignAddress, normalized.AdvertisedHostAddress, StringComparison.OrdinalIgnoreCase))
+            {
+                _confirmedForeignAddress = normalized.AdvertisedHostAddress;
+                string message = foreignAddress + " Press Start Server again to start with this address anyway.";
+                StatusText = message;
+                _foreignAddressStatusText = message;
+                UiFeedback.ShowMessageDeferred(message);
+                ModLogger.Info(
+                    "CoopDedicatedServerSettingsVM: start held, the advertised address is not on this PC. " +
+                    "advertisedHostAddress=" + normalized.AdvertisedHostAddress + ".");
                 return;
             }
 
@@ -470,6 +490,40 @@ namespace CoopSpectator.Campaign
                 DedicatedHelperLauncher.RememberPreferredLaunchSettings(normalized, "CoopDedicatedServerSettingsVM.UpdateStartAvailability");
             }
             CanStartServer = _hasToken && isValid;
+
+            string foreignAddress = isValid ? ForeignAddressText(normalized) : null;
+            if (foreignAddress == null ||
+                !string.Equals(_confirmedForeignAddress, normalized.AdvertisedHostAddress, StringComparison.OrdinalIgnoreCase))
+                _confirmedForeignAddress = null;
+            if (foreignAddress != null)
+            {
+                // Written once per text, so a later status (a started server) is not overwritten by every refresh.
+                if (!string.Equals(foreignAddress, _seenForeignAddressText, StringComparison.Ordinal))
+                {
+                    StatusText = foreignAddress;
+                    _foreignAddressStatusText = foreignAddress;
+                }
+            }
+            else
+            {
+                // Clear the warning only while it is still the text on screen.
+                if (_foreignAddressStatusText != null &&
+                    string.Equals(StatusText, _foreignAddressStatusText, StringComparison.Ordinal))
+                    StatusText = "Ready.";
+                _foreignAddressStatusText = null;
+            }
+            _seenForeignAddressText = foreignAddress;
+        }
+
+        private static string ForeignAddressText(DedicatedServerLaunchSettings settings)
+        {
+            if (settings == null || settings.HostingMode != DedicatedServerHostingMode.VpnOverlay)
+                return null;
+
+            System.Collections.Generic.List<CoopLocalAddressRule.Local> locals = CoopLocalAddresses.Read();
+            return CoopLocalAddressRule.Check(settings.AdvertisedHostAddress, locals) == CoopLocalAddressRule.Verdict.Foreign
+                ? CoopLocalAddressRule.ForeignText(settings.AdvertisedHostAddress, locals)
+                : null;
         }
 
         private void RefreshHeroCreationBindings()

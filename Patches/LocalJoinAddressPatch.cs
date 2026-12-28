@@ -37,6 +37,7 @@ namespace CoopSpectator.Patches
                     " sessionKey=" + sessionKey +
                     " playerIndex=" + playerIndex +
                     " selfJoinRedirect=" + consumed + ".");
+                Network.CoopServerLinkWatch.JoinStarted(serverAddress, port);
             }
         }
     }

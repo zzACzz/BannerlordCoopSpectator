@@ -862,6 +862,7 @@ namespace CoopSpectator // Ð’Ð¸ÐºÐ¾Ñ€Ð¸ÑÑ‚Ð¾Ð²ÑƒÑ”�
 
 #if !COOPSPECTATOR_DEDICATED
             MissionBehaviors.CoopClientSeaClock.FrameTick();
+            Network.CoopServerLinkWatch.FrameTick();
 #endif
             CoopHostModeCycleProbe.Tick();
             CoopHostCheckpointRecovery.Tick();
