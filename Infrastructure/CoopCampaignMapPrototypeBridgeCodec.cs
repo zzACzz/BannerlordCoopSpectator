@@ -258,7 +258,7 @@ namespace CoopSpectator.Infrastructure
                 lines.Add(prefix + "SettlementWallStates=" + EncodeText(entity?.SettlementWallStates));
                 lines.Add(prefix + "SettlementPartyBadges=" + EncodeText(entity?.SettlementPartyBadges));
                 lines.Add(prefix + "HoverDecal=" + EncodeText(entity?.HoverDecal));
-                lines.Add(prefix + "SiegeTentPresentation=" + EncodeText(entity?.SiegeTentPresentation));
+                lines.Add(prefix + "PartyPresentation=" + EncodeText(entity?.PartyPresentation));
                 lines.Add(prefix + "SettlementPreparationState=" + (entity?.SettlementPreparationState ?? 0).ToString(CultureInfo.InvariantCulture));
                 lines.Add(prefix + "SettlementRaidState=" + (entity?.SettlementRaidState ?? 0).ToString(CultureInfo.InvariantCulture));
                 lines.Add(prefix + "SettlementProductionIconId=" + EncodeText(entity?.SettlementProductionIconId));
@@ -479,7 +479,7 @@ namespace CoopSpectator.Infrastructure
                     !TryReadText(values, prefix + "SettlementWallStates", out string settlementWallStates) ||
                     !TryReadText(values, prefix + "SettlementPartyBadges", out string settlementPartyBadges) ||
                     !TryReadText(values, prefix + "HoverDecal", out string hoverDecal) ||
-                    !TryReadText(values, prefix + "SiegeTentPresentation", out string siegeTentPresentation) ||
+                    !TryReadText(values, prefix + "PartyPresentation", out string partyPresentation) ||
                     !TryReadInt(values, prefix + "SettlementPreparationState", out int settlementPreparationState) ||
                     !TryReadInt(values, prefix + "SettlementRaidState", out int settlementRaidState) ||
                     !TryReadText(values, prefix + "SettlementProductionIconId", out string settlementProductionIconId) ||
@@ -533,7 +533,7 @@ namespace CoopSpectator.Infrastructure
                     SettlementWallStates = settlementWallStates,
                     SettlementPartyBadges = settlementPartyBadges,
                     HoverDecal = hoverDecal,
-                    SiegeTentPresentation = siegeTentPresentation,
+                    PartyPresentation = partyPresentation,
                     SettlementPreparationState = settlementPreparationState,
                     SettlementRaidState = settlementRaidState,
                     IsSettlementTracked = settlementTracked,
@@ -643,7 +643,7 @@ namespace CoopSpectator.Infrastructure
                 lines.Add(prefix + "SettlementWallStates=" + EncodeText(entity?.SettlementWallStates));
                 lines.Add(prefix + "SettlementPartyBadges=" + EncodeText(entity?.SettlementPartyBadges));
                 lines.Add(prefix + "HoverDecal=" + EncodeText(entity?.HoverDecal));
-                lines.Add(prefix + "SiegeTentPresentation=" + EncodeText(entity?.SiegeTentPresentation));
+                lines.Add(prefix + "PartyPresentation=" + EncodeText(entity?.PartyPresentation));
                 lines.Add(prefix + "SettlementPreparationState=" + (entity?.SettlementPreparationState ?? 0).ToString(CultureInfo.InvariantCulture));
                 lines.Add(prefix + "SettlementRaidState=" + (entity?.SettlementRaidState ?? 0).ToString(CultureInfo.InvariantCulture));
                 lines.Add(prefix + "SettlementProductionIconId=" + EncodeText(entity?.SettlementProductionIconId));
@@ -703,7 +703,7 @@ namespace CoopSpectator.Infrastructure
                     !TryReadText(values, prefix + "SettlementWallStates", out string settlementWallStates) ||
                     !TryReadText(values, prefix + "SettlementPartyBadges", out string settlementPartyBadges) ||
                     !TryReadText(values, prefix + "HoverDecal", out string hoverDecal) ||
-                    !TryReadText(values, prefix + "SiegeTentPresentation", out string siegeTentPresentation) ||
+                    !TryReadText(values, prefix + "PartyPresentation", out string partyPresentation) ||
                     !TryReadInt(values, prefix + "SettlementPreparationState", out int settlementPreparationState) ||
                     !TryReadInt(values, prefix + "SettlementRaidState", out int settlementRaidState) ||
                     !TryReadText(values, prefix + "SettlementProductionIconId", out string settlementProductionIconId) ||
@@ -741,7 +741,7 @@ namespace CoopSpectator.Infrastructure
                     SettlementWallStates = settlementWallStates,
                     SettlementPartyBadges = settlementPartyBadges,
                     HoverDecal = hoverDecal,
-                    SiegeTentPresentation = siegeTentPresentation,
+                    PartyPresentation = partyPresentation,
                     SettlementPreparationState = settlementPreparationState,
                     SettlementRaidState = settlementRaidState,
                     SettlementProductionIconId = settlementProductionIconId,

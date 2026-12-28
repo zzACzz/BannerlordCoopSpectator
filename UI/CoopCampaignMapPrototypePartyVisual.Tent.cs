@@ -17,10 +17,10 @@ namespace CoopSpectator.UI
             MatrixFrame initialFrame, out CoopCampaignMapPrototypePartyVisual visual)
         {
             visual = null;
-            if (!CoopCampaignMapSiegeTentCodec.IsValidForEntity(state.SiegeTentPresentation,
+            if (!CoopCampaignMapSiegeTentCodec.IsValidForEntity(state.PartyPresentation,
                     state.Kind, state.PartyVisualKind, state.HumanVisual != null ||
                     state.MountVisual != null || state.CaravanMountVisual != null) ||
-                !CoopCampaignMapSiegeTentCodec.TryDecodeText(state.SiegeTentPresentation, out var tent)) return false;
+                !CoopCampaignMapSiegeTentCodec.TryDecodeText(state.PartyPresentation, out var tent)) return false;
             var candidate = new CoopCampaignMapPrototypePartyVisual();
             try
             {

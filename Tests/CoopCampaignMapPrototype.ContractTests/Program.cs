@@ -35,6 +35,7 @@ internal static class Program
             SiegeProjectilePlaybackTests.Run();
             SiegeFlightTests.Run();
             ValidateSiegeTentTransport();
+            ValidateShipTransport();
             MapBarHintIdentityTests.Run();
             RundownPresentationTests.Run();
             ValidatePartyNameplateColor();
@@ -189,10 +190,87 @@ internal static class Program
     private static void ValidateProtocolVersion()
     {
         Assert(
-            CoopCampaignMapPrototypeContract.ProtocolVersion == 73 &&
-            CoopCampaignMapPrototypeContract.HostBridgeSchemaVersion == 67 &&
-            CoopCampaignMapCatalogBinarySerializer.SchemaVersion == 10,
-            "Content-aware map replication requires coherent protocol/bridge/catalog schema 72/67/10.");
+            CoopCampaignMapPrototypeContract.ProtocolVersion == 74 &&
+            CoopCampaignMapPrototypeContract.HostBridgeSchemaVersion == 68 &&
+            CoopCampaignMapCatalogBinarySerializer.SchemaVersion == 11,
+            "Content-aware map replication requires coherent protocol/bridge/catalog schema 74/68/11.");
+    }
+
+    private static void ValidateShipTransport()
+    {
+        var ship = new CoopCampaignMapShip
+        {
+            Prefab = "longship_ship_nested", Scale = 0.35f, Seed = 12345, SailPattern = "sail_pattern_3",
+            SailColor1 = 0xFF112233u, SailColor2 = 0xFF445566u, BannerCode = "11.4.4.4345.4345.764.764.1.0.0"
+        };
+        ship.Pieces.Add(new[] { "sail", "sail_lvl2" });
+        ship.Pieces.Add(new[] { "figurehead", "dragon_head" });
+        Assert(CoopCampaignMapShipCodec.TryEncodeText(ship, out string encoded) &&
+            encoded.Length <= CoopCampaignMapPartyPresentation.MaximumEncodedCharacters, "Encode ship fixture");
+        Assert(CoopCampaignMapShipCodec.TryDecodeText(encoded, out var back) && back.Prefab == ship.Prefab &&
+            back.Scale == ship.Scale && back.Seed == ship.Seed && back.SailPattern == ship.SailPattern &&
+            back.SailColor1 == ship.SailColor1 && back.SailColor2 == ship.SailColor2 &&
+            back.BannerCode == ship.BannerCode && back.Pieces.Count == 2 && back.Pieces[1][0] == "figurehead" &&
+            back.Pieces[1][1] == "dragon_head" && !back.IsRaft, "Ship text round trip");
+        var raftShip = new CoopCampaignMapShip { Prefab = CoopCampaignMapShip.RaftPrefab };
+        Assert(CoopCampaignMapShipCodec.TryEncodeText(raftShip, out string raft) &&
+            CoopCampaignMapShipCodec.TryDecodeText(raft, out var raftBack) && raftBack.IsRaft, "Raft round trip");
+        var bad = ship.Clone(); bad.Prefab = "..\\scene";
+        Assert(!CoopCampaignMapShipCodec.TryEncodeText(bad, out _), "A path is not a prefab name");
+        bad = ship.Clone(); bad.Scale = 0f;
+        Assert(!CoopCampaignMapShipCodec.TryEncodeText(bad, out _), "Zero scale is rejected");
+        bad = ship.Clone();
+        for (int i = 0; i <= CoopCampaignMapShip.MaxPieces; i++) bad.Pieces.Add(new[] { "slot", "piece" });
+        Assert(!CoopCampaignMapShipCodec.TryEncodeText(bad, out _), "Too many pieces are rejected");
+        bad = raftShip.Clone(); bad.Pieces.Add(new[] { "slot", "piece" });
+        Assert(!CoopCampaignMapShipCodec.TryEncodeText(bad, out _), "A raft carries no pieces");
+        Assert(!CoopCampaignMapShipCodec.TryDecodeText(string.Empty, out _) &&
+            !CoopCampaignMapShipCodec.TryDecodeText(encoded.Substring(0, encoded.Length - 4), out _),
+            "Empty and cut ship text are rejected");
+
+        var party = CreateCatalogParty(0);
+        party.PartyVisualKind = CoopCampaignMapPrototypePartyVisualKind.Ship;
+        party.HumanVisual = party.MountVisual = party.CaravanMountVisual = null;
+        party.PartyPresentation = encoded;
+        Assert(CoopCampaignMapPrototypeContract.IsValidCatalogEntity(party) &&
+            CoopCampaignMapPrototypeContract.IsCompletePartyVisualState(party), "Ship is a complete actor-free presentation");
+        var changed = party.Clone(); changed.PartyPresentation = string.Empty;
+        Assert(!CoopCampaignMapPrototypeCatalogDeltaPolicy.AreEquivalent(party, changed) &&
+            !CoopCampaignMapPrototypeContract.IsValidCatalogEntity(changed), "Missing ship invalidates catalog");
+        changed = party.Clone(); changed.PartyPresentation = raft;
+        Assert(!CoopCampaignMapPrototypeContract.IsValidCatalogEntity(changed), "Ship kind cannot carry a raft");
+        changed = party.Clone(); changed.PartyVisualKind = CoopCampaignMapPrototypePartyVisualKind.Raft;
+        Assert(!CoopCampaignMapPrototypeContract.IsValidCatalogEntity(changed), "Raft kind cannot carry a ship");
+        changed.PartyPresentation = raft;
+        Assert(CoopCampaignMapPrototypeContract.IsValidCatalogEntity(changed), "Raft kind carries a raft");
+        changed = party.Clone(); changed.PartyVisualKind = CoopCampaignMapPrototypePartyVisualKind.SiegeTent;
+        Assert(!CoopCampaignMapPrototypeContract.IsValidCatalogEntity(changed), "Tent kind cannot carry a ship");
+        changed = party.Clone(); changed.PartyVisualKind = CoopCampaignMapPrototypePartyVisualKind.Mounted;
+        Assert(!CoopCampaignMapPrototypeContract.IsValidCatalogEntity(changed), "Rider cannot carry a ship");
+
+        var host = CreateHostSnapshot(DateTime.UtcNow);
+        var visible = host.VisibleEntities[0];
+        visible.PartyVisualKind = CoopCampaignMapPrototypePartyVisualKind.Ship;
+        visible.HumanVisual = visible.MountVisual = visible.CaravanMountVisual = null;
+        visible.PartyPresentation = encoded;
+        Assert(CoopCampaignMapPrototypeBridgeCodec.TryParse(
+            CoopCampaignMapPrototypeBridgeCodec.Serialize(host), out var parsed, out var reason) &&
+            parsed.VisibleEntities[0].PartyPresentation == encoded &&
+            parsed.VisibleEntities[0].PartyVisualKind == CoopCampaignMapPrototypePartyVisualKind.Ship,
+            "Host bridge preserves ship: " + reason);
+        var catalog = new CoopCampaignMapPrototypeCatalogSnapshot {
+            SchemaVersion = CoopCampaignMapPrototypeContract.HostBridgeSchemaVersion,
+            SessionId = host.SessionId, Revision = 1, UpdatedUtc = host.UpdatedUtc,
+            Entities = new List<CoopCampaignMapPrototypeCatalogEntityState> { party }
+        };
+        Assert(CoopCampaignMapPrototypeBridgeCodec.TryParseCatalog(
+            CoopCampaignMapPrototypeBridgeCodec.SerializeCatalog(catalog), out var decodedCatalog, out reason) &&
+            decodedCatalog.Entities[0].PartyPresentation == encoded, "Catalog bridge preserves ship: " + reason);
+        Assert(CoopCampaignMapCatalogBinarySerializer.TrySerialize(1, catalog.Entities, out var bytes, out reason) &&
+            CoopCampaignMapCatalogBinarySerializer.TryDeserialize(bytes, out _, out var decoded, out reason) &&
+            decoded[0].PartyPresentation == encoded &&
+            decoded[0].PartyVisualKind == CoopCampaignMapPrototypePartyVisualKind.Ship,
+            "Binary catalog preserves ship: " + reason);
     }
 
     private static void ValidateSiegeTentTransport()
@@ -205,11 +283,11 @@ internal static class Program
         var party = CreateCatalogParty(0);
         party.PartyVisualKind = CoopCampaignMapPrototypePartyVisualKind.SiegeTent;
         party.HumanVisual = party.MountVisual = party.CaravanMountVisual = null;
-        party.SiegeTentPresentation = encoded;
+        party.PartyPresentation = encoded;
         Assert(CoopCampaignMapPrototypeContract.IsValidCatalogEntity(party) &&
             CoopCampaignMapPrototypeContract.IsCompletePartyVisualState(party), "Tent is a complete actor-free presentation");
-        Assert(party.Clone().SiegeTentPresentation == encoded, "Catalog clone preserves tent");
-        var changed = party.Clone(); changed.SiegeTentPresentation = string.Empty;
+        Assert(party.Clone().PartyPresentation == encoded, "Catalog clone preserves tent");
+        var changed = party.Clone(); changed.PartyPresentation = string.Empty;
         Assert(!CoopCampaignMapPrototypeCatalogDeltaPolicy.AreEquivalent(party, changed) &&
             !CoopCampaignMapPrototypeContract.IsValidCatalogEntity(changed), "Missing tent invalidates catalog");
         changed = party.Clone(); changed.PartyVisualKind = CoopCampaignMapPrototypePartyVisualKind.Foot;
@@ -218,11 +296,11 @@ internal static class Program
         var visible = host.VisibleEntities[0];
         visible.PartyVisualKind = CoopCampaignMapPrototypePartyVisualKind.SiegeTent;
         visible.HumanVisual = visible.MountVisual = visible.CaravanMountVisual = null;
-        visible.SiegeTentPresentation = encoded;
-        Assert(visible.Clone().SiegeTentPresentation == encoded, "Visible clone preserves tent");
+        visible.PartyPresentation = encoded;
+        Assert(visible.Clone().PartyPresentation == encoded, "Visible clone preserves tent");
         Assert(CoopCampaignMapPrototypeBridgeCodec.TryParse(
             CoopCampaignMapPrototypeBridgeCodec.Serialize(host), out var parsed, out var reason) &&
-            parsed.VisibleEntities[0].SiegeTentPresentation == encoded, "Host bridge preserves tent: " + reason);
+            parsed.VisibleEntities[0].PartyPresentation == encoded, "Host bridge preserves tent: " + reason);
         var catalog = new CoopCampaignMapPrototypeCatalogSnapshot {
             SchemaVersion = CoopCampaignMapPrototypeContract.HostBridgeSchemaVersion,
             SessionId = host.SessionId, Revision = 1, UpdatedUtc = host.UpdatedUtc,
@@ -230,10 +308,10 @@ internal static class Program
         };
         Assert(CoopCampaignMapPrototypeBridgeCodec.TryParseCatalog(
             CoopCampaignMapPrototypeBridgeCodec.SerializeCatalog(catalog), out var decodedCatalog, out reason) &&
-            decodedCatalog.Entities[0].SiegeTentPresentation == encoded, "Catalog bridge preserves tent: " + reason);
+            decodedCatalog.Entities[0].PartyPresentation == encoded, "Catalog bridge preserves tent: " + reason);
         Assert(CoopCampaignMapCatalogBinarySerializer.TrySerialize(1, catalog.Entities, out var bytes, out reason) &&
             CoopCampaignMapCatalogBinarySerializer.TryDeserialize(bytes, out _, out var decoded, out reason) &&
-            decoded[0].SiegeTentPresentation == encoded, "Binary catalog preserves tent: " + reason);
+            decoded[0].PartyPresentation == encoded, "Binary catalog preserves tent: " + reason);
         Assert(!CoopCampaignMapSiegeTentCodec.TryDecodeText(encoded + " ", out _), "Noncanonical text denied");
         Assert(!CoopCampaignMapSiegeTentCodec.IsValidForEntity(encoded,
             CoopCampaignMapPrototypeEntityKind.Settlement, CoopCampaignMapPrototypePartyVisualKind.SiegeTent, false),

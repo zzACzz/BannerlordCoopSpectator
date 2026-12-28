@@ -19,10 +19,24 @@ namespace CoopSpectator.Campaign
         private static Mission _mission;
         private static List<Agent> _actors;
         private static CoopCampaignMapConversationTableauState _descriptor;
+        private static string _stage = string.Empty;
+        private static bool _sea;
+        private static string _seaRejectStep;
+
         private static bool Reject()
         {
             Reset();
+            // Sea parley only: remember which admission step refused it. This
+            // sampler writes no log; the publisher reports it, rate limited.
+            if (_sea) _seaRejectStep = _stage;
             return false;
+        }
+
+        internal static string TakeSeaRejectStep()
+        {
+            string step = _seaRejectStep;
+            _seaRejectStep = null;
+            return step;
         }
 
         internal static void Reset() { _mission = null; _actors = null; _descriptor = null; }
@@ -31,14 +45,18 @@ namespace CoopSpectator.Campaign
             out CoopCampaignMapConversationPose pose)
         {
             state = null; pose = null;
+            _sea = false; _stage = "view";
             try
             {
                 Mission mission = Mission.Current;
+                _sea = CoopCampaignMapConversationMissionScene.IsSeaScene(mission?.SceneName);
                 if (view == null || !CoopCampaignMapMissionConversationContext.TryGetActiveView(mission,
                         TaleWorlds.CampaignSystem.Campaign.Current?.ConversationManager?.Handler, out var currentView) ||
                     !ReferenceEquals(view, currentView) || mission.Scene == null)
                     return Reject();
+                _stage = "scene-levels";
                 if (!string.IsNullOrEmpty(mission.SceneLevels)) return Reject();
+                _stage = "record";
                 if (Initializer == null || !(Initializer.GetValue(mission) is MissionInitializerRecord record))
                     return Reject();
                 if (record.NeedsRandomTerrain || record.SceneHasMapPatch) return Reject();
@@ -46,14 +64,31 @@ namespace CoopSpectator.Campaign
                     record.AtmosphereOnCampaign.AtmosphereName,
                     record.AtmosphereOnCampaign.InterpolatedAtmosphereName, out string atmosphereName))
                     return Reject();
+                _stage = "camera";
                 Camera camera = view.MissionScreen.CombatCamera;
                 if (camera == null || mission.Agents.Count > 32) return Reject();
                 var atmosphere = record.AtmosphereOnCampaign;
-                // Native mission setup selects a photo preset for this branch.
-                // Naval/low-altitude selection has a different seed-based resolver.
-                if (atmosphere.NauticalInfo.CanUseLowAltitudeAtmosphere != 0 ||
+                _stage = "sky";
+                // Native mission setup selects a photo preset for the land branch.
+                // The sea parley takes the low-altitude (naval) sky; its native
+                // choice is not readable here, so the guest picks from the mod's
+                // own table of naval profiles (CoopNavalAtmosphereProfiles).
+                bool lowAltitudeSky = atmosphere.NauticalInfo.CanUseLowAltitudeAtmosphere != 0;
+                if ((lowAltitudeSky && !_sea) ||
                     (atmosphere.NauticalInfo.IsInsideStorm != 0 && atmosphere.NauticalInfo.IsInsideStorm != 1))
                     return Reject();
+                // Sea scene: frames travel local to the rocking deck.
+                MatrixFrame deck = MatrixFrame.Identity;
+                if (_sea)
+                {
+                    _stage = "deck";
+                    GameEntity deckEntity = mission.Scene.GetFirstEntityWithName(
+                        CoopCampaignMapConversationMissionScene.DeckEntityName);
+                    if (deckEntity == null) return Reject();
+                    deck = deckEntity.GetGlobalFrame();
+                    deck.rotation.MakeUnit();
+                }
+                _stage = "scene";
                 Vec2 wind = mission.Scene.GetGlobalWindStrengthVector();
                 Vec3 sunDirection = mission.Scene.GetSunDirection();
                 var captured = new CoopCampaignMapConversationTableauState
@@ -61,7 +96,7 @@ namespace CoopSpectator.Campaign
                     AtmosphereName = atmosphereName,
                     IsRaining = mission.Scene.GetRainDensity() > 0f,
                     IsSnowing = mission.Scene.GetSnowDensity() > 0f,
-                    CameraFrame = Frame(camera.Frame),
+                    CameraFrame = Frame(_sea ? deck.TransformToLocal(camera.Frame) : camera.Frame),
                     BaseCameraHorizontalFov = camera.GetFovHorizontal(),
                     MissionScene = new CoopCampaignMapConversationMissionScene
                     {
@@ -73,9 +108,12 @@ namespace CoopSpectator.Campaign
                         Winter = mission.Scene.GetWinterTimeFactor(), Dryness = atmosphere.TimeInfo.DrynessFactor,
                         Rain = mission.Scene.GetRainDensity(), Snow = mission.Scene.GetSnowDensity(),
                         Temperature = atmosphere.AreaInfo.Temperature, Humidity = atmosphere.AreaInfo.Humidity,
-                        WindX = wind.x, WindY = wind.y
+                        WindX = wind.x, WindY = wind.y,
+                        LowAltitudeSky = lowAltitudeSky,
+                        WaterStrength = _sea ? mission.Scene.GetWaterStrength() : 0f
                     }
                 };
+                _stage = "actors";
                 var visible = new List<Agent>();
                 foreach (Agent actor in mission.Agents)
                 {
@@ -99,6 +137,7 @@ namespace CoopSpectator.Campaign
                     if (skeleton == null || !actor.ActionSet.IsValid) return Reject();
                     MatrixFrame worldFrame = visuals.GetGlobalFrame();
                     worldFrame.rotation.MakeUnit(); // Detached value; native scale is separate.
+                    if (_sea) worldFrame = deck.TransformToLocal(worldFrame);
                     var appearance = new CoopCampaignMapPrototypeAgentVisualState
                     {
                         BodyProperties = actor.BodyPropertiesValue.ToString(), IsFemale = actor.IsFemale,
@@ -129,8 +168,11 @@ namespace CoopSpectator.Campaign
                         LookDirection = new[] { lookDirection.x, lookDirection.y, lookDirection.z }
                     });
                 }
+                _stage = "mission-ended";
                 if (!ReferenceEquals(Mission.Current, mission) || mission.MissionEnded) return Reject();
+                _stage = "descriptor-bounds";
                 if (!CoopCampaignMapConversationTableauCodec.IsValid(captured)) return Reject();
+                _stage = "pose-bounds";
 
                 // Resource identity is stable across camera/body movement and
                 // action changes. Those samples use the separate pose stream.
@@ -154,7 +196,7 @@ namespace CoopSpectator.Campaign
                 state = captured; pose = motion;
                 return true;
             }
-            catch (Exception) { return Reject(); }
+            catch (Exception ex) { _stage += " (" + ex.GetType().Name + ")"; return Reject(); }
         }
 
         private static float[] Frame(MatrixFrame frame) => new[]

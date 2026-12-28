@@ -1269,7 +1269,7 @@ namespace CoopSpectator.UI
 
             var builder = new StringBuilder(512);
             builder.Append((int)state.PartyVisualKind).Append('|');
-            AppendVisualKeyToken(builder, state.SiegeTentPresentation);
+            AppendVisualKeyToken(builder, state.PartyPresentation);
             AppendVisualKeyToken(builder, state.VisualCharacterId);
             AppendVisualKeyToken(builder, state.CultureId);
             AppendVisualKeyToken(builder, state.BannerCode);

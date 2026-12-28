@@ -8,7 +8,7 @@ namespace CoopSpectator.Infrastructure
     public static class CoopCampaignMapCatalogBinarySerializer
     {
         private const int Magic = 0x434D4331; // "CMC1"
-        public const int SchemaVersion = 10;
+        public const int SchemaVersion = 11;
         private static readonly Encoding StrictUtf8 =
             new UTF8Encoding(false, true);
 
@@ -183,7 +183,7 @@ namespace CoopSpectator.Infrastructure
             WriteString(writer, entity.VisualCharacterId);
             WriteString(writer, entity.CultureId);
             writer.Write((byte)entity.PartyVisualKind);
-            WriteString(writer, entity.SiegeTentPresentation);
+            WriteString(writer, entity.PartyPresentation);
             WriteAgentVisual(writer, entity.HumanVisual);
             WriteAgentVisual(writer, entity.MountVisual);
             WriteAgentVisual(writer, entity.CaravanMountVisual);
@@ -238,7 +238,7 @@ namespace CoopSpectator.Infrastructure
                     CoopCampaignMapPrototypeContract.MaxCultureIdCharacters),
                 PartyVisualKind =
                     (CoopCampaignMapPrototypePartyVisualKind)reader.ReadByte(),
-                SiegeTentPresentation = ReadString(reader, CoopCampaignMapSiegeTentCodec.MaximumEncodedCharacters),
+                PartyPresentation = ReadString(reader, CoopCampaignMapPartyPresentation.MaximumEncodedCharacters),
                 HumanVisual = ReadAgentVisual(reader),
                 MountVisual = ReadAgentVisual(reader),
                 CaravanMountVisual = ReadAgentVisual(reader),

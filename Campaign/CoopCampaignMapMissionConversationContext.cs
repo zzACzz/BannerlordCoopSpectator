@@ -15,7 +15,7 @@ namespace CoopSpectator.Campaign
             if (mission == null || missionName != "Conversation" ||
                 GameNetwork.IsClientOrReplay || GameNetwork.IsServer ||
                 TaleWorlds.CampaignSystem.Campaign.Current == null ||
-                !IsLandConversationScene(mission.SceneName)) return false;
+                !IsAdmittedConversationScene(mission.SceneName)) return false;
             foreach (MissionBehavior behavior in mission.MissionBehaviors)
             {
                 Type type = behavior?.GetType();
@@ -25,7 +25,8 @@ namespace CoopSpectator.Campaign
             return false;
         }
 
-        internal static bool IsLandConversationScene(string scene) =>
+        // The four land scenes and the War Sails sea parley scene.
+        internal static bool IsAdmittedConversationScene(string scene) =>
             CoopCampaignMapConversationMissionScene.IsAllowedScene(scene);
 
         internal static bool TryGetActiveView(Mission mission, object handler, out MissionView view)

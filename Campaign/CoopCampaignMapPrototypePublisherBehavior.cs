@@ -54,6 +54,7 @@ namespace CoopSpectator.Campaign
         private CoopCampaignMapConversationPose _capturedConversationPose;
         private CoopCampaignMapPartyAnimationCapture _partyAnimationCapture;
         private CoopCampaignMapSiegeTentCapture _siegeTentCapture;
+        private DateTime _nextSeaSceneLogUtc = DateTime.MinValue;
         private CoopCampaignMapSiegeOverlayCapture _siegeOverlayCapture;
         private CoopCampaignMapSiegeDecalCapture _siegeDecalCapture;
         private CoopCampaignMapSiegeMachineCapture _siegeMachineCapture;
@@ -980,7 +981,7 @@ namespace CoopSpectator.Campaign
                             VisualCharacterId = entity.VisualCharacterId,
                             CultureId = entity.CultureId,
                             PartyVisualKind = entity.PartyVisualKind,
-                            SiegeTentPresentation = entity.SiegeTentPresentation,
+                            PartyPresentation = entity.PartyPresentation,
                             HumanVisual = entity.HumanVisual?.Clone(),
                             MountVisual = entity.MountVisual?.Clone(),
                             CaravanMountVisual = entity.CaravanMountVisual?.Clone(),
@@ -1271,9 +1272,20 @@ namespace CoopSpectator.Campaign
                     CoopCampaignMapSiegeTentCodec.TryEncode(tent, out var tentBytes))
                 {
                     entity.PartyVisualKind = CoopCampaignMapPrototypePartyVisualKind.SiegeTent;
-                    entity.SiegeTentPresentation = Convert.ToBase64String(tentBytes);
+                    entity.PartyPresentation = Convert.ToBase64String(tentBytes);
                 }
                 // Failed capture retains None: never invent a hero for a native tent.
+            }
+            else if (CoopCampaignMapShipCapture.TryCapture(entityId, party, out string shipText, out bool raft))
+            {
+                // At sea the campaign draws the flagship (or a raft), not the land figure.
+                entity.PartyVisualKind = raft
+                    ? CoopCampaignMapPrototypePartyVisualKind.Raft
+                    : CoopCampaignMapPrototypePartyVisualKind.Ship;
+                entity.PartyPresentation = shipText;
+                entity.HumanVisual = null;
+                entity.MountVisual = null;
+                entity.CaravanMountVisual = null;
             }
             entity.HoverDecal = CaptureHoverDecal(party.Party, nativeVisual);
             entity.PartyNameplateNameText = CoopCampaignMapPrototypeContract.BoundEntityText(
@@ -1762,6 +1774,7 @@ namespace CoopSpectator.Campaign
                 party.Party.IsVisualDirty ||
                 !_knownCatalogById.TryGetValue(entityId, out cached) ||
                 cached.PartyVisualKind == CoopCampaignMapPrototypePartyVisualKind.SiegeTent ||
+                CoopCampaignMapPartyPresentation.IsShipKind(cached.PartyVisualKind) ||
                 !_knownHumanVisualReferenceById.TryGetValue(
                     entityId,
                     out AgentVisuals knownHuman) ||
@@ -2213,10 +2226,19 @@ namespace CoopSpectator.Campaign
         private void UpdateConversationSnapshot()
         {
             _capturedConversationPose = null;
-            if (!CoopCampaignMapConversationCapture.TryCapture(
-                    out CoopCampaignMapConversationState captured,
-                    out CoopCampaignMapConversationPose pose,
-                    out string reason))
+            bool conversationCaptured = CoopCampaignMapConversationCapture.TryCapture(
+                out CoopCampaignMapConversationState captured,
+                out CoopCampaignMapConversationPose pose,
+                out string reason);
+            // A sea parley whose scene was refused still publishes its text. One
+            // line per half minute says which step refused the scene.
+            string seaStep = CoopCampaignMapMissionConversationVisualCapture.TakeSeaRejectStep();
+            if (seaStep != null && DateTime.UtcNow >= _nextSeaSceneLogUtc)
+            {
+                _nextSeaSceneLogUtc = DateTime.UtcNow.AddSeconds(30);
+                ModLogger.Info("CoopCampaignMapPrototypePublisher: sea conversation scene not captured, guests get the text only. Step=" + seaStep + ".");
+            }
+            if (!conversationCaptured)
             {
                 if (!_clearConversationOnCaptureFailure || CoopDebugConfig.VerboseDiagnostics)
                     LogFailureRateLimited("conversation-capture:" + (reason ?? "unknown"));

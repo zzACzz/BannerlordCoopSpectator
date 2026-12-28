@@ -325,7 +325,7 @@ namespace CoopSpectator.Network.Messages
             SettlementNameplateSizeCompression =
                 new CompressionInfo.Integer(0, 3, maximumValueGiven: true);
         private static readonly CompressionInfo.Integer PartyVisualKindCompression =
-            new CompressionInfo.Integer(0, 3, maximumValueGiven: true);
+            new CompressionInfo.Integer(0, 6, maximumValueGiven: true);
         private static readonly CompressionInfo.Integer UnitCompression =
             new CompressionInfo.Integer(
                 0,

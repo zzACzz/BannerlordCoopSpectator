@@ -63,6 +63,7 @@
     <Compile Include="..\..\Infrastructure\CoopCampaignMapSiegeOverlay.cs" Link="CoopCampaignMapSiegeOverlay.cs" />
     <Compile Include="..\..\Infrastructure\CoopCampaignMapSiegeTentCodec.cs" Link="CoopCampaignMapSiegeTentCodec.cs" />
     <Compile Include="..\..\Infrastructure\CoopCampaignMapSiegeTent.cs" Link="CoopCampaignMapSiegeTent.cs" />
+    <Compile Include="..\..\Infrastructure\CoopCampaignMapShip.cs" Link="CoopCampaignMapShip.cs" />
     <Compile Include="..\..\Infrastructure\CoopCampaignMapPartyPoseEnvelope.cs" Link="CoopCampaignMapPartyPoseEnvelope.cs" />
     <Compile Include="..\..\Infrastructure\CoopCampaignMapPartyPose.cs" Link="CoopCampaignMapPartyPose.cs" />
     <Compile Include="..\..\Infrastructure\CoopCampaignMapPartyPoseCodec.cs" Link="CoopCampaignMapPartyPoseCodec.cs" />

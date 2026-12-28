@@ -3,10 +3,17 @@ using System.IO;
 
 namespace CoopSpectator.Infrastructure
 {
-    // Detached land-conversation scene projection. It never names arbitrary
-    // module paths or enables physics, mission behaviors, or campaign objects.
+    // Detached conversation scene projection: the four land scenes and the War
+    // Sails sea parley scene. It never names arbitrary module paths or enables
+    // physics, mission behaviors, or campaign objects.
+    //
+    // Sea scene only: the camera and actor frames of the descriptor and of the
+    // pose stream are local to the scene entity named DeckEntityName, because
+    // that deck rocks (WaveFloater) and every machine rocks it on its own clock.
     public sealed class CoopCampaignMapConversationMissionScene
     {
+        public const string SeaSceneName = "conversation_scene_sea";
+        public const string DeckEntityName = "Ship";
         public string SceneName { get; set; } = string.Empty;
         public float CameraVerticalFov { get; set; }
         public float CameraNear { get; set; }
@@ -25,13 +32,20 @@ namespace CoopSpectator.Infrastructure
         public float Humidity { get; set; }
         public float WindX { get; set; }
         public float WindY { get; set; }
+        // Sea scene only. True when the host's mission took the low-altitude
+        // (naval) sky instead of the land photo preset.
+        public bool LowAltitudeSky { get; set; }
+        // Sea scene only: Scene.GetWaterStrength of the host's mission.
+        public float WaterStrength { get; set; }
 
         public CoopCampaignMapConversationMissionScene Clone() =>
             (CoopCampaignMapConversationMissionScene)MemberwiseClone();
 
+        public static bool IsSeaScene(string name) => name == SeaSceneName;
+
         public static bool IsAllowedScene(string name) =>
             name == "conversation_scene_green_valley" || name == "conversation_scene_forest" ||
-            name == "conversation_scene_steppe" || name == "conversation_scene_desert";
+            name == "conversation_scene_steppe" || name == "conversation_scene_desert" || IsSeaScene(name);
 
         // The installed weather model fills InterpolatedAtmosphereName without
         // AtmosphereName. AtmosphereInfo.IsValid checks only the latter, so it is
@@ -59,7 +73,10 @@ namespace CoopSpectator.Infrastructure
                 scene.SunDirectionZ * scene.SunDirectionZ, 0.99f, 1.01f) && Range(scene.Winter, 0f, 1f) &&
             Range(scene.Dryness, 0f, 1f) && Range(scene.Rain, 0f, 1f) && Range(scene.Snow, 0f, 1f) &&
             Range(scene.Temperature, -100f, 100f) && Range(scene.Humidity, 0f, 100f) &&
-            Range(scene.WindX, -100f, 100f) && Range(scene.WindY, -100f, 100f);
+            Range(scene.WindX, -100f, 100f) && Range(scene.WindY, -100f, 100f) &&
+            (IsSeaScene(scene.SceneName)
+                ? Range(scene.WaterStrength, 0f, 10f)
+                : !scene.LowAltitudeSky && scene.WaterStrength == 0f);
 
         internal static void Write(BinaryWriter writer, CoopCampaignMapConversationMissionScene scene)
         {
@@ -72,6 +89,7 @@ namespace CoopSpectator.Infrastructure
             writer.Write(scene.Humidity); writer.Write(scene.WindX); writer.Write(scene.WindY);
             writer.Write(scene.AtmosphereTimeOfDay); writer.Write(scene.IsInsideStorm);
             writer.Write(scene.SunDirectionX); writer.Write(scene.SunDirectionY); writer.Write(scene.SunDirectionZ);
+            writer.Write(scene.LowAltitudeSky); writer.Write(scene.WaterStrength);
         }
 
         internal static CoopCampaignMapConversationMissionScene Read(BinaryReader reader)
@@ -85,7 +103,9 @@ namespace CoopSpectator.Infrastructure
                 Rain = reader.ReadSingle(), Snow = reader.ReadSingle(), Temperature = reader.ReadSingle(),
                 Humidity = reader.ReadSingle(), WindX = reader.ReadSingle(), WindY = reader.ReadSingle(),
                 AtmosphereTimeOfDay = reader.ReadSingle(), IsInsideStorm = CoopCampaignMapConversationTableauCodec.ReadBoolean(reader),
-                SunDirectionX = reader.ReadSingle(), SunDirectionY = reader.ReadSingle(), SunDirectionZ = reader.ReadSingle()
+                SunDirectionX = reader.ReadSingle(), SunDirectionY = reader.ReadSingle(), SunDirectionZ = reader.ReadSingle(),
+                LowAltitudeSky = CoopCampaignMapConversationTableauCodec.ReadBoolean(reader),
+                WaterStrength = reader.ReadSingle()
             };
             if (!IsValid(scene)) throw new InvalidDataException("Invalid conversation mission scene.");
             return scene;

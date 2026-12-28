@@ -48,6 +48,33 @@ internal static class ConversationMissionSceneTests
             old = (byte[])bytes.Clone(); old[8] = 2;
             Check(!CoopCampaignMapConversationTableauCodec.TryDeserialize(old, out _), "canonical presence flag");
         }
+        {
+            // War Sails sea parley: its own scene, naval sky flag and water strength.
+            var sea = Fixture();
+            sea.MissionScene.SceneName = CoopCampaignMapConversationMissionScene.SeaSceneName;
+            sea.MissionScene.LowAltitudeSky = true;
+            sea.MissionScene.WaterStrength = 1.5f;
+            Check(CoopCampaignMapConversationMissionScene.IsSeaScene("conversation_scene_sea") &&
+                CoopCampaignMapConversationMissionScene.IsAllowedScene("conversation_scene_sea") &&
+                !CoopCampaignMapConversationMissionScene.IsAllowedScene("conversation_scene_sea_multi_agent"),
+                "only the two-party sea scene is admitted");
+            Check(CoopCampaignMapConversationTableauCodec.TrySerialize(sea, out var seaBytes) &&
+                CoopCampaignMapConversationTableauCodec.TryDeserialize(seaBytes, out var seaCopy) &&
+                seaCopy.MissionScene.LowAltitudeSky && seaCopy.MissionScene.WaterStrength == 1.5f &&
+                CoopCampaignMapConversationTableauCodec.Equivalent(sea, seaCopy), "sea scene round trip");
+            sea.MissionScene.LowAltitudeSky = false;
+            Check(CoopCampaignMapConversationTableauCodec.TrySerialize(sea, out _), "sea scene may take the land sky");
+            sea.MissionScene.WaterStrength = 10.5f;
+            Check(!CoopCampaignMapConversationTableauCodec.TrySerialize(sea, out _), "sea water strength is bounded");
+            sea.MissionScene.WaterStrength = float.NaN;
+            Check(!CoopCampaignMapConversationTableauCodec.TrySerialize(sea, out _), "sea water strength is finite");
+            var land = Fixture();
+            land.MissionScene.LowAltitudeSky = true;
+            Check(!CoopCampaignMapConversationTableauCodec.TrySerialize(land, out _), "land scene cannot take the naval sky");
+            land = Fixture();
+            land.MissionScene.WaterStrength = 1f;
+            Check(!CoopCampaignMapConversationTableauCodec.TrySerialize(land, out _), "land scene carries no water strength");
+        }
         foreach (string name in new[] { "", "../conversation_scene_forest", "Main_map", "battle_terrain_029",
             "hideout_forest", "conversation_scene_forest/scene", "CONVERSATION_SCENE_FOREST", "conversation_scene_future" })
         {
@@ -100,12 +127,20 @@ internal static class ConversationMissionSceneTests
             using (var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, true))
                 CoopCampaignMapConversationMissionScene.Write(writer, mission.MissionScene);
             byte[] noncanonicalStorm = stream.ToArray();
-            noncanonicalStorm[noncanonicalStorm.Length - 13] = 2;
+            // Tail of the record: storm flag, three sun floats, sky flag, water strength.
+            byte[] noncanonicalSky = (byte[])noncanonicalStorm.Clone();
+            noncanonicalStorm[noncanonicalStorm.Length - 18] = 2;
             bool rejected = false;
             using (var reader = new BinaryReader(new MemoryStream(noncanonicalStorm)))
                 try { CoopCampaignMapConversationMissionScene.Read(reader); }
                 catch (InvalidDataException) { rejected = true; }
             Check(rejected, "noncanonical storm flag rejected at decoder");
+            noncanonicalSky[noncanonicalSky.Length - 5] = 2;
+            rejected = false;
+            using (var reader = new BinaryReader(new MemoryStream(noncanonicalSky)))
+                try { CoopCampaignMapConversationMissionScene.Read(reader); }
+                catch (InvalidDataException) { rejected = true; }
+            Check(rejected, "noncanonical sky flag rejected at decoder");
         }
 
         string view = File.ReadAllText("UI/CoopCampaignMapConversationTableauView.cs");
@@ -153,7 +188,14 @@ internal static class ConversationMissionSceneTests
         // Match the branch structurally across LF/CRLF worktrees.
         string normalizedView = view.Replace("\r\n", "\n");
         Check(normalizedView.Contains("if (_missionScene == null)\n            {\n                _scene.SetAtmosphereWithName(state.AtmosphereName);"),
-            "named atmosphere remains confined to the original map tableau");
+            "named atmosphere of the map tableau is kept");
+        Check(normalizedView.Contains("if (_missionScene.LowAltitudeSky)\n            {\n                string profile = CoopNavalAtmosphereProfiles.Pick(") &&
+            view.Contains("_scene.SetAtmosphereWithName(profile);") && capture.Contains("LowAltitudeSky = lowAltitudeSky") &&
+            capture.Contains("if ((lowAltitudeSky && !_sea) ||"),
+            "a named naval profile is confined to a sea parley that took the low-altitude sky");
+        Check(capture.Contains("deck.TransformToLocal(camera.Frame)") && capture.Contains("if (_sea) worldFrame = deck.TransformToLocal(worldFrame);") &&
+            view.Contains("return deck.TransformToParent(frame);") && view.Contains("ApplyDeckFrames();"),
+            "sea parley frames travel local to the deck on both sides");
         Check(capture.Contains("resources.CameraFrame = (float[])_descriptor.CameraFrame.Clone()") &&
             capture.Contains("InitialActionName = _descriptor.Actors[i].InitialActionName") &&
             capture.Contains("motion.TableauHash = CoopCampaignMapConversationPoseCodec.Hash(captured)"),

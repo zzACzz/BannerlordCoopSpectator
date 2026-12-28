@@ -23,7 +23,7 @@ namespace CoopSpectator.UI
         private bool _hasLastAppliedWorldFrame;
 
         internal bool IsUsable =>
-            _tentRoot != null || (HasValidEntity(_humanVisual) &&
+            _tentRoot != null || _shipRoot != null || (HasValidEntity(_humanVisual) &&
             (_mountVisual == null || HasValidEntity(_mountVisual)) &&
             (_caravanMountVisual == null || HasValidEntity(_caravanMountVisual)));
 
@@ -45,6 +45,11 @@ namespace CoopSpectator.UI
 
             if (state.PartyVisualKind == CoopCampaignMapPrototypePartyVisualKind.SiegeTent)
                 return TryCreateTent(scene, state, initialFrame, out visual);
+            // A guest that cannot build the ship (no War Sails content) falls
+            // through to the land figure of the party leader.
+            if (CoopCampaignMapPartyPresentation.IsShipKind(state.PartyVisualKind) &&
+                TryCreateShip(scene, state, initialFrame, out visual))
+                return true;
 
             if (state.HumanVisual != null &&
                 TryCreateExact(scene, state, initialFrame, out visual))
@@ -91,11 +96,13 @@ namespace CoopSpectator.UI
             _caravanMountVisual?.Tick(null, animationDt, isMoving, safeSpeed);
             ApplyHostPose(pose, animationDt);
             ApplyFrame(worldFrame, force: false);
+            ApplyShipFrame(worldFrame, safeDt);
         }
 
         internal void SetVisible(bool visible)
         {
             _tentRoot?.SetVisibilityExcludeParents(visible);
+            _shipRoot?.SetVisibilityExcludeParents(visible);
             if (!visible) ReleaseHostPose();
             SetVisualVisible(_humanVisual, visible);
             SetVisualVisible(_mountVisual, visible);
@@ -105,6 +112,7 @@ namespace CoopSpectator.UI
         internal void Reset()
         {
             ResetTent();
+            ResetShip();
             AgentVisuals humanVisual = _humanVisual;
             AgentVisuals mountVisual = _mountVisual;
             AgentVisuals caravanMountVisual = _caravanMountVisual;
@@ -262,6 +270,7 @@ namespace CoopSpectator.UI
             candidate._caravanMountVisual?.Tick(null, 0.0001f, false, 0f);
             ForceUpdateBoneFrames(candidate._caravanMountVisual);
             candidate.ApplyFrame(initialFrame, force: true);
+            candidate.ApplyShipFrame(initialFrame, 0f);
             candidate.SetVisible(true);
             if (!candidate.IsUsable)
                 return FailCandidate(candidate, out visual);

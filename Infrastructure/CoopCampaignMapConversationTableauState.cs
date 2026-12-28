@@ -118,7 +118,7 @@ namespace CoopSpectator.Infrastructure
 
     public static class CoopCampaignMapConversationTableauCodec
     {
-        public const int SchemaVersion = 5;
+        public const int SchemaVersion = 6;
         public const int MaxMapActors = 3;
         public const int MaxActors = 4;
         public const int MaxPayloadBytes = 65536;

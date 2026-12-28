@@ -121,6 +121,12 @@ namespace CoopSpectator.UI
         private MBAgentRendererSceneController _renderer;
         private float _baseFov;
         private CoopCampaignMapConversationMissionScene _missionScene;
+        // Sea parley scene only: its rocking deck, and the last camera and actor
+        // frames in deck coordinates, re-applied every frame.
+        private GameEntity _deck;
+        private float[] _deckCameraFrame;
+        private readonly List<float[]> _deckActorFrames = new List<float[]>();
+        private string _sourceAtmosphere;
         private float _aspect;
         private readonly Stopwatch _readinessClock = new Stopwatch();
         private double _lastReadinessSeconds;
@@ -205,6 +211,7 @@ namespace CoopSpectator.UI
                 }
                 // Bounded per-frame work, not the native tableau's busy resource loop.
                 _scene.Tick(Math.Min(dt, 0.1f));
+                ApplyDeckFrames();
                 foreach (AgentVisuals actor in _actors) actor.TickVisuals();
             }
             catch (Exception ex) { Fail(ex.GetType().Name); }
@@ -246,7 +253,8 @@ namespace CoopSpectator.UI
                     var motion = accepted.Actors[i];
                     if (_missionScene != null)
                     {
-                        MatrixFrame actorFrame = Frame(motion.Frame);
+                        if (_deck != null) _deckActorFrames[i] = motion.Frame;
+                        MatrixFrame actorFrame = SceneFrame(motion.Frame);
                         actorFrame.rotation.ApplyScaleLocal(_actors[i].GetScale());
                         _actors[i].GetVisuals().SetFrame(ref actorFrame);
                         _actors[i].SetLookDirection(new Vec3(motion.LookDirection[0], motion.LookDirection[1], motion.LookDirection[2]));
@@ -265,7 +273,11 @@ namespace CoopSpectator.UI
                     if (seed) skeletons[i].SetAnimationSpeedAtChannel(0, motion.Speed);
                 }
                 // Cached admitted values only; no diagnostic native probes.
-                if (_missionScene != null) _camera.Frame = Frame(accepted.CameraFrame);
+                if (_missionScene != null)
+                {
+                    if (_deck != null) _deckCameraFrame = accepted.CameraFrame;
+                    _camera.Frame = SceneFrame(accepted.CameraFrame);
+                }
                 if (_verboseAttempt && _lastPoseTraceRevision != accepted.ConversationRevision)
                 {
                     _lastPoseTraceRevision = accepted.ConversationRevision;
@@ -313,6 +325,14 @@ namespace CoopSpectator.UI
             TraceStage("scene-read-begin");
             _scene.Read(sceneName, owner, ref init, string.Empty);
             TraceStage("scene-read-complete");
+            _sourceAtmosphere = state.AtmosphereName;
+            if (_missionScene != null && CoopCampaignMapConversationMissionScene.IsSeaScene(_missionScene.SceneName))
+            {
+                _deck = _scene.GetFirstEntityWithName(CoopCampaignMapConversationMissionScene.DeckEntityName);
+                if (_deck == null) throw new InvalidOperationException("Deck entity unavailable.");
+                _deckCameraFrame = state.CameraFrame;
+                foreach (var actor in state.Actors) _deckActorFrames.Add(actor.Frame);
+            }
             _scene.SetShadow(true);
             _renderer = MBAgentRendererSceneController.CreateNewAgentRendererSceneController(_scene);
             if (_missionScene == null) Utilities.LoadVirtualTextureTileset("WorldMap");
@@ -342,7 +362,7 @@ namespace CoopSpectator.UI
                 Vec3 cameraTarget = Vec3.Zero;
                 cameraEntity.GetCameraParamsFromCameraScript(_camera, ref cameraTarget);
             }
-            _camera.Frame = Frame(state.CameraFrame);
+            _camera.Frame = SceneFrame(state.CameraFrame);
             _baseFov = state.BaseCameraHorizontalFov;
             UpdateCameraAspect();
             TraceStage("actors-begin");
@@ -353,7 +373,7 @@ namespace CoopSpectator.UI
                 var visual = descriptor.Visual;
                 var data = new AgentVisualsData().Equipment(item.Equipment).BodyProperties(item.Body)
                     .Race(visual.Race).SkeletonType((SkeletonType)visual.SkeletonType)
-                    .Scale(descriptor.Scale).Frame(Frame(descriptor.Frame)).UseMorphAnims(true)
+                    .Scale(descriptor.Scale).Frame(SceneFrame(descriptor.Frame)).UseMorphAnims(true)
                     .ActionSet(item.ActionSet).ActionCode(in item.Action).Scene(_scene).Monster(item.Monster)
                     // Stock MapConversationTableau prepares each face immediately.
                     // Scope this to the bounded owned actors, not scene-wide loads.
@@ -497,7 +517,20 @@ namespace CoopSpectator.UI
             // Native land mission initialization selects this photo preset, not
             // InterpolatedAtmosphereName. Keep its sky, fog, exposure and colors.
             // Selection uses initializer time/storm; current scene time is separate.
-            _scene.SetPhotoAtmosphereViaTod(_missionScene.AtmosphereTimeOfDay, _missionScene.IsInsideStorm);
+            // The sea parley takes a naval sky on the host. Its native choice
+            // cannot be read, so the profile comes from the mod's table, the one
+            // sea battles use; it can differ a little from the host's sky.
+            if (_missionScene.LowAltitudeSky)
+            {
+                string profile = CoopNavalAtmosphereProfiles.Pick(_missionScene.AtmosphereTimeOfDay,
+                    _sourceAtmosphere, _missionScene.IsInsideStorm);
+                _scene.SetAtmosphereWithName(profile);
+                ModLogger.Info("CoopCampaignMapConversationTableauView: sea conversation sky. Profile=" + profile +
+                    " Hour=" + _missionScene.AtmosphereTimeOfDay.ToString("0.##") + " Storm=" + _missionScene.IsInsideStorm +
+                    " Water=" + _missionScene.WaterStrength.ToString("0.###"));
+            }
+            else _scene.SetPhotoAtmosphereViaTod(_missionScene.AtmosphereTimeOfDay, _missionScene.IsInsideStorm);
+            if (_deck != null) _scene.SetWaterStrength(_missionScene.WaterStrength);
             _scene.TimeOfDay = _missionScene.TimeOfDay;
             _scene.SetWinterTimeFactor(_missionScene.Winter);
             _scene.SetDrynessFactor(_missionScene.Dryness);
@@ -508,6 +541,29 @@ namespace CoopSpectator.UI
             _scene.SetGlobalWindStrengthVector(new Vec2(_missionScene.WindX, _missionScene.WindY));
             Vec3 sunDirection = new Vec3(_missionScene.SunDirectionX, _missionScene.SunDirectionY, _missionScene.SunDirectionZ);
             _scene.SetSunDirection(ref sunDirection);
+        }
+
+        // Land scenes and the map tableau carry world frames. The sea scene
+        // carries frames local to its deck, which this machine rocks itself.
+        private MatrixFrame SceneFrame(float[] values)
+        {
+            MatrixFrame frame = Frame(values);
+            if (_deck == null) return frame;
+            MatrixFrame deck = _deck.GetGlobalFrame();
+            deck.rotation.MakeUnit();
+            return deck.TransformToParent(frame);
+        }
+
+        private void ApplyDeckFrames()
+        {
+            if (_deck == null || _deckCameraFrame == null || _deckActorFrames.Count != _actors.Count) return;
+            _camera.Frame = SceneFrame(_deckCameraFrame);
+            for (int i = 0; i < _actors.Count; i++)
+            {
+                MatrixFrame actorFrame = SceneFrame(_deckActorFrames[i]);
+                actorFrame.rotation.ApplyScaleLocal(_actors[i].GetScale());
+                _actors[i].GetVisuals().SetFrame(ref actorFrame);
+            }
         }
 
         private static MatrixFrame Frame(float[] values)
@@ -622,6 +678,10 @@ namespace CoopSpectator.UI
             try { _scene?.ClearAll(); } catch { cleanupErrors++; }
             _scene = null;
             _missionScene = null;
+            _deck = null;
+            _deckCameraFrame = null;
+            _deckActorFrames.Clear();
+            _sourceAtmosphere = null;
             _aspect = 0f;
             if (cleanupErrors != 0)
                 ModLogger.Info("CoopCampaignMapConversationTableauView: native cleanup incomplete. FailedOperations=" + cleanupErrors + ".");

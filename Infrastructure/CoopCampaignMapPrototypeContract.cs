@@ -24,7 +24,10 @@ namespace CoopSpectator.Infrastructure
         Foot = 1,
         Mounted = 2,
         Caravan = 3,
-        SiegeTent = 4
+        SiegeTent = 4,
+        // A party at sea: its flagship, or the raft of a party without ships.
+        Ship = 5,
+        Raft = 6
     }
 
     public enum CoopCampaignMapPrototypeSettlementKind
@@ -595,7 +598,7 @@ namespace CoopSpectator.Infrastructure
         public string CultureId { get; set; }
 
         public CoopCampaignMapPrototypePartyVisualKind PartyVisualKind { get; set; }
-        public string SiegeTentPresentation { get; set; } = string.Empty;
+        public string PartyPresentation { get; set; } = string.Empty;
 
         public CoopCampaignMapPrototypeAgentVisualState HumanVisual { get; set; }
 
@@ -654,7 +657,7 @@ namespace CoopSpectator.Infrastructure
                 VisualCharacterId = VisualCharacterId,
                 CultureId = CultureId,
                 PartyVisualKind = PartyVisualKind,
-                SiegeTentPresentation = SiegeTentPresentation,
+                PartyPresentation = PartyPresentation,
                 HumanVisual = HumanVisual?.Clone(),
                 MountVisual = MountVisual?.Clone(),
                 CaravanMountVisual = CaravanMountVisual?.Clone(),
@@ -741,7 +744,7 @@ namespace CoopSpectator.Infrastructure
                 VisualCharacterId = catalog.VisualCharacterId,
                 CultureId = catalog.CultureId,
                 PartyVisualKind = catalog.PartyVisualKind,
-                SiegeTentPresentation = catalog.SiegeTentPresentation,
+                PartyPresentation = catalog.PartyPresentation,
                 HumanVisual = catalog.HumanVisual?.Clone(),
                 MountVisual = catalog.MountVisual?.Clone(),
                 CaravanMountVisual = catalog.CaravanMountVisual?.Clone(),
@@ -806,7 +809,7 @@ namespace CoopSpectator.Infrastructure
         public string CultureId { get; set; }
 
         public CoopCampaignMapPrototypePartyVisualKind PartyVisualKind { get; set; }
-        public string SiegeTentPresentation { get; set; } = string.Empty;
+        public string PartyPresentation { get; set; } = string.Empty;
 
         public CoopCampaignMapPrototypeAgentVisualState HumanVisual { get; set; }
 
@@ -854,7 +857,7 @@ namespace CoopSpectator.Infrastructure
                 VisualCharacterId = VisualCharacterId,
                 CultureId = CultureId,
                 PartyVisualKind = PartyVisualKind,
-                SiegeTentPresentation = SiegeTentPresentation,
+                PartyPresentation = PartyPresentation,
                 HumanVisual = HumanVisual?.Clone(),
                 MountVisual = MountVisual?.Clone(),
                 CaravanMountVisual = CaravanMountVisual?.Clone(),
@@ -923,7 +926,7 @@ namespace CoopSpectator.Infrastructure
                        right.CultureId,
                        StringComparison.Ordinal) &&
                    left.PartyVisualKind == right.PartyVisualKind &&
-                   left.SiegeTentPresentation == right.SiegeTentPresentation &&
+                   left.PartyPresentation == right.PartyPresentation &&
                    AgentVisualsAreEquivalent(
                        left.HumanVisual,
                        right.HumanVisual) &&
@@ -1818,8 +1821,8 @@ namespace CoopSpectator.Infrastructure
     /// </summary>
     public static class CoopCampaignMapPrototypeContract
     {
-        public const int ProtocolVersion = 73;
-        public const int HostBridgeSchemaVersion = 67;
+        public const int ProtocolVersion = 74;
+        public const int HostBridgeSchemaVersion = 68;
         public const int ProtocolCompressionMaximum = 127;
         public const int MaxCatalogEntities = 2048;
         public const int MaxCatalogLogicalBytes = 16777216;
@@ -2447,6 +2450,7 @@ namespace CoopSpectator.Infrastructure
                 entity.PartyVisualKind !=
                     CoopCampaignMapPrototypePartyVisualKind.None &&
                 entity.PartyVisualKind != CoopCampaignMapPrototypePartyVisualKind.SiegeTent &&
+                !CoopCampaignMapPartyPresentation.IsShipKind(entity.PartyVisualKind) &&
                 entity.VisualCharacterId.Length == 0 &&
                 entity.CultureId.Length == 0)
             {
@@ -2463,7 +2467,7 @@ namespace CoopSpectator.Infrastructure
                 return false;
             }
 
-            if (!CoopCampaignMapSiegeTentCodec.IsValidForEntity(entity.SiegeTentPresentation,
+            if (!CoopCampaignMapPartyPresentation.IsValidForEntity(entity.PartyPresentation,
                     entity.Kind, entity.PartyVisualKind, entity.HumanVisual != null ||
                     entity.MountVisual != null || entity.CaravanMountVisual != null)) return false;
 
@@ -2528,8 +2532,9 @@ namespace CoopSpectator.Infrastructure
         public static bool IsCompletePartyVisualState(
             CoopCampaignMapPrototypeCatalogEntityState entity)
         {
-            if (entity?.PartyVisualKind == CoopCampaignMapPrototypePartyVisualKind.SiegeTent)
-                return CoopCampaignMapSiegeTentCodec.IsValidForEntity(entity.SiegeTentPresentation,
+            if (entity?.PartyVisualKind == CoopCampaignMapPrototypePartyVisualKind.SiegeTent ||
+                (entity != null && CoopCampaignMapPartyPresentation.IsShipKind(entity.PartyVisualKind)))
+                return CoopCampaignMapPartyPresentation.IsValidForEntity(entity.PartyPresentation,
                     entity.Kind, entity.PartyVisualKind, entity.HumanVisual != null ||
                     entity.MountVisual != null || entity.CaravanMountVisual != null);
             if (entity == null ||
@@ -2558,7 +2563,7 @@ namespace CoopSpectator.Infrastructure
         public static bool IsValidCatalogEntity(
             CoopCampaignMapPrototypeCatalogEntityState entity)
         {
-            if (entity == null || !CoopCampaignMapSiegeTentCodec.IsValidForEntity(entity.SiegeTentPresentation,
+            if (entity == null || !CoopCampaignMapPartyPresentation.IsValidForEntity(entity.PartyPresentation,
                 entity.Kind, entity.PartyVisualKind, entity.HumanVisual != null ||
                 entity.MountVisual != null || entity.CaravanMountVisual != null)) return false;
             if (entity == null || !CoopCampaignMapHoverDecal.IsValidForEntity(entity.HoverDecal, entity.Kind)) return false;

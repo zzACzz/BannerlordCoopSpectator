@@ -86,7 +86,7 @@ namespace CoopSpectator.Network.Messages
                 (int)CoopCampaignMapPrototypeSettlementKind.Special,
                 true);
         private static readonly CompressionInfo.Integer VisualKindCompression =
-            new CompressionInfo.Integer(0, 3, true);
+            new CompressionInfo.Integer(0, 6, true);
         private static readonly CompressionInfo.Integer UnitCompression =
             new CompressionInfo.Integer(0, CoopCampaignMapPrototypeContract.UnitScale, true);
         private static readonly CompressionInfo.UnsignedInteger ColorCompression =

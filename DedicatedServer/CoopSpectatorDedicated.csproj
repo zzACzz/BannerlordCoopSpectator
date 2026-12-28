@@ -211,6 +211,7 @@
     <Compile Include="..\Infrastructure\CoopCampaignMapSiegeDecalCodec.cs" Link="Infrastructure\CoopCampaignMapSiegeDecalCodec.cs" />
     <Compile Include="..\Infrastructure\CoopCampaignMapSiegeOverlayCodec.cs" Link="Infrastructure\CoopCampaignMapSiegeOverlayCodec.cs" />
     <Compile Include="..\Infrastructure\CoopCampaignMapSiegeTentCodec.cs" Link="Infrastructure\CoopCampaignMapSiegeTentCodec.cs" />
+    <Compile Include="..\Infrastructure\CoopCampaignMapShip.cs" Link="Infrastructure\CoopCampaignMapShip.cs" />
     <Compile Include="..\Infrastructure\CoopCampaignMapPartyAnimationCodec.cs" Link="Infrastructure\CoopCampaignMapPartyAnimationCodec.cs" />
     <Compile Include="..\Infrastructure\CoopCampaignMapPartyPose.cs" Link="Infrastructure\CoopCampaignMapPartyPose.cs" />
     <Compile Include="..\Infrastructure\CoopCampaignMapPartyPoseCodec.cs" Link="Infrastructure\CoopCampaignMapPartyPoseCodec.cs" />

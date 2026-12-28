@@ -917,9 +917,50 @@ campaign as on-map or relax aftermath/follow-up barriers.
 Field/village/siege assault/relief/sally-out and hideout missions also make
 Mission.Current non-null. Never remove the publisher guard globally or capture
 map-native visuals inside those missions. Hideout boss dialogue retains its
-independent choice/duel authority. Settlement, naval and multi-agent dialogue
-paths need explicit separate admission/presentation coverage; they are not
-accepted by this investigation.
+independent choice/duel authority. Settlement and multi-agent dialogue paths
+need explicit separate admission/presentation coverage; they are not accepted by
+this investigation. The two-party sea parley was admitted later, see below.
+
+## Sea parley (ws39, 2026-12-28, NOT live-verified)
+
+An ordinary parley at sea opens the same SandBox `ConversationMissionLogic` as on
+land (it sets `_isNaval` from `MobileParty.IsCurrentlyAtSea`), in the War Sails
+scene `conversation_scene_sea`. Before ws39 the host refused it twice (scene list,
+low-altitude sky), published `mission-dialogue-not-admitted`, and guests kept a
+stale map for the whole parley (two-PC run of 2026-12-27).
+
+- Admission: `CoopCampaignMapConversationMissionScene.IsAllowedScene` adds
+  `SeaSceneName`. `conversation_scene_sea_multi_agent` stays refused (storyline).
+- Scene facts: one root entity `Ship` with script `WaveFloater` (time-based
+  rocking), static props, four camera entities, rope hang points. The partner
+  hangs on a rope (`act_conversation_naval_start`, `act_conversation_naval_idle_loop`);
+  the camera is third person, so the player agent is a visible actor. With two
+  bodyguards that is four actors, exactly `MaxActors`.
+- Frames: for the sea scene only, the camera frame and every actor frame of the
+  descriptor and of the pose stream are local to the `Ship` entity (unit
+  rotation). The guest composes them with its own deck frame every frame
+  (`CoopCampaignMapConversationTableauView.SceneFrame`, `ApplyDeckFrames`), so
+  actors stay on the deck whatever phase the guest's own deck is in.
+- Sky: the host mission takes the low-altitude branch (`Chosen naval atmosphere:
+  TOD_naval_...` in the host log). That choice is not readable from managed code.
+  The record carries `LowAltitudeSky`; the guest then calls `SetAtmosphereWithName`
+  with `CoopNavalAtmosphereProfiles.Pick(hour, campaign weather, storm)`, the
+  mod's own table used by sea battles. Deliberate deviation: the guest's sky can
+  differ a little from the host's.
+- Water: the record carries `WaterStrength` (`Scene.GetWaterStrength`), applied
+  with `SetWaterStrength`; wind was already carried.
+- Versions: tableau schema 6. Pose schema unchanged (4); the frame meaning is
+  bound to the scene name.
+- A refused scene does not hide the dialogue: `CoopCampaignMapConversationCapture`
+  publishes the text with no tableau, as for any mission conversation.
+- Diagnostics: host, sea scene only, at most one line per 30 s, written by the
+  publisher (the sampler itself must not log, a contract test enforces it):
+  `CoopCampaignMapPrototypePublisher: sea conversation scene not captured, guests get the text only. Step=<step>.`
+  Steps: view, scene-levels, record, camera, sky, deck, scene, actors,
+  mission-ended, descriptor-bounds, pose-bounds. Guest, once per conversation scene: `CoopCampaignMapConversationTableauView: sea conversation sky. Profile= Hour= Storm= Water=`.
+- Open, to check live: whether the ocean renders in the guest's `TableauView`
+  texture at all; whether `_scene.Tick` runs `WaveFloater` in the detached scene;
+  whether `SetAtmosphereWithName` finds the `TOD_naval_*` profiles there.
 
 ## Publication lease and current source integration
 
