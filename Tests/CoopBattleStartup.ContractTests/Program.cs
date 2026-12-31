@@ -992,7 +992,7 @@ internal static class Program
             "The runtime crafting registry must never rewrite WeaponDescription private piece lists.");
     }
 
-    private static string FindRepositoryRoot()
+    internal static string FindRepositoryRoot()
     {
         string configuredRoot = Environment.GetEnvironmentVariable("COOPSPECTATOR_REPOSITORY_ROOT");
         if (!string.IsNullOrWhiteSpace(configuredRoot))

@@ -50,6 +50,26 @@ namespace CoopSpectator.MissionBehaviors
         private int _controlTraceSamples;
         private BattleSideEnum _lastCrewSide = BattleSideEnum.None;
 
+        // The host's process already holds the ship catalogs. Any other player's
+        // game does not, so they are imported before the fleets are rebuilt.
+        private static void EnsureShipCatalog(MBObjectManager registry)
+        {
+            try
+            {
+                string root = System.IO.Path.Combine(CoopCampaignContentRuntime.GameRoot, "Modules", "NavalDLC");
+                if (CoopNavalShipCatalog.EnsureLoaded(registry, root))
+                    ModLogger.Info("CoopOpenSeaDuelClient: imported the War Sails ship catalogs for this multiplayer game.");
+            }
+            catch (Exception ex)
+            {
+                ModLogger.Info("CoopOpenSeaDuelClient: ship catalog import failed. " + ex);
+                throw new InvalidOperationException(
+                    "This game could not load the War Sails ship catalogs, so the sea battle was not opened. " +
+                    "Verify the game files of Bannerlord and War Sails in Steam, then start again through Warhost.cmd. Detail: " +
+                    ex.Message, ex);
+            }
+        }
+
         internal CoopOpenSeaDuelClient(CoopOpenSeaDuelManifest manifest, CoopOpenSeaOpening opening)
         {
             _naval = AppDomain.CurrentDomain.GetAssemblies().Single(assembly => assembly.GetName().Name == "NavalDLC");
@@ -59,6 +79,7 @@ namespace CoopSpectator.MissionBehaviors
                 throw new MissingMethodException(factory.FullName, "CleanNonExistingUpgrades");
 
             var registry = Game.Current.ObjectManager;
+            EnsureShipCatalog(registry);
             _openingId = manifest.OpeningId;
             _isRaid = opening.IsRaid;
             _reversesMissionSides = opening.ReversesMissionSides;

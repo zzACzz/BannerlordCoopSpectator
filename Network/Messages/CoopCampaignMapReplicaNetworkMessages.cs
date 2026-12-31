@@ -185,6 +185,9 @@ namespace CoopSpectator.Network.Messages
                 Entity ?? CreateInvalidCatalogEntity();
             if (!string.IsNullOrEmpty(entity.SettlementPartyBadges))
                 throw new InvalidOperationException("Settlement badges require chunked catalog transport.");
+            // No field carries the ship or tent text here; the receiver would refuse the entity.
+            if (!string.IsNullOrEmpty(entity.PartyPresentation))
+                throw new InvalidOperationException("A ship or tent presentation requires chunked catalog transport.");
             WriteIntToPacket(ProtocolVersion, ProtocolCompression);
             WriteIntToPacket(Math.Max(0, Revision), RevisionCompression);
             WriteIntToPacket(Math.Max(0, Math.Min(

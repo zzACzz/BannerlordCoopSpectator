@@ -1,0 +1,162 @@
+# 0x1be180
+01be180  mov     rax, rsp
+01be183  push    rbp
+01be184  push    rsi
+01be185  push    rdi
+01be186  sub     rsp, 0x90
+01be18d  mov     qword ptr [rax - 0x68], 0xfffffffffffffffe
+01be195  mov     qword ptr [rax + 0x18], rbx
+01be199  movaps  xmmword ptr [rax - 0x28], xmm6
+01be19d  mov     rbx, rcx
+01be1a0  call    0x1801be4c0 ; rva 0x1be4c0
+01be1a5  cmp     qword ptr [rbx + 0x628], 0
+01be1ad  je      0x1801be497 ; rva 0x1be497
+01be1b3  lea     rdi, [rbx + 0x660]
+01be1ba  cmp     qword ptr [rdi], 0
+01be1be  jne     0x1801be497 ; rva 0x1be497
+01be1c4  mov     rcx, rbx
+01be1c7  call    0x1801be0a0 ; rva 0x1be0a0
+01be1cc  movsxd  rax, dword ptr [rbx + 0x6064]
+01be1d3  lea     rbp, [rip + 0xbedc1e]
+01be1da  xorps   xmm1, xmm1
+01be1dd  cvtsi2ss xmm1, qword ptr [rbp + rax*8]
+01be1e4  mulss   xmm1, dword ptr [rip + 0x9715c0]
+01be1ec  mov     rcx, qword ptr [rbx + 0x628]
+01be1f3  call    0x1802f4b50 ; rva 0x2f4b50
+01be1f8  mov     rax, qword ptr [rbx + 0x628]
+01be1ff  movss   xmm2, dword ptr [rip + 0x971b75]
+01be207  movaps  xmm0, xmm2
+01be20a  subss   xmm0, dword ptr [rbx + 0x431c]
+01be212  xorps   xmm1, xmm1
+01be215  comiss  xmm0, xmm1
+01be218  jae     0x1801be21f ; rva 0x1be21f
+01be21a  xorps   xmm0, xmm0
+01be21d  jmp     0x1801be223 ; rva 0x1be223
+01be21f  minss   xmm0, xmm2
+01be223  movss   dword ptr [rax + 0x5c8], xmm0
+01be22b  mov     rax, qword ptr [rbx + 0x628]
+01be232  movss   xmm0, dword ptr [rbx + 0x4324]
+01be23a  movss   dword ptr [rax + 0x5c0], xmm0
+01be242  mov     rax, qword ptr [rbx + 0x628]
+01be249  movss   xmm3, dword ptr [rbx + 0x4320]
+01be251  comiss  xmm3, xmm1
+01be254  jb      0x1801be25d ; rva 0x1be25d
+01be256  movaps  xmm1, xmm3
+01be259  minss   xmm1, xmm2
+01be25d  movaps  xmm0, xmm2
+01be260  subss   xmm0, xmm1
+01be264  mulss   xmm0, xmm0
+01be268  subss   xmm2, xmm0
+01be26c  movss   dword ptr [rax + 0x5d4], xmm2
+01be274  mov     rcx, qword ptr [rbx + 0x628]
+01be27b  movzx   eax, byte ptr [rbx + 0x43a9]
+01be282  movd    xmm0, eax
+01be286  cvtdq2ps xmm0, xmm0
+01be289  movss   dword ptr [rcx + 0x5bc], xmm0
+01be291  mov     rcx, qword ptr [rbx + 0x628]
+01be298  cmp     byte ptr [rcx + 0x810698], 0
+01be29f  je      0x1801be371 ; rva 0x1be371
+01be2a5  movss   xmm0, dword ptr [rip + 0x97191f]
+01be2ad  comiss  xmm0, dword ptr [rcx + 0x5bc]
+01be2b4  jae     0x1801be371 ; rva 0x1be371
+01be2ba  mov     rax, qword ptr [rcx + 0x650]
+01be2c1  movss   xmm3, dword ptr [rcx + 0x5d4]
+01be2c9  movss   xmm5, dword ptr [rcx + 0x5e4]
+01be2d1  movss   xmm2, dword ptr [rcx + 0x5e0]
+01be2d9  mov     dword ptr [rsp + 0x58], 0x3f800000
+01be2e1  mov     dword ptr [rsp + 0x5c], 0x3f800000
+01be2e9  movss   xmm6, dword ptr [rcx + 0x5c0]
+01be2f1  movss   xmm1, dword ptr [rcx + 0x5b8]
+01be2f9  movss   xmm0, dword ptr [rcx + 0x5b4]
+01be301  movss   dword ptr [rsp + 0xb0], xmm0
+01be30a  movss   dword ptr [rsp + 0xb4], xmm1
+01be313  movups  xmm4, xmmword ptr [rsp + 0x50]
+01be318  movss   xmm4, xmm2
+01be31c  shufps  xmm4, xmm4, 0xe1
+01be320  movss   xmm4, xmm5
+01be324  shufps  xmm4, xmm4, 0xe1
+01be328  movups  xmmword ptr [rsp + 0x50], xmm4
+01be32d  movaps  xmmword ptr [rsp + 0x50], xmm4
+01be332  mov     qword ptr [rsp + 0x38], rax
+01be337  movss   dword ptr [rsp + 0x30], xmm3
+01be33d  lea     rax, [rsp + 0x50]
+01be342  mov     qword ptr [rsp + 0x28], rax
+01be347  movss   dword ptr [rsp + 0x20], xmm6
+01be34d  movss   xmm3, dword ptr [rcx + 0x5c8]
+01be355  movss   xmm2, dword ptr [rcx + 0x5c4]
+01be35d  mov     rdx, qword ptr [rsp + 0xb0]
+01be365  mov     rcx, qword ptr [rcx + 0x8107a0]
+01be36c  call    0x1802f2ef0 ; rva 0x2f2ef0
+01be371  mov     r9b, 3
+01be374  mov     edx, 0xe8
+01be379  mov     r8d, 8
+01be37f  mov     rcx, qword ptr [rip + 0xbeda6a]
+01be386  call    0x1807179a0 ; rva 0x7179a0
+01be38b  lea     rcx, [rsp + 0x60]
+01be390  mov     qword ptr [rsp + 0xb0], rcx
+01be398  lea     rcx, [rip + 0xe331]
+01be39f  mov     qword ptr [rsp + 0x70], rcx
+01be3a4  lea     rcx, [rip + 0xe195]
+01be3ab  mov     qword ptr [rsp + 0x78], rcx
+01be3b0  mov     qword ptr [rsp + 0x60], rbx
+01be3b5  lea     rdx, [rsp + 0x60]
+01be3ba  mov     rcx, rax
+01be3bd  call    0x180054f70 ; rva 0x54f70
+01be3c2  mov     rdx, rax
+01be3c5  mov     rcx, rdi
+01be3c8  call    0x18003ca00 ; rva 0x3ca00
+01be3cd  mov     rax, qword ptr [rip + 0xbe5ec4]
+01be3d4  mov     rcx, qword ptr [rdi]
+01be3d7  cmp     dword ptr [rax + 0x380], 0
+01be3de  jne     0x1801be41d ; rva 0x1be41d
+01be3e0  mov     rsi, qword ptr [rip + 0xbddd49]
+01be3e7  lea     rax, [rsp + 0xb0]
+01be3ef  mov     qword ptr [rsp + 0xb8], rax
+01be3f7  mov     qword ptr [rsp + 0xb0], rcx
+01be3ff  test    rcx, rcx
+01be402  je      0x1801be40b ; rva 0x1be40b
+01be404  mov     rax, qword ptr [rcx]
+01be407  call    qword ptr [rax + 0x28]
+01be40a  nop     
+01be40b  lea     rdx, [rsp + 0xb0]
+01be413  mov     rcx, rsi
+01be416  call    0x1800447d0 ; rva 0x447d0
+01be41b  jmp     0x1801be46d ; rva 0x1be46d
+01be41d  mov     rax, qword ptr [rcx]
+01be420  call    qword ptr [rax + 0x68]
+01be423  mov     rcx, qword ptr [rdi]
+01be426  mov     rax, qword ptr [rcx]
+01be429  mov     rdx, qword ptr [rax + 0x78]
+01be42d  lea     rax, [rip - 0x191cb4]
+01be434  cmp     rdx, rax
+01be437  jne     0x1801be4b2 ; rva 0x1be4b2
+01be439  mov     eax, 1
+01be43e  xchg    byte ptr [rcx + 0x18], al
+01be441  add     rcx, 0x28
+01be445  call    0x180029410 ; rva 0x29410
+01be44a  xor     eax, eax
+01be44c  mov     qword ptr [rsp + 0xb8], rax
+01be454  mov     rcx, qword ptr [rdi]
+01be457  mov     qword ptr [rsp + 0xb8], rcx
+01be45f  mov     qword ptr [rdi], rax
+01be462  test    rcx, rcx
+01be465  je      0x1801be46d ; rva 0x1be46d
+01be467  mov     rax, qword ptr [rcx]
+01be46a  call    qword ptr [rax + 0x38]
+01be46d  mov     rcx, qword ptr [rbx + 0x630]
+01be474  test    rcx, rcx
+01be477  je      0x1801be497 ; rva 0x1be497
+01be479  movsxd  rax, dword ptr [rbx + 0x6064]
+01be480  xorps   xmm1, xmm1
+01be483  cvtsi2ss xmm1, qword ptr [rbp + rax*8]
+01be48a  mulss   xmm1, dword ptr [rip + 0x9712ca]
+01be492  call    0x1803039c0 ; rva 0x3039c0
+01be497  mov     rbx, qword ptr [rsp + 0xc0]
+01be49f  movaps  xmm6, xmmword ptr [rsp + 0x80]
+01be4a7  add     rsp, 0x90
+01be4ae  pop     rdi
+01be4af  pop     rsi
+01be4b0  pop     rbp
+01be4b1  ret     
+01be4b2  call    rdx
+01be4b4  jmp     0x1801be44a ; rva 0x1be44a

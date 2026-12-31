@@ -67,6 +67,7 @@ internal static class ConversationPublicationLeaseTests
         Check(lease.RememberPublishedMap(campaign, Map(), 100, Now), "map after battle");
         Check(lease.TryAcquire(campaign, Map().SessionId, new object(), true, 100.1, out _), "new dialogue after real map");
         ValidateNativeWiring();
+        ValidateSceneConversationFrame();
         Console.WriteLine("Conversation publication lease checks passed: " + _checks);
     }
 
@@ -106,6 +107,51 @@ internal static class ConversationPublicationLeaseTests
         Check(capture.Contains("dialog = ResolveDataSource(missionView) as MissionConversationVM;") &&
             capture.Contains("if (conversationView != null &&") && !capture.Contains("new MissionConversationVM(") &&
             !capture.Contains("ExecuteContinue(") && !capture.Contains("DoOption("), "read existing mission VM; no fake map tableau/choice");
+    }
+
+    // A scene conversation frame is built from the last map frame. The server
+    // refuses map-only parts next to an active conversation, so they are dropped.
+    private static void ValidateSceneConversationFrame()
+    {
+        var bar = new CoopCampaignMapBarPresentation { Date = "Spring 1, 1084", Time = 23.99, TimeFlowState = 6, TutorialElementId = "PartySpeedLabel" };
+        bar.PrimaryInfoItems.Add(new CoopCampaignMapBarInfo { ItemId = "gold", HintToken = "barhint:" + Guid.NewGuid().ToString("N"), VisualId = "gold", Value = "1.2M", IntValue = 1200000 });
+        bar.SecondaryInfoItems.Add(new CoopCampaignMapBarInfo { ItemId = "speed", HintToken = "barhint:" + Guid.NewGuid().ToString("N"), VisualId = "speed_at_sea", Value = "3.1", HasWarning = true });
+        bar.NavigationItems.Add(new CoopCampaignMapBarNavigation { ItemId = "Party", HasAlert = true, AlertText = "2" });
+        DateTime now = DateTime.UtcNow;
+        TimeSpan age = TimeSpan.FromSeconds(5);
+        var frame = Program.CreateHostSnapshot(now);
+        Check(frame.Conversation.IsActive && bar.IsValid() &&
+            CoopCampaignMapPrototypeContract.TryValidateHostSnapshot(frame, now, age, out _), "conversation frame fixture");
+        frame.MapBar = bar;
+        Check(!CoopCampaignMapPrototypeContract.TryValidateHostSnapshot(frame, now, age, out string reason) &&
+            reason == "map-bar-presentation", "server refuses a map bar next to a conversation");
+        frame.MapBar = null;
+        frame.Menu = new CoopCampaignMapMenuPresentation();
+        Check(!CoopCampaignMapPrototypeContract.TryValidateHostSnapshot(frame, now, age, out reason) &&
+            reason == "menu-presentation", "server refuses a menu next to a conversation");
+        frame.Menu = null;
+        frame.BattleMarkers = new[] { new CoopCampaignMapBattleMarker(1, 2, 3, 4) };
+        Check(!CoopCampaignMapPrototypeContract.TryValidateHostSnapshot(frame, now, age, out reason) &&
+            reason == "battle-markers", "server refuses battle markers next to a conversation");
+        frame.MapBar = bar;
+        frame.Menu = new CoopCampaignMapMenuPresentation();
+        CoopCampaignMapPrototypeContract.DropMapOnlyPartsForConversation(frame);
+        Check(frame.MapBar == null && frame.Menu == null && frame.BattleMarkers.Length == 0 &&
+            CoopCampaignMapPrototypeContract.TryValidateHostSnapshot(frame, now, age, out _),
+            "scene conversation frame passes after map-only parts are dropped");
+        var idle = Map();
+        idle.MapBar = bar;
+        idle.BattleMarkers = new[] { new CoopCampaignMapBattleMarker(1, 2, 3, 4) };
+        CoopCampaignMapPrototypeContract.DropMapOnlyPartsForConversation(idle);
+        CoopCampaignMapPrototypeContract.DropMapOnlyPartsForConversation(null);
+        Check(!idle.Conversation.IsActive && idle.MapBar != null && idle.BattleMarkers.Length == 1,
+            "a frame without a conversation keeps the map bar and markers");
+        string overlay = File.ReadAllText("Campaign/CoopCampaignMapPrototypePublisherBehavior.MissionConversation.cs");
+        Check(overlay.Contains("snapshot.Conversation = _cachedConversation.Clone();") &&
+            overlay.Contains("CoopCampaignMapPrototypeContract.DropMapOnlyPartsForConversation(snapshot);") &&
+            overlay.IndexOf("DropMapOnlyPartsForConversation(snapshot);", StringComparison.Ordinal) >
+            overlay.IndexOf("snapshot.Conversation = _cachedConversation.Clone();", StringComparison.Ordinal),
+            "scene conversation publisher drops map-only parts after it sets the conversation");
     }
 
     private static CoopCampaignMapPrototypeHostSnapshot Map()

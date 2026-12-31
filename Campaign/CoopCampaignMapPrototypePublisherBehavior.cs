@@ -593,6 +593,7 @@ namespace CoopSpectator.Campaign
                     Menu = _cachedConversation.IsActive ? null : menuPresentation,
                     MapBar = _cachedConversation.IsActive ? null : mapBarPresentation,
                     BattleMarkers = _cachedConversation.IsActive ? Array.Empty<CoopCampaignMapBattleMarker>() : battleMarkers,
+                    Weather = CoopCampaignMapWeatherCapture.Capture(),
                     ConversationPose = _capturedConversationPose?.Clone(),
                     PartyPoses = CapturePartyPoses(campaign, mainParty),
                     UpdatedUtc = DateTime.UtcNow

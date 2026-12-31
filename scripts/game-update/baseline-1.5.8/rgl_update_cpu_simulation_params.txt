@@ -1,0 +1,32 @@
+# ?update_cpu_simulation_params@rglWater_renderer@@QEAAXXZ 0x3b8b40 end 0x3b8c06
+03b8b40  sub     rsp, 0x58
+03b8b44  cmp     byte ptr [rcx + 0x810698], 0
+03b8b4b  je      0x1803b8c01 ; rva 0x3b8c01
+03b8b51  movss   xmm0, dword ptr [rip + 0x261593]
+03b8b59  comiss  xmm0, dword ptr [rcx + 0x5bc]
+03b8b60  jae     0x1803b8c01 ; rva 0x3b8c01
+03b8b66  movss   xmm0, dword ptr [rcx + 0x5b4]
+03b8b6e  mov     rax, qword ptr [rcx + 0x650]
+03b8b75  movss   xmm1, dword ptr [rcx + 0x5b8]
+03b8b7d  movss   xmm3, dword ptr [rcx + 0x5c8]
+03b8b85  movss   xmm2, dword ptr [rcx + 0x5c4]
+03b8b8d  movss   dword ptr [rsp + 0x60], xmm0
+03b8b93  movss   xmm0, dword ptr [rcx + 0x5e0]
+03b8b9b  mov     qword ptr [rsp + 0x38], rax
+03b8ba0  lea     rax, [rsp + 0x40]
+03b8ba5  movss   dword ptr [rsp + 0x40], xmm0
+03b8bab  movss   xmm0, dword ptr [rcx + 0x5d4]
+03b8bb3  movss   dword ptr [rsp + 0x30], xmm0
+03b8bb9  movss   xmm0, dword ptr [rcx + 0x5c0]
+03b8bc1  movss   dword ptr [rsp + 0x64], xmm1
+03b8bc7  movss   xmm1, dword ptr [rcx + 0x5e4]
+03b8bcf  mov     rcx, qword ptr [rcx + 0x8107a0]
+03b8bd6  mov     rdx, qword ptr [rsp + 0x60]
+03b8bdb  mov     qword ptr [rsp + 0x28], rax
+03b8be0  movss   dword ptr [rsp + 0x20], xmm0
+03b8be6  movss   dword ptr [rsp + 0x44], xmm1
+03b8bec  mov     dword ptr [rsp + 0x48], 0x3f800000
+03b8bf4  mov     dword ptr [rsp + 0x4c], 0x3f800000
+03b8bfc  call    0x1803b34a0 ; rva 0x3b34a0
+03b8c01  add     rsp, 0x58
+03b8c05  ret     

@@ -148,12 +148,18 @@ internal static class ConversationMissionSceneTests
             view.Contains("ResolveSceneOwner(sceneName)") && view.Contains("_scene.Read(sceneName, owner"), "actual scene resource selected");
         Check(view.Contains("SetFovVertical(_missionScene.CameraVerticalFov") &&
             view.Contains("_missionScene.CameraNear, _missionScene.CameraFar"), "native vertical FOV and clip range");
-        Check(view.Contains("InitPhysicsWorld = false") && !view.Contains("SpawnAgent(") &&
+        Check(view.Contains("InitPhysicsWorld = _missionScene != null") && !view.Contains("SpawnAgent(") &&
             !view.Contains("SpawnCharacter(") && !view.Contains("MissionState.OpenNew("), "no physical agent or mission opening");
         Check(view.Contains("_missionScene = null;") && view.Contains("else ApplyMissionClimate();"), "lifetime and climate branch");
         Check(view.Contains("if (_missionScene != null) _view.SetSceneUsesShadows(true);") &&
             view.Contains("SetFocusedShadowmap(_missionScene == null"),
             "standalone view shadows admitted without changing map focused-shadow profile");
+        // A battle sky leaves the tableau transparent: before this the campaign
+        // map showed through the sea parley scene (two-PC run of 2026-12-29).
+        Check(view.Contains("_view.SetClearColor(_missionScene == null ? 0u : 0xFF000000u);") &&
+            view.Contains("Opaque = _missionScene != null") &&
+            view.Contains("Opaque ? Context.SpriteData?.GetSprite(\"BlankWhiteSquare_9\") : null"),
+            "a mission scene is drawn opaque over a black backdrop; the map tableau keeps its transparent clear");
         string capture = File.ReadAllText("Campaign/CoopCampaignMapMissionConversationVisualCapture.cs");
         Check(view.Contains("_sceneProbeEnabled = _verboseAttempt &&") &&
             view.Contains("COOPSPECTATOR_MISSION_SCENE_LOADING_DIAGNOSTICS") &&
@@ -227,6 +233,9 @@ internal static class ConversationMissionSceneTests
             pose.Actors[i].Frame = (float[])conversation.Tableau.Actors[i].Frame.Clone();
             pose.Actors[i].LookDirection = new[] { 0.6f, 0f, -0.8f };
             pose.Actors[i].ActionName = "act_" + new string('a', 124);
+            pose.Actors[i].FaceAnimation = new string('f', CoopCampaignMapConversationPoseCodec.MaxFaceCharacters);
+            pose.Actors[i].FaceLoop = i % 2 == 0;
+            pose.Actors[i].FaceRevision = (byte)(250 + i);
         }
         Check(CoopCampaignMapConversationPoseCodec.Matches(pose, conversation), "complete frame binding");
         var host = new CoopCampaignMapPrototypeHostSnapshot
@@ -239,12 +248,14 @@ internal static class ConversationMissionSceneTests
             CoopCampaignMapPrototypeBridgeCodec.Serialize(host), out var bridged, out _) &&
             CoopCampaignMapConversationPoseCodec.Matches(bridged.ConversationPose, conversation),
             "maximum four-actor motion crosses host bridge without stale encoded-size cap");
-        Check(CoopCampaignMapConversationPoseCodec.TrySerialize(pose, out var bytes) && bytes.Length == 901 &&
+        Check(CoopCampaignMapConversationPoseCodec.TrySerialize(pose, out var bytes) && bytes.Length == 1117 &&
             bytes.Length == CoopCampaignMapConversationPoseCodec.MaxPayloadBytes, "maximum four-actor framed pose fits exact bound");
         var fifthPose = pose.Clone(); fifthPose.Actors.Add(fifthPose.Actors[0].Clone());
         Check(!CoopCampaignMapConversationPoseCodec.IsValid(fifthPose), "fifth pose actor rejected");
         Check(CoopCampaignMapConversationPoseCodec.TryDeserialize(bytes, out var copy) &&
             CoopCampaignMapConversationPoseCodec.Matches(copy, conversation), "framed pose round trip");
+        Check(copy.Actors[1].FaceAnimation == pose.Actors[1].FaceAnimation && !copy.Actors[1].FaceLoop &&
+            copy.Actors[0].FaceLoop && copy.Actors[3].FaceRevision == 253, "faces cross the wire with their loop flag and revision");
         Check(CoopCampaignMapConversationPoseCodec.TrySerialize(copy, out var roundtrip) &&
             Convert.ToBase64String(roundtrip) == Convert.ToBase64String(bytes), "all frame coordinates retained");
         var clone = pose.Clone(); clone.CameraFrame[9]++; clone.Actors[0].Frame[10]++;

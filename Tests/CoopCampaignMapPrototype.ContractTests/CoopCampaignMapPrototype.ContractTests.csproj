@@ -87,6 +87,8 @@
     <Compile Include="..\..\Infrastructure\CoopCampaignMapPlunderIdentity.cs" Link="CoopCampaignMapPlunderIdentity.cs" />
     <Compile Include="PortraitPoseEvidenceTests.cs" />
     <Compile Include="BattleMarkerTests.cs" />
+    <Compile Include="WeatherTests.cs" />
+    <Compile Include="..\..\Infrastructure\CoopCampaignMapWeather.cs" Link="CoopCampaignMapWeather.cs" />
     <Compile Include="..\..\Infrastructure\CoopCampaignMapBattleMarkerCodec.cs" Link="CoopCampaignMapBattleMarkerCodec.cs" />
     <Compile Include="..\..\Infrastructure\CoopCampaignMapBattleMarkerAssembler.cs" Link="CoopCampaignMapBattleMarkerAssembler.cs" />
     <Compile Include="..\..\Infrastructure\CoopCampaignMapBattleMarkers.cs" Link="CoopCampaignMapBattleMarkers.cs" />

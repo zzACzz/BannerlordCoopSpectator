@@ -59,6 +59,10 @@ namespace CoopSpectator // Ð’Ð¸ÐºÐ¾Ñ€Ð¸ÑÑ‚Ð¾Ð²ÑƒÑ”�
         public SubModule()
         {
             CoopNavalClientModuleAdmission.PrepareBeforeSubmoduleConstruction();
+            // A player who is not the host: the emptied War Sails submodule list
+            // loads none of its battle code, so bring that part in here, before
+            // any stock submodule builds its interface registries.
+            if (CoopNavalClientModuleAdmission.IsPrepared) CoopNavalClientRuntime.LoadAssemblies();
         }
 
         private bool _hasShownLoadedMessage; // Ð—Ð±ÐµÑ€Ñ–Ð³Ð°Ñ”Ð¼Ð¾ Ð¿Ñ€Ð°Ð¿Ð¾Ñ€ÐµÑ†ÑŒ, Ñ‰Ð¾Ð± Ð¿Ð¾ÐºÐ°Ð·Ð°Ñ‚Ð¸ "mod loaded" Ð»Ð¸ÑˆÐµ Ð¾Ð´Ð¸Ð½ Ñ€Ð°Ð· (Ñ– Ð½Ðµ ÑÐ¿Ð°Ð¼Ð¸Ñ‚Ð¸ Ð¿Ñ€Ð¸ Ð¿ÐµÑ€ÐµÐ·Ð°Ð¿ÑƒÑÐºÐ°Ñ… Ð³Ñ€Ð¸/ÑÐµÑÑ–Ð¹)
@@ -68,6 +72,7 @@ namespace CoopSpectator // Ð’Ð¸ÐºÐ¾Ñ€Ð¸ÑÑ‚Ð¾Ð²ÑƒÑ”�
         { // ÐŸÐ¾Ñ‡Ð¸Ð½Ð°Ñ”Ð¼Ð¾ Ð±Ð»Ð¾Ðº Ð¼ÐµÑ‚Ð¾Ð´Ñƒ
             base.OnSubModuleLoad(); // Ð’Ð¸ÐºÐ»Ð¸ÐºÐ°Ñ”Ð¼Ð¾ Ð±Ð°Ð·Ð¾Ð²Ñƒ Ñ€ÐµÐ°Ð»Ñ–Ð·Ð°Ñ†Ñ–ÑŽ, Ñ‰Ð¾Ð± Ð½Ðµ Ð»Ð°Ð¼Ð°Ñ‚Ð¸ Ð²Ð½ÑƒÑ‚Ñ€Ñ–ÑˆÐ½ÑŽ Ð»Ð¾Ð³Ñ–ÐºÑƒ Ð³Ñ€Ð¸
 
+            CoopNavalClientRuntime.Register();
             CoopStockLauncherRelaunch.RelaunchIfMultiplayerModuleMissing();
 
             // Runtime diagnostics: assembly paths/versions (to detect build mismatch vs dedicated).

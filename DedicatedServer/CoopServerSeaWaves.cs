@@ -79,7 +79,7 @@ namespace CoopSpectator.DedicatedServer
     internal static class CoopServerSeaWaves
     {
         private const string Library = "Rgl.dll";
-        private const string KnownLibrarySha256 = "784F81E8AAAA1D2D4C599F4EF3E960C9EAC4E238EA02A8D72DA3745663BB61EF";
+        private const string KnownLibrarySha256 = "C7D28D53B025ECC0239201E554F1A9686EC33DFD5938065A168D57311D003492";
         private const int RendererSize = 0x8107B0;
         private const int RendererCpuFlagOffset = 0x810698;
         private const int ExpectedSceneSlotOffset = 0x5E0;

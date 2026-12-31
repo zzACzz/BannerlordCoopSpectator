@@ -39,6 +39,47 @@ namespace CoopSpectator.Infrastructure
             return new CoopNavalShipOrigin(ship, hull, upgrades);
         }
 
+        private static WeakReference<MBObjectManager> _ensured;
+        private static Exception _ensureFailure;
+
+        // A player who is not the host runs a plain multiplayer game. The game
+        // loads no ship catalogs there (War Sails lists them for campaign games
+        // only) and, unlike the host process and the server, nothing imports
+        // them. Returns true when this call did the import.
+        internal static bool EnsureLoaded(MBObjectManager manager, string root)
+        {
+            if (manager == null) throw new InvalidOperationException("The game has no object registry.");
+            if (_ensured != null && _ensured.TryGetTarget(out MBObjectManager known) && ReferenceEquals(known, manager))
+            {
+                // Types are registered once per registry; a failed import cannot be retried in it.
+                if (_ensureFailure != null)
+                    throw new InvalidOperationException("The ship catalog import failed earlier in this game.", _ensureFailure);
+                return false;
+            }
+            _ensured = new WeakReference<MBObjectManager>(manager);
+            _ensureFailure = null;
+            // The host process imports them during its own transition.
+            if (manager.GetObjectTypeIds().Split('\n').Any(line => Owns(line, HullTypeId, typeof(ShipHull))))
+                return false;
+            try
+            {
+                Load(manager, root);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                _ensureFailure = ex;
+                throw;
+            }
+        }
+
+        private const uint HullTypeId = 58u;
+
+        // The game prints one line per type: "<id> - <record type>`1[[<object type>, <assembly>, ...]]".
+        private static bool Owns(string line, uint id, Type type) =>
+            line.StartsWith(id + " - ", StringComparison.Ordinal) ||
+            line.Contains("[" + type.FullName + ",");
+
         internal static void Load(MBObjectManager manager, string root)
         {
             // Validate every required source before changing the game-owned registry.
@@ -118,20 +159,18 @@ namespace CoopSpectator.Infrastructure
             var registrations = new[]
             {
                 (Id: 57u, Type: typeof(MissionShipObject)),
-                (Id: 58u, Type: typeof(ShipHull)),
+                (Id: HullTypeId, Type: typeof(ShipHull)),
                 (Id: 59u, Type: typeof(ShipSlot)),
                 (Id: 60u, Type: typeof(ShipUpgradePiece)),
                 (Id: 64u, Type: typeof(ShipPhysicsReference))
             };
             string[] registered = manager.GetObjectTypeIds().Split('\n');
             if (manager.NumRegisteredTypes + registrations.Length > manager.MaxRegisteredTypes ||
-                registrations.Any(type => registered.Any(line =>
-                    line.StartsWith(type.Id + " - ", StringComparison.Ordinal) ||
-                    line.Contains("[" + type.Type.FullName + "]"))))
+                registrations.Any(type => registered.Any(line => Owns(line, type.Id, type.Type))))
                 throw new InvalidOperationException("A naval object type or its native numeric identifier already has an owner.");
 
             manager.RegisterType<MissionShipObject>("MissionShip", "MissionShips", 57u);
-            manager.RegisterType<ShipHull>("ShipHull", "ShipHulls", 58u);
+            manager.RegisterType<ShipHull>("ShipHull", "ShipHulls", HullTypeId);
             manager.RegisterType<ShipSlot>("ShipSlot", "ShipSlots", 59u);
             manager.RegisterType<ShipUpgradePiece>("ShipUpgradePiece", "ShipUpgradePieces", 60u);
             manager.RegisterType<ShipPhysicsReference>("ShipPhysicsReference", "ShipPhysicsReferences", 64u);

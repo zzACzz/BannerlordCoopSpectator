@@ -255,6 +255,7 @@ namespace CoopSpectator.UI
                 UpdateDisplayedCamera(current.Camera, interpolationAmount);
             }
             TickMapSceneVisuals();
+            TickMapWeather(dt);
             UpdateEntityReplicas(dt);
             TickReplicaFreeCamera(dt);
             _replicaInfoViewModel?.SetCameraMode(_cameraPolicy.IsFollowingHost);
@@ -1828,6 +1829,7 @@ namespace CoopSpectator.UI
             }
             _agentRendererSceneController = null;
 
+            ReleaseMapWeather();
             ReleaseCanonicalWater();
             bool sceneOwnedByLayer = _sceneLayer != null;
             try

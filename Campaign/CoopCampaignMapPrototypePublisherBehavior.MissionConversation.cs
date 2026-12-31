@@ -65,6 +65,8 @@ namespace CoopSpectator.Campaign
             snapshot.IsMoving = false;
             snapshot.MovementTarget = string.Empty;
             snapshot.Conversation = _cachedConversation.Clone();
+            // The anchor is a map frame; the map path drops the same parts itself.
+            CoopCampaignMapPrototypeContract.DropMapOnlyPartsForConversation(snapshot);
             snapshot.ConversationPose = _capturedConversationPose?.Clone();
             snapshot.PartyPoses = Array.Empty<CoopCampaignMapPartyPoseEnvelope>();
             reason = null;

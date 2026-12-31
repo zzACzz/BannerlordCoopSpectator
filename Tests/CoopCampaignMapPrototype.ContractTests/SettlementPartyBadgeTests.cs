@@ -117,9 +117,16 @@ internal static class SettlementPartyBadgeTests
         string controller = File.ReadAllText(Path.Combine(root.FullName, "Mission/CoopCampaignMapPrototypeNetworkController.cs"));
         int send = controller.IndexOf("private static bool SendCatalogDelta", StringComparison.Ordinal);
         string direct = controller.Substring(send, controller.IndexOf("private static void BroadcastDynamic", send, StringComparison.Ordinal) - send);
-        Check(direct.IndexOf("entities[index]?.SettlementPartyBadges", StringComparison.Ordinal) >= 0 &&
-            direct.IndexOf("entities[index]?.SettlementPartyBadges", StringComparison.Ordinal) <
+        const string routing = "CoopCampaignMapPrototypeCatalogDeltaPolicy.RequiresChunkedTransport(entities[index])";
+        Check(direct.IndexOf(routing, StringComparison.Ordinal) >= 0 &&
+            direct.IndexOf(routing, StringComparison.Ordinal) <
             direct.IndexOf("GameNetwork.BeginModuleEventAsServer", StringComparison.Ordinal), "chunk routing before native header");
+        Check(CoopCampaignMapPrototypeCatalogDeltaPolicy.RequiresChunkedTransport(
+                new CoopCampaignMapPrototypeCatalogEntityState { SettlementPartyBadges = "x" }) &&
+            CoopCampaignMapPrototypeCatalogDeltaPolicy.RequiresChunkedTransport(
+                new CoopCampaignMapPrototypeCatalogEntityState { HoverDecal = "x" }) &&
+            !CoopCampaignMapPrototypeCatalogDeltaPolicy.RequiresChunkedTransport(
+                new CoopCampaignMapPrototypeCatalogEntityState()), "badges and hover frames are routed to chunks");
         string ui = File.ReadAllText(Path.Combine(root.FullName, "UI/CoopCampaignMapPrototypeSettlementOverlayVM.cs"));
         Check(ui.Contains("SettlementParties.Synchronize(entity.SettlementPartyBadges, entity.IsSettlementInRange)") &&
             ui.Contains("badge.BannerCode.Length == 0 ? null : new Banner(badge.BannerCode)"), "stock binding and exact heraldry");

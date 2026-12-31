@@ -962,6 +962,214 @@ stale map for the whole parley (two-PC run of 2026-12-27).
   texture at all; whether `_scene.Tick` runs `WaveFloater` in the detached scene;
   whether `SetAtmosphereWithName` finds the `TOD_naval_*` profiles there.
 
+### Guest crash on a mission scene with a shadow-casting lantern (found 2026-12-29, fixed in ws42)
+
+First live sea parley on a guest (ws40 let the frames through): the guest process
+died right after the log line `sea conversation sky`. Access violation reading
+0x1c in `TaleWorlds.Native.dll` (client, game v1.5.7.125802), RVA 0x4406bd.
+
+Chain, read from the installed library (no symbols; RVAs are for that build):
+
+- 0x440680 builds the render context `shadow_combined_rc` from a point-light
+  shadow atlas passed in rcx and reads its size at +0x1c. rcx was null.
+- Caller 0x3f2b20 makes two contexts from the same atlas pointer (+0x58):
+  `ds_crc` only when byte +0x50 is set, `ss_crc` unless byte +0xb9 is set.
+- Caller 0x1b8670 (runs when the view has point lights in its shadow list):
+  the atlas lives at view+0x688 and is created only when the float at view+0x114
+  is not zero; +0x50 is "that float is not zero"; +0xb9 is scene+0x441.
+- view+0x114 is written by engine callback 0x493 =
+  `SceneView.SetPointlightResolutionMultiplier`; atlas size is 2048 * value, the
+  engine's default is 1.
+- scene+0x441 is set only by callback 0x36b = `Scene.DisableStaticShadows(true)`
+  (0x4c9380); passing false never clears it.
+
+So resolution 0 is safe only with static shadows off. The stock map tableau and
+our map-only tableau have both. A mission scene keeps static shadows
+(`DisableStaticShadows(false)`), so with resolution 0 the static pass used a null
+atlas as soon as a shadow-casting point light was in view. `conversation_scene_sea`
+has two such ship lanterns; land interiors (keeps, taverns) go through the same
+code. Fix: `ConfigureTableau` passes 1 for mission scenes and keeps 0 for the map
+tableau. Guard: `WeatherTests` (source text). Confirmed by the next run
+(2026-12-29 20:37): this crash site was not reached again; the guest died
+further on, see the next section.
+
+How the address was found without a dump: a library loads at a 64 KiB aligned
+base, so the low 16 bits of a crash address equal those of its RVA. Scanning the
+executable sections for instructions at `...06bd` that read `[reg+0x1c]` left
+two candidates, one of them impossible for a null register.
+
+### Guest crash on a mission scene with colliding particles (found 2026-12-29, fixed in ws43)
+
+Second live sea parley on a guest (build ws42, run of 20:37): the ws42 fix held
+(the crash site 0x4406bd is gone) and the guest died at the same moment, right
+after `sea conversation sky. Profile=TOD_naval_10_00_rain_storm`. Access
+violation reading address 0, `TaleWorlds.Native.dll` RVA 0x3f7f12, on a job
+thread. This time a minidump existed.
+
+Cause: the tableau scene had no physics world, and a particle emitter with
+collision ray-cast into it. Chain (client v1.5.7.125802, RVAs):
+
+- Crash function 0x3f7ef0: `rcx = [rcx+0x30]; rcx = r9b ? [rcx+0x588] :
+  [rcx+0x598]; call [[rcx]+0x178]`. Dump: `r9 = 0`, `rcx = 0`. Its argument is
+  `scene+0x2bb0`, whose `+0x30` is the scene itself (written at 0x1bcf7f), so
+  the null pointer is `scene+0x598`.
+- `scene+0x588` and `scene+0x598` are the physics world. The only creator is
+  0x1b82f0(scene, enable): with enable it allocates the world (0x3d0 bytes,
+  constructor 0x365590), stores it at `+0x588` and copies it to `+0x598`. The
+  scene constructor 0x19e130 zeroes both. `Scene.GetEnginePhysicsEnabled`
+  (callback 0x383) is `[scene+0x2d9a] && [scene+0x588]`.
+- `rglScene::read` (0x1b33a0, managed `Scene.Read`) copies
+  `SceneInitializationData` to `scene+0x2c08`; `InitPhysicsWorld` is its byte
+  +0x40, so `scene+0x2c48`. It calls 0x1b82f0(scene, InitPhysicsWorld) and then
+  ALWAYS 0x1b84b0, which builds the grid at `scene+0x2bb0` and sets
+  `scene+0x2be9 = 1`.
+- Caller 0x2e89c0 is the per-emitter particle update, collision variant. The
+  dispatcher 0x311b90 picks it (or 0x2e6f30) when the emitter flag
+  `enable_collision` (0x20000) is set. It ray-casts when
+  `(collide_with_objects (0x8000) || byte [params+0x114]) && scene[+0x2be9] &&
+  !scene[+0x2be8]`. Nothing there asks whether the world exists.
+  Emitter flags are `[[emitter+0x48]+0x68]`, copied from the XML flag word at
+  0x2919f9.
+- `Scene.CreateNewScene(initializePhysics, ...)` (callback 0x365) only
+  pre-builds that grid (0x1bce20). It never creates the physics world.
+- A real mission (0x5ada90) reads its scene with `InitPhysicsWorld = 1` and
+  sets `scene+0xca = 1`. That is why the host, in the same scene, is fine.
+
+So any scene read with `InitPhysicsWorld = false` crashes as soon as an emitter
+with collision has a live particle above the ground. The stock game reads only
+its own tableau scenes that way (`scn_conversation_tableau`,
+`inventory_character_scene`), and those have no such emitter. Our tableau read
+mission scenes that way and then set the host's rain density on them.
+
+Which emitter it was is not proven by name: the dump holds the stacks and
+0x400 bytes around pointers found on them, not the heap. The ray in the dump
+goes straight down (direction 0.0048, 0, -0.99999; 0.118 m in the step), the
+sky was a rain storm, and `ApplyMissionClimate` calls `SetRainDensity`. Rain
+fits. The native rain prefab is `rain_prefab_entity` (0x1c58e0).
+
+Fix: `Create` reads mission scenes with `InitPhysicsWorld = _missionScene !=
+null`. The map tableau keeps `false`, as stock does. Land mission scenes
+(`conversation_scene_green_valley`, `forest`, `steppe`, `desert`) went through
+the same code and would have crashed in rain; the fix covers them.
+
+What the world does on a guest: it answers ray casts. It is not simulated: the
+scene tick 0x1a29e0 steps physics only when `scene+0xca`, `+0xcb` and `+0x2d9a`
+are all set, and `+0xca` is set only by the native mission opening. The guest's
+map replica (`CoopCampaignMapPrototypeMissionView`) already reads `Main_map`
+with a physics world outside a mission, as stock `SandBox.MapScene.Load` does.
+
+Guards: `WeatherTests` and `ConversationMissionSceneTests` (source text).
+Live result (two-PC run of 2026-12-29 21:14, build ws43): no crash, the guest
+drew the sea parley scene for the first time (guest log: `sea conversation sky.
+Profile=TOD_naval_10_00_rain_storm Hour=12.33 Storm=True Water=2.5`). Scene
+loading on the guest now also builds physics bodies; its cost was not measured.
+That run showed the two faults below.
+
+### Campaign map visible where the sky should be (found 2026-12-29, fixed in ws45)
+
+Symptom: on the guest the sea parley scene showed the campaign map in the upper
+part of the picture, where the host sees the storm sky.
+
+Cause: the tableau texture was cleared with colour 0 (transparent) and nothing
+was drawn behind its widget, so every pixel the scene left transparent showed
+the layer below, the guest's map. All 103 `conv_*` atmospheres (the map
+tableau's own) have `skybox_panaroma_type = 2`; all 102 `TOD_*` battle
+atmospheres have type 0. A mission scene uses the battle kind, and its sky
+leaves the alpha of the clear value.
+
+Stock precedents, both used:
+- `TaleWorlds.MountAndBlade.View.Tableaus.SceneTableau` (scene notifications,
+  a real scene in a texture) calls `SetClearColor(4278190080u)` = 0xFF000000.
+- `SandBox/GUI/Prefabs/Map/MapConversation.xml` puts
+  `<Widget Sprite="BlankWhiteSquare_9" Color="#000000FF"/>` behind its
+  `MapConversationTableauWidget`.
+
+Fix in `UI/CoopCampaignMapConversationTableauView.cs`: `ConfigureTableau` calls
+`SetClearColor(_missionScene == null ? 0u : 0xFF000000u)`; `TableauTextureWidget`
+has `Opaque` (set for a mission scene) and then draws a black
+`BlankWhiteSquare_9` under the texture. The map tableau is unchanged. Land
+mission scenes had the same exposure and are covered.
+
+NOT live-verified. Not proven: that the sky's colour reaches the texture. If it
+does not, the guest will see black instead of the map, and the next step is the
+sky itself. A dark rectangle in the upper left of the user's photo was not
+identified (sail or sky).
+
+### No facial animation on a guest (found 2026-12-29, fixed in ws45)
+
+Symptom: characters on the guest never looked angry or mocking, in every
+conversation scene. It was never implemented: the pose carried the body action,
+its progress and speed, the frame and the look direction only.
+
+Stock chain (installed game, decompiled):
+- `ConversationManager.ProcessSentence` reads the tags of the line with
+  `TaleWorlds.Localization.MBTextManager.GetConversationAnimations(_currentSentenceText)`:
+  `[0]` idle body, `[1]` idle face, `[2]` reaction body, `[3]` reaction face.
+- Mission (`SandBox` `ConversationMission.OnConversationPlay`): on the speaking
+  agent, `SetAgentFacialAnimation(FacialAnimChannel.Mid, reactionFace, false)`,
+  else the idle face on the same channel, looped. At the start the conversation
+  agents and the main agent get `CharacterHelper.GetDefaultFaceIdle`.
+- Map (`MapConversationTableau.OnConversationPlay`): only when the speaker is
+  not the player, on actor 0: `skeleton.SetFacialAnimation(Mid, name, false,
+  loop)`; actor 0 gets the default idle face at creation.
+- A skeleton has no getter for its facial animation, so the host cannot read
+  the live value the way it reads the body channel.
+
+Implementation:
+- `Infrastructure/CoopCampaignMapConversationPose.cs`: an actor pose carries
+  `FaceAnimation` (at most 48 characters of `a-z0-9_`, `IsFace`), `FaceLoop`,
+  `FaceRevision` (one byte, changes once per started animation). Pose schema 5,
+  `MaxPayloadBytes` 1117 (was 901), map protocol 76 (was 75): host, server and
+  every guest must be updated together.
+- `Campaign/CoopCampaignMapConversationFaceCapture.cs` (host only): keeps one
+  face per actor object (`ConditionalWeakTable`); on a new line it parses the
+  tags once and gives the speaker the reaction face (not looped) or the idle
+  face (looped); an untagged line changes nothing; the first face is the
+  default idle face of the character. It reads
+  `ConversationManager._currentSentenceText` by reflection and logs once if the
+  field is gone (faces then stay at the default idle).
+- Both captures call `Fill`: `CoopCampaignMapConversationTableauCapture` for
+  actor 0 as stock does, `CoopCampaignMapMissionConversationVisualCapture` for
+  the main agent and each conversation agent. Neither changes the host's own
+  actors.
+- Guest: `CoopCampaignMapConversationTableauView.ApplyPose` calls
+  `SetFacialAnimation(Agent.FacialAnimChannel.Mid, name, false, loop)` when the
+  revision of that actor changes; the remembered revisions are dropped with the
+  scene (`_poseFaces`).
+
+Guards: `ConversationPoseTests` (round trip, alphabet, source text),
+`ConversationMissionSceneTests` (maximum pose is exactly 1117 bytes). NOT
+live-verified. A reaction face is derived from the line, not from the host's
+skeleton, so a face a mod sets by another route is not carried.
+
+Reading such a dump without a debugger: the exception stream gives the thread
+context; the stack is walked with the unwind data of the installed library
+(`.pdata`); engine callbacks are found through the registration function
+0x377a50, which pairs every `EngineInterfaceGeneratedEnum` value with a native
+address.
+
+### Scene conversation frames were refused by the server (found 2026-12-28, fixed in ws40)
+
+Two-PC run of 2026-12-28: during the host's sea parley (20:16:58-20:17:38) the
+server logged `host state unavailable:map-bar-presentation` and the guest got no
+conversation at all. `TryCaptureMissionConversation` builds its frame from the
+lease anchor, the last published MAP frame, which carries `MapBar`, may carry
+`Menu` and `BattleMarkers`. `TryValidateHostSnapshot` refuses each of them next
+to an active conversation (`menu-presentation`, `map-bar-presentation`,
+`battle-markers`; rule from commit `eca2916`, 2026-10-23, newer than the scene
+conversation publisher). The host logs nothing: mission-time capture failures
+are verbose only and the refusal happens on the server.
+
+- Fix: `CoopCampaignMapPrototypeContract.DropMapOnlyPartsForConversation(snapshot)`
+  is called right after the frame gets its conversation. It does nothing while
+  the conversation is inactive.
+- Scope: every scene conversation (land and sea) uses this one path. A land
+  scene conversation was not observed in that run; map-overlay conversations
+  (villagers, 20:08) never used this path and worked.
+- Symptom to recognise: server log `host state unavailable:<reason>` while the
+  host is in a conversation scene.
+- Still NOT live-verified after the fix: the guest's sea tableau has never run.
+
 ## Publication lease and current source integration
 
 `Campaign/CoopCampaignMapConversationPublicationLease.cs` is a pure helper with

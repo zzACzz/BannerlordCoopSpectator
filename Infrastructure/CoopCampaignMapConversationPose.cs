@@ -33,6 +33,12 @@ namespace CoopSpectator.Infrastructure
         public float Speed { get; set; } = 1f;
         public float[] Frame { get; set; }
         public float[] LookDirection { get; set; }
+        // Facial animation of the middle channel, as the stock conversation sets
+        // it. Empty = none known. The revision changes each time the host starts
+        // one, so a repeated reaction plays again.
+        public string FaceAnimation { get; set; } = string.Empty;
+        public bool FaceLoop { get; set; }
+        public byte FaceRevision { get; set; }
         public CoopCampaignMapConversationActorPose Clone()
         {
             var copy = (CoopCampaignMapConversationActorPose)MemberwiseClone();
@@ -44,8 +50,11 @@ namespace CoopSpectator.Infrastructure
 
     public static class CoopCampaignMapConversationPoseCodec
     {
-        public const int MaxPayloadBytes = 901;
-        public const int SchemaVersion = 4;
+        public const int MaxFaceCharacters = 48;
+        // Header 101 bytes; an actor is at most 200 bytes of motion plus a face
+        // of 4 + MaxFaceCharacters + 2 bytes; four actors.
+        public const int MaxPayloadBytes = 901 + CoopCampaignMapConversationTableauCodec.MaxActors * (4 + MaxFaceCharacters + 2);
+        public const int SchemaVersion = 5;
         private const int Magic = 0x43504F31;
 
         public static string Hash(CoopCampaignMapConversationTableauState tableau)
@@ -65,7 +74,7 @@ namespace CoopSpectator.Infrastructure
             if (pose.CameraFrame != null && !CoopCampaignMapConversationTableauCodec.IsFrame(pose.CameraFrame)) return false;
             foreach (var actor in pose.Actors)
                 if (actor == null || !IsAction(actor.ActionName) || !InRange(actor.Progress, 0f, 1f) ||
-                    !InRange(actor.Speed, 0f, 10f) ||
+                    !InRange(actor.Speed, 0f, 10f) || !IsFace(actor.FaceAnimation) ||
                     (pose.CameraFrame == null ? actor.Frame != null || actor.LookDirection != null :
                         !CoopCampaignMapConversationTableauCodec.IsFrame(actor.Frame) || !IsDirection(actor.LookDirection))) return false;
             return true;
@@ -103,6 +112,9 @@ namespace CoopSpectator.Infrastructure
                         CoopCampaignMapConversationTableauCodec.WriteFrame(writer, actor.Frame);
                         foreach (float component in actor.LookDirection) writer.Write(component);
                     }
+                    CoopCampaignMapConversationTableauCodec.WriteText(writer, actor.FaceAnimation);
+                    writer.Write(actor.FaceLoop);
+                    writer.Write(actor.FaceRevision);
                 }
                 writer.Flush();
                 if (stream.Length > MaxPayloadBytes) return false;
@@ -137,7 +149,10 @@ namespace CoopSpectator.Infrastructure
                         ActionName = CoopCampaignMapConversationTableauCodec.ReadText(reader, 128),
                         Progress = reader.ReadSingle(), Speed = reader.ReadSingle(),
                         Frame = hasFrames ? CoopCampaignMapConversationTableauCodec.ReadFrame(reader) : null,
-                        LookDirection = hasFrames ? new[] { reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle() } : null
+                        LookDirection = hasFrames ? new[] { reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle() } : null,
+                        FaceAnimation = CoopCampaignMapConversationTableauCodec.ReadText(reader, MaxFaceCharacters),
+                        FaceLoop = CoopCampaignMapConversationTableauCodec.ReadBoolean(reader),
+                        FaceRevision = reader.ReadByte()
                     });
                     if (stream.Position != stream.Length || !IsValid(result)) return false;
                     pose = result;
@@ -168,6 +183,14 @@ namespace CoopSpectator.Infrastructure
             foreach (char c in value)
                 if (!(c >= 'a' && c <= 'z') && !(c >= 'A' && c <= 'Z') &&
                     !(c >= '0' && c <= '9') && c != '_') return false;
+            return true;
+        }
+        // Empty, or a facial animation id: lower-case letters, digits, underscore.
+        public static bool IsFace(string value)
+        {
+            if (value == null || value.Length > MaxFaceCharacters) return false;
+            foreach (char c in value)
+                if (!(c >= 'a' && c <= 'z') && !(c >= '0' && c <= '9') && c != '_') return false;
             return true;
         }
         private static bool IsHash(string value)

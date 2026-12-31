@@ -28,7 +28,8 @@ namespace CoopSpectator.GameMode
         internal static IReadOnlyList<MissionBehavior> Create(Mission mission)
         {
             if (mission == null) throw new ArgumentNullException(nameof(mission));
-            var control = Invoke(NavalCreator, "CreateMissionShipControlView", new[] { typeof(Mission) }, mission);
+            var control = NavalView("CreateMissionShipControlView", mission) ??
+                throw new InvalidOperationException("The audited native ship-control override is unavailable.");
             EnsureInputGuard(control.GetType());
             var views = new List<MissionBehavior>
             {
@@ -36,7 +37,7 @@ namespace CoopSpectator.GameMode
                 Invoke(MultiplayerCreator, "CreateMissionScoreBoardUIHandler", new[] { typeof(Mission), typeof(bool) }, mission, false),
                 Invoke(MultiplayerCreator, "CreateMissionKillNotificationUIHandler", Type.EmptyTypes),
                 ViewCreator.CreateMissionAgentLabelUIHandler(mission),
-                ViewCreator.CreateMissionAgentStatusUIHandler(mission),
+                AgentStatusView(mission),
                 ViewCreator.CreateMissionMainAgentEquipmentController(mission),
                 ViewCreator.CreateMissionMainAgentCheerBarkControllerView(mission),
                 ViewCreator.CreateMissionMainAgentEquipDropView(mission),
@@ -46,9 +47,11 @@ namespace CoopSpectator.GameMode
                 new MissionAgentContourControllerView(),
                 new SpectatorCameraView(),
                 new UI.CoopBattlePowerScoreView(),
+                // Names of friendly players on Alt, as the stock land battle list has them.
+                new UI.CoopNavalPeerMarkerView(),
                 control,
                 Construct("NavalDLC.View.MissionViews.NavalMissionPrepareView, NavalDLC.View"),
-                Invoke(NavalCreator, "CreateNavalShipMarkerUIHandler", new[] { typeof(Mission) }, mission),
+                NavalView("CreateNavalShipMarkerUIHandler", mission),
                 Construct("NavalDLC.View.MissionViews.NavalMissionShipHighlightView, NavalDLC.View")
             };
             CoopOpenSeaOrderPresentation.Install();
@@ -57,12 +60,53 @@ namespace CoopSpectator.GameMode
             views.Add(new MissionFormationTargetSelectionHandler());
             // A raid is commanded on land: the stock raid view set has no ship targets.
             if (!mission.IsNavalRaidBattle)
-                views.Add(Invoke(NavalCreator, "CreateNavalShipTargetSelectionHandler", new[] { typeof(Mission) }, mission));
+                views.Add(NavalView("CreateNavalShipTargetSelectionHandler", mission));
             views.Add(new UI.CoopNavalOrderView());
             if (views.Any(view => view == null) || views.Select(view => view.GetType()).Distinct().Count() != views.Count)
                 throw new InvalidOperationException("The native naval client view composition is missing or duplicated.");
             return views;
         }
+
+        // The host's process holds the War Sails submodules, so the stock creator
+        // returns the interface class that replaces a base naval view. A player
+        // who is not the host has the same classes loaded without submodules
+        // (CoopNavalClientRuntime), and the stock creator refuses a replacement
+        // from such an assembly: take the declared replacement directly there.
+        // Before this such a player was refused at every sea battle and stayed
+        // in the lobby (two-PC run of 2026-12-29).
+        internal static MissionBehavior NavalView(string creatorMethod, Mission mission)
+        {
+            if (!CoopNavalClientModuleAdmission.IsPrepared)
+                return Invoke(NavalCreator, creatorMethod, new[] { typeof(Mission) }, mission);
+            var creator = ResolveLoadedType(NavalCreator).GetMethod(creatorMethod,
+                BindingFlags.Public | BindingFlags.Static, null, new[] { typeof(Mission) }, null);
+            Type baseView = creator?.GetMethodBody() == null ? null : BaseViewOf(creator);
+            if (baseView == null) throw new MissingMethodException(NavalCreator, creatorMethod);
+            return CoopNavalClientRuntime.CreateOverride(baseView) ?? (MissionBehavior)Activator.CreateInstance(baseView);
+        }
+
+        // Every stock naval creator is one call of
+        // ViewCreatorManager.CreateMissionView<TBase>(...): TBase is its base view.
+        private static Type BaseViewOf(MethodInfo creator)
+        {
+            Type result = null;
+            foreach (var instruction in PatchProcessor.GetOriginalInstructions(creator))
+                if (instruction.operand is MethodInfo call && call.IsGenericMethod &&
+                    call.DeclaringType == typeof(ViewCreatorManager) && call.Name == "CreateMissionView")
+                {
+                    if (result != null) return null;
+                    result = call.GetGenericArguments()[0];
+                }
+            return result != null && typeof(MissionView).IsAssignableFrom(result) ? result : null;
+        }
+
+        // War Sails replaces the stock status view with one that also offers
+        // ship selection and boarding; the host's process gets it from the stock
+        // creator in every mission.
+        private static MissionBehavior AgentStatusView(Mission mission) =>
+            (CoopNavalClientModuleAdmission.IsPrepared
+                ? CoopNavalClientRuntime.CreateOverride(typeof(MissionAgentStatusUIHandler)) : null) ??
+            ViewCreator.CreateMissionAgentStatusUIHandler(mission);
 
         private static MissionBehavior Invoke(string creator, string name, Type[] signature, params object[] arguments)
         {

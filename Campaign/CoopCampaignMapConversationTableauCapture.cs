@@ -56,6 +56,12 @@ namespace CoopSpectator.Campaign
                 };
                 var motion = new CoopCampaignMapConversationPose();
                 bool motionValid = true;
+                // Stock animates only the conversation partner's face (actor 0),
+                // and only while the speaker is not the player.
+                var manager = TaleWorlds.CampaignSystem.Campaign.Current.ConversationManager;
+                var line = CoopCampaignMapConversationFaceCapture.CurrentLine(manager);
+                BasicCharacterObject speaker = manager?.SpeakerAgent?.Character;
+                bool partnerSpeaks = speaker != null && !speaker.IsPlayerCharacter;
                 foreach (AgentVisuals actor in actors)
                 {
                     CoopCampaignMapConversationActorState detached = CaptureActor(actor);
@@ -63,7 +69,13 @@ namespace CoopSpectator.Campaign
                     captured.Actors.Add(detached);
                     var actorPose = CapturePose(actor);
                     if (actorPose == null) motionValid = false;
-                    else motion.Actors.Add(actorPose);
+                    else
+                    {
+                        bool partner = motion.Actors.Count == 0 && motionValid;
+                        CoopCampaignMapConversationFaceCapture.Fill(actorPose, actor,
+                            partner ? data.ConversationPartnerData.Character : null, partner, partner && partnerSpeaks, line);
+                        motion.Actors.Add(actorPose);
+                    }
                 }
                 // A capture cannot outlive a native view/tableau replacement.
                 if (!ReferenceEquals(view.ConversationMission?.ConversationTableau, tableau) ||

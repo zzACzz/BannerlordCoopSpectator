@@ -342,6 +342,9 @@
     <Compile Include="..\Infrastructure\CoopCampaignMapBattleMarkers.cs" Link="Infrastructure\CoopCampaignMapBattleMarkers.cs" />
     <Compile Include="..\Infrastructure\CoopCampaignMapBattleMarkerCodec.cs" Link="Infrastructure\CoopCampaignMapBattleMarkerCodec.cs" />
     <Compile Include="..\Infrastructure\CoopCampaignMapBattleMarkerAssembler.cs" Link="Infrastructure\CoopCampaignMapBattleMarkerAssembler.cs" />
+    <Compile Include="..\Infrastructure\CoopCampaignMapWeather.cs" Link="Infrastructure\CoopCampaignMapWeather.cs" />
+    <Compile Include="..\Mission\CoopCampaignMapPrototypeNetworkController.Weather.cs" Link="Mission\CoopCampaignMapPrototypeNetworkController.Weather.cs" />
+    <Compile Include="..\Network\Messages\CoopCampaignMapWeatherNetworkMessages.cs" Link="Network\Messages\CoopCampaignMapWeatherNetworkMessages.cs" />
     <Compile Include="..\Infrastructure\CoopCampaignMapMenuAssembler.cs" Link="Infrastructure\CoopCampaignMapMenuAssembler.cs" />
     <Compile Include="..\Infrastructure\CoopCampaignMapConversationHud.cs" Link="Infrastructure\CoopCampaignMapConversationHud.cs" />
     <Compile Include="..\Infrastructure\CoopCampaignMapTooltipPayload.cs" Link="Infrastructure\CoopCampaignMapTooltipPayload.cs" />

@@ -968,6 +968,15 @@ namespace CoopSpectator.Infrastructure
                        StringComparison.Ordinal);
         }
 
+        // The single-entity message has no field for these texts, and occupant
+        // lists plus hover frames can exceed a native single-message budget.
+        // Such an entity travels in the bounded binary transfer only.
+        public static bool RequiresChunkedTransport(CoopCampaignMapPrototypeCatalogEntityState entity) =>
+            entity != null &&
+            (!string.IsNullOrEmpty(entity.SettlementPartyBadges) ||
+             !string.IsNullOrEmpty(entity.HoverDecal) ||
+             !string.IsNullOrEmpty(entity.PartyPresentation));
+
         public static List<CoopCampaignMapPrototypeCatalogEntityState> BuildDelta(
             IEnumerable<CoopCampaignMapPrototypeCatalogEntityState> previous,
             IEnumerable<CoopCampaignMapPrototypeCatalogEntityState> current)
@@ -1641,6 +1650,9 @@ namespace CoopSpectator.Infrastructure
 
         public CoopCampaignMapBattleMarker[] BattleMarkers { get; set; } = Array.Empty<CoopCampaignMapBattleMarker>();
 
+        // Rain, snow and storms as the host's map shows them; null while unknown.
+        public CoopCampaignMapWeather Weather { get; set; }
+
         public string MovementTarget { get; set; } = string.Empty;
 
         public DateTime UpdatedUtc { get; set; }
@@ -1673,6 +1685,7 @@ namespace CoopSpectator.Infrastructure
                 Menu = Menu?.Clone(),
                 MapBar = MapBar?.Clone(),
                 BattleMarkers = BattleMarkers == null ? null : (CoopCampaignMapBattleMarker[])BattleMarkers.Clone(),
+                Weather = Weather?.Clone(),
                 MovementTarget = MovementTarget,
                 UpdatedUtc = UpdatedUtc
             };
@@ -1821,7 +1834,7 @@ namespace CoopSpectator.Infrastructure
     /// </summary>
     public static class CoopCampaignMapPrototypeContract
     {
-        public const int ProtocolVersion = 74;
+        public const int ProtocolVersion = 76;
         public const int HostBridgeSchemaVersion = 68;
         public const int ProtocolCompressionMaximum = 127;
         public const int MaxCatalogEntities = 2048;
@@ -2284,6 +2297,8 @@ namespace CoopSpectator.Infrastructure
             if (!CoopCampaignMapBattleMarkerPolicy.TrySnapshot(snapshot.BattleMarkers, out _) ||
                 (snapshot.Conversation?.IsActive == true && snapshot.BattleMarkers.Length != 0))
                 return Fail("battle-markers", out reason);
+            if (snapshot.Weather != null && !snapshot.Weather.IsValid())
+                return Fail("weather", out reason);
             if (!CoopCampaignMapPartyPoseBatchCodec.IsBound(snapshot.PartyPoses, snapshot.SessionId,
                     snapshot.Revision, snapshot.CatalogRevision, snapshot.Conversation?.IsActive == true))
                 return Fail("party-pose-binding", out reason);
@@ -2307,6 +2322,16 @@ namespace CoopSpectator.Infrastructure
                 return Fail("stale", out reason);
 
             return true;
+        }
+
+        // TryValidateHostSnapshot refuses a menu, a map bar or battle markers next to
+        // an active conversation. A frame built from an earlier map frame carries them.
+        public static void DropMapOnlyPartsForConversation(CoopCampaignMapPrototypeHostSnapshot snapshot)
+        {
+            if (snapshot?.Conversation?.IsActive != true) return;
+            snapshot.Menu = null;
+            snapshot.MapBar = null;
+            snapshot.BattleMarkers = Array.Empty<CoopCampaignMapBattleMarker>();
         }
 
         public static CoopCampaignMapPrototypeState ToNetworkState(

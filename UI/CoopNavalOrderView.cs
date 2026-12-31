@@ -93,10 +93,7 @@ namespace CoopSpectator.UI
                 }
                 _revision = authority.Revision;
                 _isDeploymentOrderView = deployment;
-                var creator = CoopOpenSeaClientViews.ResolveLoadedType("TaleWorlds.MountAndBlade.View.NavalViewCreator, NavalDLC.View");
-                var factory = creator.GetMethod("CreateNavalOrderUIHandler", new[] { typeof(Mission) }) ??
-                    throw new MissingMethodException(creator.FullName, "CreateNavalOrderUIHandler");
-                _orderView = factory.Invoke(null, new object[] { Mission }) as MissionView;
+                _orderView = CoopOpenSeaClientViews.NavalView("CreateNavalOrderUIHandler", Mission) as MissionView;
                 if (_orderView?.GetType().FullName != "NavalDLC.GauntletUI.MissionViews.MissionGauntletNavalOrderUIHandler")
                     throw new InvalidOperationException("The original naval order UI override is unavailable.");
                 // AddMissionView invokes OnCreated and screen initialization, not

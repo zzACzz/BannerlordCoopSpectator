@@ -86,6 +86,7 @@ internal static class Program
             MapBarPresentationTests.Run();
             PortraitPoseEvidenceTests.Run();
             BattleMarkerTests.Run();
+            WeatherTests.Run();
             MissionOpeningTests.Run();
             MissionChannelTests.Run();
             ValidateConversationSnapshotAssembler();
@@ -190,10 +191,10 @@ internal static class Program
     private static void ValidateProtocolVersion()
     {
         Assert(
-            CoopCampaignMapPrototypeContract.ProtocolVersion == 74 &&
+            CoopCampaignMapPrototypeContract.ProtocolVersion == 76 &&
             CoopCampaignMapPrototypeContract.HostBridgeSchemaVersion == 68 &&
             CoopCampaignMapCatalogBinarySerializer.SchemaVersion == 11,
-            "Content-aware map replication requires coherent protocol/bridge/catalog schema 74/68/11.");
+            "Content-aware map replication requires coherent protocol/bridge/catalog schema 76/68/11.");
     }
 
     private static void ValidateShipTransport()
@@ -271,6 +272,20 @@ internal static class Program
             decoded[0].PartyPresentation == encoded &&
             decoded[0].PartyVisualKind == CoopCampaignMapPrototypePartyVisualKind.Ship,
             "Binary catalog preserves ship: " + reason);
+
+        // The single-entity message has no field for the ship text: a ship that
+        // comes into view must travel in the chunked transfer, or the guest refuses it.
+        var plain = party.Clone();
+        plain.PartyPresentation = plain.HoverDecal = plain.SettlementPartyBadges = string.Empty;
+        Assert(CoopCampaignMapPrototypeCatalogDeltaPolicy.RequiresChunkedTransport(party) &&
+            !CoopCampaignMapPrototypeCatalogDeltaPolicy.RequiresChunkedTransport(plain) &&
+            !CoopCampaignMapPrototypeCatalogDeltaPolicy.RequiresChunkedTransport(null),
+            "A ship presentation requires the chunked catalog transfer");
+        Assert(File.ReadAllText("Mission/CoopCampaignMapPrototypeNetworkController.cs").Contains(
+                "if (CoopCampaignMapPrototypeCatalogDeltaPolicy.RequiresChunkedTransport(entities[index])) return false;") &&
+            File.ReadAllText("Network/Messages/CoopCampaignMapReplicaNetworkMessages.cs").Contains(
+                "A ship or tent presentation requires chunked catalog transport."),
+            "The direct catalog delta never carries a ship or a tent");
     }
 
     private static void ValidateSiegeTentTransport()

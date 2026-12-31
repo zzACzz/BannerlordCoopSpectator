@@ -110,6 +110,15 @@ namespace CoopSpectator.Patches
             return false;
         }
 
+        private static UIntPtr _rainMaskScene;
+        private static int _rainMaskDimension;
+
+        // True when this scene got its dynamic rain texture here, with this grid size.
+        // Only then may the weather mask be handed to it.
+        internal static bool HasRainMask(Scene scene, int dimension) =>
+            scene != null && _rainMaskScene != UIntPtr.Zero && scene.Pointer == _rainMaskScene &&
+            dimension == _rainMaskDimension;
+
         private static bool SnowAndRainSetDataToScenePrefix(
             SnowAndRainTextureDefiner __instance)
         {
@@ -133,6 +142,8 @@ namespace CoopSpectator.Patches
 
                 scene.CreateDynamicRainTexture(dimension, dimension);
                 scene.SetDynamicSnowTexture(texture);
+                _rainMaskScene = scene.Pointer;
+                _rainMaskDimension = dimension;
                 if (!_snowAndRainInitializationLogged)
                 {
                     _snowAndRainInitializationLogged = true;

@@ -130,6 +130,11 @@ namespace CoopSpectator.Campaign
                 }
                 visible.Sort((left, right) => left.Index.CompareTo(right.Index));
                 var motion = new CoopCampaignMapConversationPose { CameraFrame = (float[])captured.CameraFrame.Clone() };
+                // Faces: stock gives the main agent and each conversation agent a
+                // default idle face, then the line's own face to its speaker.
+                var manager = TaleWorlds.CampaignSystem.Campaign.Current?.ConversationManager;
+                var line = CoopCampaignMapConversationFaceCapture.CurrentLine(manager);
+                var speakers = manager?.ConversationAgents;
                 foreach (Agent actor in visible)
                 {
                     var visuals = actor.AgentVisuals;
@@ -161,12 +166,18 @@ namespace CoopSpectator.Campaign
                         BannerCode = actor.Origin?.Banner?.Serialize() ?? string.Empty,
                         ActionSetName = actor.ActionSet.GetName(), InitialActionName = action
                     });
-                    motion.Actors.Add(new CoopCampaignMapConversationActorPose
+                    var actorPose = new CoopCampaignMapConversationActorPose
                     {
                         ActionName = action, Progress = skeleton.GetAnimationParameterAtChannel(0),
                         Speed = skeleton.GetAnimationSpeedAtChannel(0), Frame = Frame(worldFrame),
                         LookDirection = new[] { lookDirection.x, lookDirection.y, lookDirection.z }
-                    });
+                    };
+                    bool converses = actor.IsMainAgent;
+                    for (int i = 0; !converses && speakers != null && i < speakers.Count; i++)
+                        converses = ReferenceEquals(speakers[i], actor);
+                    CoopCampaignMapConversationFaceCapture.Fill(actorPose, actor, actor.Character, converses,
+                        ReferenceEquals(manager?.SpeakerAgent, actor), line);
+                    motion.Actors.Add(actorPose);
                 }
                 _stage = "mission-ended";
                 if (!ReferenceEquals(Mission.Current, mission) || mission.MissionEnded) return Reject();

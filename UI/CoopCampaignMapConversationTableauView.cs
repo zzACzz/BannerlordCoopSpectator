@@ -36,6 +36,7 @@ namespace CoopSpectator.UI
             internal TaleWorlds.TwoDimension.Texture Image;
             internal string DrawFailure;
             internal bool HasSubmittedLoadedTarget;
+            internal bool Opaque;
             internal TableauTextureWidget(UIContext context) : base(context)
             {
                 WidthSizePolicy = SizePolicy.Fixed;
@@ -66,6 +67,24 @@ namespace CoopSpectator.UI
                 try
                 {
                     if (!Image.IsValid) return;
+                    // Stock keeps opaque black behind its conversation tableau
+                    // (MapConversation.xml). A pixel the scene leaves transparent
+                    // must not show the campaign map under this layer.
+                    TaleWorlds.TwoDimension.Sprite blank = Opaque ? Context.SpriteData?.GetSprite("BlankWhiteSquare_9") : null;
+                    if (blank?.Texture != null)
+                    {
+                        SimpleMaterial back = drawContext.CreateSimpleMaterial();
+                        back.Color = Color.Black;
+                        back.AlphaFactor = Context.ContextAlpha;
+                        back.ColorFactor = 1f;
+                        back.HueFactor = 0f;
+                        back.SaturationFactor = 0f;
+                        back.ValueFactor = 0f;
+                        back.NinePatchParameters = SpriteNinePatchParameters.Empty;
+                        back.OverlayEnabled = false;
+                        back.CircularMaskingEnabled = false;
+                        drawContext.DrawSprite(blank, back, in AreaRect, _scaleToUse);
+                    }
                     SimpleMaterial material = drawContext.CreateSimpleMaterial();
                     material.Texture = Image;
                     material.Color = Color.White;
@@ -105,6 +124,7 @@ namespace CoopSpectator.UI
         private readonly List<AgentVisuals> _actors = new List<AgentVisuals>();
         private readonly List<CoopConversationPosePlayback> _posePlayback = new List<CoopConversationPosePlayback>();
         private readonly List<string> _poseActions = new List<string>();
+        private readonly List<int> _poseFaces = new List<int>();
         private readonly CoopCampaignMapConversationPoseReceiver _poseReceiver = new CoopCampaignMapConversationPoseReceiver();
         private int _lastPoseTraceRevision = -1;
         private Scene _scene;
@@ -271,6 +291,15 @@ namespace CoopSpectator.UI
                     { _posePlayback[i] = new CoopConversationPosePlayback(); _poseActions[i] = motion.ActionName; }
                     _posePlayback[i].SetTarget(motion.Progress, motion.Speed, durations[i], cyclic[i]);
                     if (seed) skeletons[i].SetAnimationSpeedAtChannel(0, motion.Speed);
+                    // The face the host's conversation gave this actor: the stock
+                    // call and channel of MapConversationTableau. The revision
+                    // changes once per started animation, so this is not per tick.
+                    for (int known = _poseFaces.Count; known <= i; known++) _poseFaces.Add(-1);
+                    if (motion.FaceAnimation.Length != 0 && _poseFaces[i] != motion.FaceRevision)
+                    {
+                        _poseFaces[i] = motion.FaceRevision;
+                        skeletons[i].SetFacialAnimation(Agent.FacialAnimChannel.Mid, motion.FaceAnimation, false, motion.FaceLoop);
+                    }
                 }
                 // Cached admitted values only; no diagnostic native probes.
                 if (_missionScene != null)
@@ -316,9 +345,15 @@ namespace CoopSpectator.UI
             // Same asset initialization as the installed native thumbnail cache,
             // but with no shared cache, Campaign.Current or physical Agent objects.
             _scene = Scene.CreateNewScene(_missionScene == null, false, (DecalAtlasGroup)0, "CoopConversationTableau");
+            // A mission scene needs its physics world, as in the host's mission:
+            // particles with collision (rain) ray-cast into it, and Scene.Read
+            // opens that path whether or not the world exists. Without it the
+            // guest died at the sea parley in a storm (2026-12-29). Nothing steps
+            // the world here; only a scene opened as a mission is simulated.
+            // The map tableau keeps the stock setting.
             var init = new SceneInitializationData(true)
             {
-                InitPhysicsWorld = false, InitSkyboxFromStart = _missionScene != null,
+                InitPhysicsWorld = _missionScene != null, InitSkyboxFromStart = _missionScene != null,
                 LoadNavMesh = _missionScene == null, EnableFloraPhysics = _missionScene == null
             };
             _scene.DisableStaticShadows(_missionScene == null);
@@ -395,7 +430,10 @@ namespace CoopSpectator.UI
 
             TraceStage("actors-complete");
             _layer = new PassiveTextureLayer();
-            _widget = new TableauTextureWidget(_layer.UIContext) { ParentWidget = _layer.UIContext.Root };
+            _widget = new TableauTextureWidget(_layer.UIContext)
+            {
+                ParentWidget = _layer.UIContext.Root, Opaque = _missionScene != null
+            };
             EnsureTextureSize();
             _screen.AddLayer(_layer);
             // The map tableau asset has terrain disabled; standalone mission
@@ -459,13 +497,24 @@ namespace CoopSpectator.UI
             if (_missionScene != null) _view.SetSceneUsesShadows(true);
             _view.SetSceneUsesSkybox(true);
             _view.SetSceneUsesContour(false);
-            _view.SetPointlightResolutionMultiplier(0f);
+            // Zero stops the engine from creating its point-light shadow atlas, yet
+            // its static shadow pass still reads the atlas unless static shadows
+            // are off (Scene.DisableStaticShadows(true), the map tableau). A mission
+            // scene keeps static shadows, so any lantern that casts a shadow
+            // crashed the process: the sea parley deck has two. One is the
+            // engine's own default, the value a real mission renders with.
+            _view.SetPointlightResolutionMultiplier(_missionScene == null ? 0f : 1f);
             _view.SetRenderWithPostfx(true);
             _view.SetPostfxConfigParams(unchecked((int)(uint.MaxValue & 0xFFFFFBFFu)));
             _view.SetDeleteAfterRendering(false);
             _view.SetContinuousRendering(true);
             _view.SetDoNotRenderThisFrame(false);
-            _view.SetClearColor(0u);
+            // A battle sky (every TOD_* profile, skybox type 0) leaves the target's
+            // alpha at its clear value; a conversation panorama (conv_*, type 2)
+            // fills it. Stock draws a battle sky in a tableau only in SceneTableau
+            // and clears that one with opaque black. With a transparent clear the
+            // guest saw the campaign map in place of the sky (2026-12-29).
+            _view.SetClearColor(_missionScene == null ? 0u : 0xFF000000u);
             _view.SetClearGbuffer(true);
             _view.DoNotClear(false);
             Vec3 shadowCenter = Vec3.Zero;
@@ -663,6 +712,7 @@ namespace CoopSpectator.UI
             _actors.Clear();
             _posePlayback.Clear();
             _poseActions.Clear();
+            _poseFaces.Clear();
             try { _camera?.ReleaseCameraEntity(); } catch { cleanupErrors++; }
             _camera = null;
             if (_renderer != null && _scene != null)

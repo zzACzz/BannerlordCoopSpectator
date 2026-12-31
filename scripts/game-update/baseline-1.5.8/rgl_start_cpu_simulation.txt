@@ -1,0 +1,112 @@
+# ?start_water_renderer_cpu_simulation@rglScene@@QEAAXXZ 0x3061e0 end 0x3063f2
+03061e0  mov     qword ptr [rsp + 0x18], rbx
+03061e5  push    rdi
+03061e6  sub     rsp, 0x40
+03061ea  mov     rbx, rcx
+03061ed  call    0x180306400 ; ?wait_water_renderer_cpu_simulation@rglScene@@QEAAXXZ
+03061f2  cmp     qword ptr [rbx + 0x5e0], 0
+03061fa  je      0x1803063e7 ; rva 0x3063e7
+0306200  cmp     qword ptr [rbx + 0x618], 0
+0306208  jne     0x1803063e7 ; rva 0x3063e7
+030620e  mov     rcx, rbx
+0306211  call    0x180306150 ; ?update_water_renderer_for_scene@rglScene@@QEAAXXZ
+0306216  movsxd  rcx, dword ptr [rbx + 0x6004]
+030621d  mov     rax, qword ptr [rip + 0x26661c]
+0306224  xorps   xmm1, xmm1
+0306227  cvtsi2ss xmm1, qword ptr [rax + rcx*8]
+030622d  mulss   xmm1, dword ptr [rip + 0x313c8f]
+0306235  mov     rcx, qword ptr [rbx + 0x5e0]
+030623c  call    0x1803b5bb0 ; ?set_time@rglWater_renderer@@QEAAXM@Z
+0306241  mov     rax, qword ptr [rbx + 0x5e0]
+0306248  movss   xmm2, dword ptr [rip + 0x313f90]
+0306250  movaps  xmm0, xmm2
+0306253  subss   xmm0, dword ptr [rbx + 0x42bc]
+030625b  xorps   xmm1, xmm1
+030625e  comiss  xmm0, xmm1
+0306261  jae     0x180306268 ; rva 0x306268
+0306263  xorps   xmm0, xmm0
+0306266  jmp     0x18030626c ; rva 0x30626c
+0306268  minss   xmm0, xmm2
+030626c  movss   dword ptr [rax + 0x5c8], xmm0
+0306274  mov     rcx, qword ptr [rbx + 0x5e0]
+030627b  mov     eax, dword ptr [rbx + 0x42c4]
+0306281  mov     dword ptr [rcx + 0x5c0], eax
+0306287  mov     rax, qword ptr [rbx + 0x5e0]
+030628e  movss   xmm0, dword ptr [rbx + 0x42c0]
+0306296  comiss  xmm0, xmm1
+0306299  jb      0x1803062a2 ; rva 0x3062a2
+030629b  movaps  xmm1, xmm0
+030629e  minss   xmm1, xmm2
+03062a2  movaps  xmm0, xmm2
+03062a5  subss   xmm0, xmm1
+03062a9  mulss   xmm0, xmm0
+03062ad  subss   xmm2, xmm0
+03062b1  movss   dword ptr [rax + 0x5d4], xmm2
+03062b9  movzx   eax, byte ptr [rbx + 0x4349]
+03062c0  movd    xmm0, eax
+03062c4  cvtdq2ps xmm0, xmm0
+03062c7  mov     rax, qword ptr [rbx + 0x5e0]
+03062ce  movss   dword ptr [rax + 0x5bc], xmm0
+03062d6  mov     rcx, qword ptr [rbx + 0x5e0]
+03062dd  call    0x1803b8b40 ; ?update_cpu_simulation_params@rglWater_renderer@@QEAAXXZ
+03062e2  mov     r9b, 3
+03062e5  mov     edx, 0x200
+03062ea  mov     r8d, 8
+03062f0  mov     rcx, qword ptr [rip + 0x266201]
+03062f7  mov     rcx, qword ptr [rcx]
+03062fa  call    qword ptr [rip + 0x2661b0]
+0306300  lea     rcx, [rsp + 0x20]
+0306305  mov     qword ptr [rsp + 0x58], rcx
+030630a  mov     qword ptr [rsp + 0x30], 0
+0306313  lea     rcx, [rip - 0x2fddda]
+030631a  mov     qword ptr [rsp + 0x38], rcx
+030631f  mov     qword ptr [rsp + 0x20], rbx
+0306324  lea     rcx, [rip + 0xca75]
+030632b  mov     qword ptr [rsp + 0x30], rcx
+0306330  lea     rcx, [rip + 0xca59]
+0306337  mov     qword ptr [rsp + 0x38], rcx
+030633c  lea     rdx, [rsp + 0x20]
+0306341  mov     rcx, rax
+0306344  call    0x18005da90 ; rva 0x5da90
+0306349  mov     rdi, rax
+030634c  mov     qword ptr [rsp + 0x50], rax
+0306351  test    rax, rax
+0306354  je      0x180306363 ; rva 0x306363
+0306356  mov     rcx, qword ptr [rax]
+0306359  mov     rdx, qword ptr [rcx + 0x28]
+030635d  mov     rcx, rax
+0306360  call    rdx
+0306362  nop     
+0306363  mov     rcx, qword ptr [rbx + 0x618]
+030636a  mov     qword ptr [rsp + 0x50], rcx
+030636f  mov     qword ptr [rbx + 0x618], rdi
+0306376  test    rcx, rcx
+0306379  je      0x180306381 ; rva 0x306381
+030637b  mov     rax, qword ptr [rcx]
+030637e  call    qword ptr [rax + 0x38]
+0306381  mov     rdi, qword ptr [rip + 0x49e100]
+0306388  lea     rax, [rsp + 0x50]
+030638d  mov     qword ptr [rsp + 0x58], rax
+0306392  mov     rcx, qword ptr [rbx + 0x618]
+0306399  mov     qword ptr [rsp + 0x50], rcx
+030639e  test    rcx, rcx
+03063a1  je      0x1803063aa ; rva 0x3063aa
+03063a3  mov     rax, qword ptr [rcx]
+03063a6  call    qword ptr [rax + 0x28]
+03063a9  nop     
+03063aa  lea     rdx, [rsp + 0x50]
+03063af  mov     rcx, rdi
+03063b2  call    0x1803a6fb0 ; ?add_task@rglTask_manager@@QEAAXV?$rglIntrusive_ptr@VrglConc
+03063b7  mov     rcx, qword ptr [rbx + 0x5e8]
+03063be  test    rcx, rcx
+03063c1  je      0x1803063e7 ; rva 0x3063e7
+03063c3  movsxd  rdx, dword ptr [rbx + 0x6004]
+03063ca  mov     rax, qword ptr [rip + 0x26646f]
+03063d1  xorps   xmm1, xmm1
+03063d4  cvtsi2ss xmm1, qword ptr [rax + rdx*8]
+03063da  mulss   xmm1, dword ptr [rip + 0x313aaa]
+03063e2  call    0x1803bee00 ; ?set_time@rglWater_wake_renderer@@QEAAXM@Z
+03063e7  mov     rbx, qword ptr [rsp + 0x60]
+03063ec  add     rsp, 0x40
+03063f0  pop     rdi
+03063f1  ret     

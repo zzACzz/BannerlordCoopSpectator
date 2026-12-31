@@ -29,8 +29,14 @@ namespace CoopSpectator.DedicatedHelper
         private const string LegacyV6Profile = "naval-v1:64ce78c4fa69825f905becedaea65521508c79ae074ee0eb289be9e6683f3929";
         private const string LegacyOfficialHash = "146E16DE9AC242EF63047CC337C858FFAF24A7B153F7BD7E18F1CCCA1D268A94";
         private const string LegacyEngineHash = "C058E290DAE37577014791B27142B40F71EF70385D6BE05CCB87336F01FD1062";
-        private const string OfficialHash = "6294D1BD181C4A7366D4BAFCA4FBF446A1E9523512A33ECB3D818AA19C8CCB45";
-        private const string EngineHash = "65BA9FAB8EEA683B382C654E52AE58CF9D0F4A93757CFC4D785DF0653D4BA4C0";
+        // Game 1.5.8: War Sails' NavalDLC.dll and the dedicated server's TaleWorlds.Engine.dll.
+        private const string OfficialHash = "1C21BF8BB6330BD730BE0B06DED79E3085B702E79023E78FAF091C722D860BFB";
+        private const string EngineHash = "223CCAEE44996684F16F650B49EF7247C4A59377F557A6065C88294B14EDE737";
+        // Game 1.5.7: an image this mod made from that pair is still its own and is replaced.
+        private const string PreviousOfficialHash = "6294D1BD181C4A7366D4BAFCA4FBF446A1E9523512A33ECB3D818AA19C8CCB45";
+        private const string PreviousEngineHash = "65BA9FAB8EEA683B382C654E52AE58CF9D0F4A93757CFC4D785DF0653D4BA4C0";
+        private const string SupportedGame = " This build of Coop Warhost is made for game v1.5.8. Update the game, War Sails and" +
+            " the Dedicated Server in Steam to that version, or install the Coop Warhost build made for your game version.";
         private const string PackedHash = "AF57EB40173599434D7B1E49A33987DE94ACFF8E372E96B4D4AECDA8F274A309";
         private const string Marker = "warhost-scripts.txt";
 
@@ -108,9 +114,9 @@ namespace CoopSpectator.DedicatedHelper
             string source = Path.Combine(gameRoot, "Modules", "NavalDLC", "bin", "Win64_Shipping_Client", "NavalDLC.dll");
             string engine = Path.Combine(serverRoot, "bin", "Win64_Shipping_Server", "TaleWorlds.Engine.dll");
             byte[] sourceImage = File.ReadAllBytes(source);
-            if (Hash(sourceImage) != OfficialHash) throw new IOException("Unsupported official naval script source: " + source);
-            RequireHash(engine, EngineHash);
-            RequireHash(Path.Combine(gameRoot, CoopCampaignContentProfile.NavalNestedPrefabsRelativePath), PackedHash);
+            if (Hash(sourceImage) != OfficialHash) throw new IOException("Unsupported official naval script source: " + source + "." + SupportedGame);
+            RequireHash(engine, EngineHash, SupportedGame);
+            RequireHash(Path.Combine(gameRoot, CoopCampaignContentProfile.NavalNestedPrefabsRelativePath), PackedHash, SupportedGame);
             CoopNavalAuthoredGeometry.Read(gameRoot);
             CoopNavalAuthoredGeometry.VerifyPrefabBindings(gameRoot);
             // This identity root has exactly one untransformed meta-mesh and no physics,
@@ -188,7 +194,9 @@ namespace CoopSpectator.DedicatedHelper
                     // owned image is then replaced (and backed up) by PrepareCore.
                     string[] parts = receipt.Split('\n');
                     if (parts.Length != 7 || parts[1] != Path.GetFullPath(migratingGameRoot).TrimEnd('\\', '/') ||
-                        !CoopCampaignContentProfile.IsNaval(parts[2]) || parts[3] != OfficialHash || parts[4] != EngineHash ||
+                        !CoopCampaignContentProfile.IsNaval(parts[2]) ||
+                        !((parts[3] == OfficialHash && parts[4] == EngineHash) ||
+                          (parts[3] == PreviousOfficialHash && parts[4] == PreviousEngineHash)) ||
                         parts[5].Length != 64 || parts[6] != string.Empty ||
                         Hash(File.ReadAllBytes(Path.Combine(directory, "NavalDLC.dll"))) != parts[5])
                         throw new IOException("Modified current private naval scripts are preserved.");
@@ -224,12 +232,12 @@ namespace CoopSpectator.DedicatedHelper
                 throw new IOException("Unknown private naval script owner.");
         }
 
-        private static void RequireHash(string path, string expected)
+        private static void RequireHash(string path, string expected, string advice)
         {
             using (var stream = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read))
             using (var sha = SHA256.Create())
                 if (BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", "") != expected)
-                    throw new IOException("Unsupported naval compatibility input: " + path);
+                    throw new IOException("Unsupported naval compatibility input: " + path + "." + advice);
         }
 
         private static string Hash(byte[] bytes)

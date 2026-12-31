@@ -22,7 +22,20 @@ internal static class ConversationPoseTests
         var maximal = pose.Clone();
         foreach (var actor in maximal.Actors) actor.ActionName = "act_" + new string('a', 124);
         Check(CoopCampaignMapConversationPoseCodec.TrySerialize(maximal, out var maximum) &&
-            maximum.Length == 473 && maximum.Length <= 512, "map pose maximum still fits original bounded message");
+            maximum.Length == 473 + 6 * maximal.Actors.Count && maximum.Length <= 512,
+            "map pose maximum without faces still fits original bounded message");
+        var faced = pose.Clone();
+        faced.Actors[0].FaceAnimation = "convo_mocking_aristocratic"; faced.Actors[0].FaceRevision = 7;
+        Check(CoopCampaignMapConversationPoseCodec.TrySerialize(faced, out var facedBytes) &&
+            CoopCampaignMapConversationPoseCodec.TryDeserialize(facedBytes, out var facedBack) &&
+            facedBack.Actors[0].FaceAnimation == "convo_mocking_aristocratic" && !facedBack.Actors[0].FaceLoop &&
+            facedBack.Actors[0].FaceRevision == 7 && facedBack.Actors[1].FaceAnimation.Length == 0 &&
+            CoopCampaignMapConversationPoseCodec.Matches(facedBack, conversation), "reaction face round trip");
+        Check(CoopCampaignMapConversationPoseCodec.IsFace(string.Empty) && CoopCampaignMapConversationPoseCodec.IsFace("idle_angry_2") &&
+            !CoopCampaignMapConversationPoseCodec.IsFace(null) && !CoopCampaignMapConversationPoseCodec.IsFace("Idle_angry") &&
+            !CoopCampaignMapConversationPoseCodec.IsFace("idle angry") && !CoopCampaignMapConversationPoseCodec.IsFace("../idle") &&
+            !CoopCampaignMapConversationPoseCodec.IsFace(new string('a', CoopCampaignMapConversationPoseCodec.MaxFaceCharacters + 1)),
+            "face identifier alphabet and length");
         var invalid = new List<Action<CoopCampaignMapConversationPose>>
         {
             p => p.ConversationRevision = -1, p => p.Sequence = -1,
@@ -36,7 +49,9 @@ internal static class ConversationPoseTests
             p => p.Actors[0].Progress = -0.01f, p => p.Actors[0].Progress = 1.01f,
             p => p.Actors[0].Speed = float.NaN, p => p.Actors[0].Speed = float.NegativeInfinity,
             p => p.Actors[0].Speed = -1, p => p.Actors[0].Speed = 11,
-            p => p.Actors[0].LookDirection = new[] { 0f, 1f, 0f }
+            p => p.Actors[0].LookDirection = new[] { 0f, 1f, 0f },
+            p => p.Actors[0].FaceAnimation = null, p => p.Actors[0].FaceAnimation = "convo angry",
+            p => p.Actors[0].FaceAnimation = new string('a', CoopCampaignMapConversationPoseCodec.MaxFaceCharacters + 1)
         };
         foreach (var mutate in invalid)
         {
@@ -201,6 +216,21 @@ internal static class ConversationPoseTests
         string screen = File.ReadAllText(Path.Combine(root, "UI", "CoopCampaignMapConversationView.cs"));
         Check(capture.Contains("skeleton.GetActionAtChannel(0)") && capture.Contains("skeleton.GetAnimationParameterAtChannel(0)") &&
             capture.Contains("skeleton.GetAnimationSpeedAtChannel(0)") && !capture.Contains("skeleton.Set"), "host reads live body channel only");
+        // Faces: a skeleton has no getter for its facial animation, so the host
+        // derives it as the stock conversation does and the guest applies it once
+        // per started animation. Before this every guest face stayed neutral.
+        string face = File.ReadAllText(Path.Combine(root, "Campaign", "CoopCampaignMapConversationFaceCapture.cs"));
+        string mission = File.ReadAllText(Path.Combine(root, "Campaign", "CoopCampaignMapMissionConversationVisualCapture.cs"));
+        Check(face.Contains("MBTextManager.GetConversationAnimations(") && face.Contains("CharacterHelper.GetDefaultFaceIdle(") &&
+            face.Contains("CoopCampaignMapConversationPoseCodec.IsFace(") && !face.Contains("SetFacialAnimation") &&
+            !face.Contains("SetAgentFacialAnimation"), "host derives faces from the dialogue line without touching its own actors");
+        Check(capture.Contains("CoopCampaignMapConversationFaceCapture.Fill(actorPose, actor,") &&
+            capture.Contains("partner && partnerSpeaks, line);") &&
+            mission.Contains("CoopCampaignMapConversationFaceCapture.Fill(actorPose, actor, actor.Character, converses,") &&
+            mission.Contains("ReferenceEquals(manager?.SpeakerAgent, actor), line);"), "both host captures attach the face of the line's speaker");
+        Check(view.Contains("if (motion.FaceAnimation.Length != 0 && _poseFaces[i] != motion.FaceRevision)") &&
+            view.Contains("skeletons[i].SetFacialAnimation(Agent.FacialAnimChannel.Mid, motion.FaceAnimation, false, motion.FaceLoop);") &&
+            view.Contains("_poseFaces.Clear();"), "guest starts a face once per revision and forgets it with the scene");
         string send = controller.Substring(controller.IndexOf("private void BroadcastConversationPose(", StringComparison.Ordinal));
         send = send.Substring(0, send.IndexOf("private static void TickClientCatalogTransport", StringComparison.Ordinal));
         Check(send.Contains("_conversationSends.ContainsKey(peer.Index)") && !send.Contains("_conversationSends.Clear") &&

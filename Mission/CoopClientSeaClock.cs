@@ -40,20 +40,21 @@ namespace CoopSpectator.MissionBehaviors
     internal static class CoopClientSeaClock
     {
         private const string Library = "TaleWorlds.Native.dll";
-        private const string KnownLibrarySha256 = "27DF81F6A94555BED79D9BD9A61BF523B64066E5FDB0DD9AC69D9EDED20BBC26";
+        private const string KnownLibrarySha256 = "8B7F22407FA3456BA11F5C5208792D953E10E88E83FBF1A9369A87FBDD96956E";
 
-        // movsxd rax, [rbx+0x6064]; lea rbp, [rip+0xBEDFFE]; xorps xmm1, xmm1; cvtsi2ss xmm1, [rbp+rax*8]
-        private const int StepCodeRva = 0x1BDDEC;
+        // Game 1.5.8 (the function sits 0x3E0 higher than in 1.5.7; the table did not move).
+        // movsxd rax, [rbx+0x6064]; lea rbp, [rip+0xBEDC1E]; xorps xmm1, xmm1; cvtsi2ss xmm1, [rbp+rax*8]
+        private const int StepCodeRva = 0x1BE1CC;
         private static readonly byte[] StepCode =
         {
-            0x48, 0x63, 0x83, 0x64, 0x60, 0x00, 0x00, 0x48, 0x8D, 0x2D, 0xFE, 0xDF, 0xBE, 0x00,
+            0x48, 0x63, 0x83, 0x64, 0x60, 0x00, 0x00, 0x48, 0x8D, 0x2D, 0x1E, 0xDC, 0xBE, 0x00,
             0x0F, 0x57, 0xC9, 0xF3, 0x48, 0x0F, 0x2A, 0x4C, 0xC5, 0x00
         };
 
         // The load's four displacement bytes, the address they count from, and the table.
-        private const int DisplacementRva = 0x1BDDF6;
-        private const int AfterLoadRva = 0x1BDDFA;
-        private const int OriginalDisplacement = 0x00BEDFFE;
+        private const int DisplacementRva = 0x1BE1D6;
+        private const int AfterLoadRva = 0x1BE1DA;
+        private const int OriginalDisplacement = 0x00BEDC1E;
         private const int TimerTableRva = 0xDABDF8;
         private const double TicksPerSecond = 100000.0;
 

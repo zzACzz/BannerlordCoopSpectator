@@ -76,9 +76,13 @@ namespace CoopSpectator.DedicatedServer
             agent.SetIsAIPaused(!_battleStarted);
         }
 
+        // Any player may take any free fighter, the host's hero included, as in a
+        // land battle. Nothing else here assumes that the host plays the hero:
+        // the end conditions follow the host's own fighter (CanonicalEndAgent),
+        // deployment sets a controller by the fighter's peer, the right to give
+        // orders comes from the fighter's entry, and only the host starts the battle.
         private bool CanSelectCrew(NetworkCommunicator peer, Agent agent, CoopOpenSeaDuelCrew crew) =>
-            agent.IsActive() && agent.IsAIControlled && agent.MissionPeer == null && !_offFleetCrew.Contains(agent) &&
-            (!crew.Entry.IsPlayerCharacter || IsHost(peer));
+            agent.IsActive() && agent.IsAIControlled && agent.MissionPeer == null && !_offFleetCrew.Contains(agent);
 
         private bool SelectionReady(NetworkCommunicator peer, NavalPeerState state, bool transportReady) =>
             transportReady && _crewSpawned && Failure == null && !_resultPublished &&

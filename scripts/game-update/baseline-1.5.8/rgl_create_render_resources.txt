@@ -1,0 +1,1955 @@
+# ?create_render_resources@rglWater_renderer@@QEAAXXZ 0x3b5f60 end 0x3b8476
+03b5f60  mov     rax, rsp
+03b5f63  mov     qword ptr [rax + 0x10], rbx
+03b5f67  mov     qword ptr [rax + 0x18], rsi
+03b5f6b  mov     qword ptr [rax + 0x20], rdi
+03b5f6f  push    rbp
+03b5f70  push    r12
+03b5f72  push    r13
+03b5f74  push    r14
+03b5f76  push    r15
+03b5f78  lea     rbp, [rax - 0x938]
+03b5f7f  sub     rsp, 0xa10
+03b5f86  movaps  xmmword ptr [rax - 0x38], xmm6
+03b5f8a  movaps  xmmword ptr [rax - 0x48], xmm7
+03b5f8e  movaps  xmmword ptr [rax - 0x58], xmm8
+03b5f93  movaps  xmmword ptr [rax - 0x68], xmm9
+03b5f98  movaps  xmmword ptr [rax - 0x78], xmm10
+03b5f9d  movaps  xmmword ptr [rax - 0x88], xmm11
+03b5fa5  movaps  xmmword ptr [rax - 0x98], xmm12
+03b5fad  movaps  xmmword ptr [rax - 0xa8], xmm13
+03b5fb5  movaps  xmmword ptr [rax - 0xb8], xmm14
+03b5fbd  movaps  xmmword ptr [rax - 0xc8], xmm15
+03b5fc5  mov     rax, qword ptr [rip + 0x3d9eb4]
+03b5fcc  xor     rax, rsp
+03b5fcf  mov     qword ptr [rbp + 0x860], rax
+03b5fd6  mov     rdi, rcx
+03b5fd9  xor     r13d, r13d
+03b5fdc  mov     dword ptr [rbp - 0x28], r13d
+03b5fe0  mov     dword ptr [rsp + 0x70], r13d
+03b5fe5  mov     rax, qword ptr [rip + 0x3f9de4]
+03b5fec  mov     rcx, qword ptr [rax]
+03b5fef  lea     r15, [rip + 0x1bc9ea]
+03b5ff6  lea     r12, [rip + 0x22a2ab]
+03b5ffd  cmp     byte ptr [rcx + 0x93c], r13b
+03b6004  je      0x1803b7b6e ; rva 0x3b7b6e
+03b600a  mov     byte ptr [rdi + 0x668], 1
+03b6011  movzx   eax, byte ptr [rdi + 0x810698]
+03b6018  mov     byte ptr [rbp - 0x80], al
+03b601b  mov     byte ptr [rdi + 0x110], al
+03b6021  mov     ecx, 0x200
+03b6026  mov     r12d, 0x100
+03b602c  test    al, al
+03b602e  cmovne  r12d, ecx
+03b6032  mov     dword ptr [rsp + 0x78], r12d
+03b6037  mov     eax, r12d
+03b603a  imul    eax, r12d
+03b603e  mov     ebx, eax
+03b6040  mov     qword ptr [rbp - 0x30], rbx
+03b6044  mov     r15d, eax
+03b6047  shl     r15, 2
+03b604b  lea     r13, [rdi + 0x650]
+03b6052  mov     r8b, 3
+03b6055  mov     rdx, r15
+03b6058  mov     rcx, qword ptr [rip + 0x1b6499]
+03b605f  mov     rcx, qword ptr [rcx]
+03b6062  call    qword ptr [rip + 0x1b6438]
+03b6068  mov     qword ptr [r13], rax
+03b606c  mov     r8d, ebx
+03b606f  lea     rdx, [rbp - 0x78]
+03b6073  call    0x1800bd130 ; rva 0xbd130
+03b6078  nop     
+03b6079  mov     rax, qword ptr [rbp - 0x78]
+03b607d  mov     rbx, qword ptr [rax + 0x10]
+03b6081  xor     r14d, r14d
+03b6084  cmp     dword ptr [rip + 0x3d9ddd], 2
+03b608b  jl      0x1803b622e ; rva 0x3b622e
+03b6091  mov     rax, qword ptr [r13]
+03b6095  lea     rcx, [rax - 4]
+03b6099  add     rcx, r15
+03b609c  lea     rdx, [rbx - 4]
+03b60a0  add     rdx, r15
+03b60a3  cmp     rax, rdx
+03b60a6  ja      0x1803b60b1 ; rva 0x3b60b1
+03b60a8  cmp     rcx, rbx
+03b60ab  jae     0x1803b622e ; rva 0x3b622e
+03b60b1  cmp     rax, r13
+03b60b4  ja      0x1803b60bf ; rva 0x3b60bf
+03b60b6  cmp     rcx, r13
+03b60b9  jae     0x1803b622e ; rva 0x3b622e
+03b60bf  cmp     rbx, r13
+03b60c2  ja      0x1803b60cd ; rva 0x3b60cd
+03b60c4  cmp     rdx, r13
+03b60c7  jae     0x1803b622e ; rva 0x3b622e
+03b60cd  movdqa  xmm8, xmmword ptr [rip + 0x26484a]
+03b60d6  movdqa  xmm9, xmmword ptr [rip + 0x2648c1]
+03b60df  movdqa  xmm10, xmmword ptr [rip + 0x264988]
+03b60e8  movdqa  xmm11, xmmword ptr [rip + 0x264c3f]
+03b60f1  movdqa  xmm12, xmmword ptr [rip + 0x264856]
+03b60fa  movdqa  xmm13, xmmword ptr [rip + 0x26497d]
+03b6103  movdqa  xmm14, xmmword ptr [rip + 0x264864]
+03b610c  movdqa  xmm15, xmmword ptr [rip + 0x26498b]
+03b6115  xor     esi, esi
+03b6117  mov     r15, qword ptr [rbp - 0x30]
+03b611b  mov     r13, rax
+03b611e  nop     
+03b6120  movd    xmm2, r14d
+03b6125  pshufd  xmm2, xmm2, 0
+03b612a  paddd   xmm2, xmmword ptr [rip + 0x26477e]
+03b6132  movdqa  xmm1, xmm9
+03b6137  xorps   xmm1, xmm2
+03b613a  psrld   xmm1, 0x10
+03b613f  xorps   xmm1, xmm2
+03b6142  pmulld  xmm1, xmm8
+03b6148  movdqa  xmm0, xmm1
+03b614c  psrld   xmm0, 4
+03b6151  xorps   xmm0, xmm1
+03b6154  pmulld  xmm0, xmm10
+03b615a  movdqa  xmm3, xmm0
+03b615e  psrld   xmm3, 0xf
+03b6163  xorps   xmm3, xmm0
+03b6166  movdqa  xmm0, xmm14
+03b616b  paddd   xmm0, xmm2
+03b616f  movdqa  xmm1, xmm9
+03b6174  xorps   xmm1, xmm0
+03b6177  psrld   xmm1, 0x10
+03b617c  xorps   xmm1, xmm0
+03b617f  pmulld  xmm1, xmm8
+03b6185  movdqa  xmm0, xmm1
+03b6189  psrld   xmm0, 4
+03b618e  xorps   xmm0, xmm1
+03b6191  pmulld  xmm0, xmm10
+03b6197  movdqa  xmm7, xmm0
+03b619b  psrld   xmm7, 0xf
+03b61a0  xorps   xmm7, xmm0
+03b61a3  movdqa  xmm0, xmm3
+03b61a7  psrld   xmm0, 8
+03b61ac  cvtdq2ps xmm1, xmm0
+03b61af  mulps   xmm1, xmm11
+03b61b3  movdqa  xmm0, xmm12
+03b61b8  andps   xmm0, xmm3
+03b61bb  cvtdq2ps xmm0, xmm0
+03b61be  addps   xmm1, xmm0
+03b61c1  mulps   xmm1, xmm13
+03b61c5  movaps  xmm0, xmm15
+03b61c9  maxps   xmm0, xmm1
+03b61cc  call    0x18052ae40 ; rva 0x52ae40
+03b61d1  mulps   xmm0, xmmword ptr [rip + 0x264de8]
+03b61d8  sqrtps  xmm6, xmm0
+03b61db  movdqa  xmm0, xmm7
+03b61df  psrld   xmm0, 8
+03b61e4  cvtdq2ps xmm0, xmm0
+03b61e7  mulps   xmm0, xmm11
+03b61eb  movdqa  xmm1, xmm12
+03b61f0  andps   xmm1, xmm7
+03b61f3  cvtdq2ps xmm1, xmm1
+03b61f6  addps   xmm0, xmm1
+03b61f9  mulps   xmm0, xmmword ptr [rip + 0x264890]
+03b6200  call    0x18052ae20 ; rva 0x52ae20
+03b6205  mulps   xmm6, xmm0
+03b6208  mulps   xmm6, xmmword ptr [rip + 0x264971]
+03b620f  movups  xmmword ptr [rsi + r13], xmm6
+03b6214  movups  xmmword ptr [rsi + rbx], xmm6
+03b6218  add     r14d, 4
+03b621c  add     rsi, 0x10
+03b6220  cmp     r14d, r15d
+03b6223  jl      0x1803b6120 ; rva 0x3b6120
+03b6229  jmp     0x1803b6328 ; rva 0x3b6328
+03b622e  mov     r15d, r14d
+03b6231  shl     r15, 2
+03b6235  movss   xmm7, dword ptr [rip + 0x263bfb]
+03b623d  movss   xmm8, dword ptr [rip + 0x263c32]
+03b6246  movss   xmm9, dword ptr [rip + 0x264471]
+03b624f  movss   xmm10, dword ptr [rip + 0x263bf0]
+03b6258  movss   xmm11, dword ptr [rip + 0x263ee3]
+03b6261  mov     rsi, rbx
+03b6264  mov     r12, qword ptr [rbp - 0x30]
+03b6268  nop     dword ptr [rax + rax]
+03b6270  mov     eax, r14d
+03b6273  xor     eax, 0x3d0000
+03b6278  shr     eax, 0x10
+03b627b  xor     eax, r14d
+03b627e  lea     eax, [rax + rax*8]
+03b6281  mov     ecx, eax
+03b6283  shr     ecx, 4
+03b6286  xor     ecx, eax
+03b6288  imul    edx, ecx, 0x27d4eb2d
+03b628e  lea     eax, [r14 + 0x20000]
+03b6295  mov     ecx, eax
+03b6297  xor     ecx, 0x3d0000
+03b629d  shr     ecx, 0x10
+03b62a0  xor     ecx, eax
+03b62a2  lea     eax, [rcx + rcx*8]
+03b62a5  mov     ecx, eax
+03b62a7  shr     ecx, 4
+03b62aa  xor     ecx, eax
+03b62ac  imul    ebx, ecx, 0x27d4eb2d
+03b62b2  mov     eax, edx
+03b62b4  shr     eax, 0xf
+03b62b7  xor     eax, edx
+03b62b9  xorps   xmm0, xmm0
+03b62bc  cvtsi2ss xmm0, rax
+03b62c1  mulss   xmm0, xmm7
+03b62c5  maxss   xmm0, xmm8
+03b62ca  call    0x18052ce0c ; rva 0x52ce0c
+03b62cf  mulss   xmm0, xmm9
+03b62d4  xorps   xmm6, xmm6
+03b62d7  sqrtss  xmm6, xmm0
+03b62db  mov     eax, ebx
+03b62dd  shr     eax, 0xf
+03b62e0  xor     eax, ebx
+03b62e2  xorps   xmm0, xmm0
+03b62e5  cvtsi2ss xmm0, rax
+03b62ea  mulss   xmm0, xmm10
+03b62ef  call    0x18052acd2 ; rva 0x52acd2
+03b62f4  mulss   xmm6, xmm0
+03b62f8  mulss   xmm6, xmm11
+03b62fd  mov     rax, qword ptr [r13]
+03b6301  movss   dword ptr [r15 + rax], xmm6
+03b6307  mov     rax, qword ptr [r13]
+03b630b  mov     ecx, dword ptr [r15 + rax]
+03b630f  mov     dword ptr [r15 + rsi], ecx
+03b6313  inc     r14d
+03b6316  lea     r15, [r15 + 4]
+03b631a  cmp     r14d, r12d
+03b631d  jl      0x1803b6270 ; rva 0x3b6270
+03b6323  mov     r12d, dword ptr [rsp + 0x78]
+03b6328  mov     esi, dword ptr [rbp - 0x28]
+03b632b  mov     rcx, rdi
+03b632e  call    0x1803b8480 ; ?fetch_effects@rglWater_renderer@@QEAAXXZ
+03b6333  mov     rbx, qword ptr [rbp - 0x78]
+03b6337  mov     rax, qword ptr [rip + 0x1b614a]
+03b633e  mov     qword ptr [rbp + 0xb0], rax
+03b6345  xor     r13d, r13d
+03b6348  mov     qword ptr [rbp + 0xb8], r13
+03b634f  mov     dword ptr [rbp + 0xc0], r13d
+03b6356  lea     r14, [rip + 0x2293e3]
+03b635d  mov     qword ptr [rbp + 0xb0], r14
+03b6364  lea     rax, [rbp + 0xc8]
+03b636b  mov     qword ptr [rbp + 0xb8], rax
+03b6372  mov     dword ptr [rbp + 0xc0], r13d
+03b6379  mov     byte ptr [rbp + 0xc8], r13b
+03b6380  mov     dword ptr [rbp + 0xc0], 0xf
+03b638a  lea     r8, [rip + 0x24d19f]
+03b6391  mov     edx, 0x40
+03b6396  lea     rcx, [rbp + 0xc8]
+03b639d  call    qword ptr [rip + 0x1b75f5]
+03b63a3  nop     
+03b63a4  mov     eax, r12d
+03b63a7  imul    eax, r12d
+03b63ab  mov     dword ptr [rsp + 0x58], 1
+03b63b3  mov     byte ptr [rsp + 0x50], r13b
+03b63b8  mov     qword ptr [rsp + 0x48], rbx
+03b63bd  mov     dword ptr [rsp + 0x40], eax
+03b63c1  mov     dword ptr [rsp + 0x38], 4
+03b63c9  mov     dword ptr [rsp + 0x30], 0x20
+03b63d1  mov     dword ptr [rsp + 0x28], r13d
+03b63d6  mov     dword ptr [rsp + 0x20], 0x21
+03b63de  lea     r9, [rbp + 0xb0]
+03b63e5  mov     r8d, dword ptr [rdi + 0x648]
+03b63ec  lea     rdx, [rsp + 0x68]
+03b63f1  mov     rcx, qword ptr [rip + 0x3ee008]
+03b63f8  call    0x1802ddf20 ; ?get_free_gpu_buffer@rglResource_manager@@QEAA?AV?$rglIntrus
+03b63fd  nop     
+03b63fe  mov     rdx, qword ptr [rax]
+03b6401  mov     qword ptr [rsp + 0x60], rdx
+03b6406  mov     qword ptr [rax], r13
+03b6409  mov     rcx, qword ptr [rdi + 0x78]
+03b640d  mov     qword ptr [rsp + 0x60], rcx
+03b6412  mov     qword ptr [rdi + 0x78], rdx
+03b6416  test    rcx, rcx
+03b6419  je      0x1803b6422 ; rva 0x3b6422
+03b641b  mov     rax, qword ptr [rcx]
+03b641e  call    qword ptr [rax + 0x38]
+03b6421  nop     
+03b6422  mov     rcx, qword ptr [rsp + 0x68]
+03b6427  test    rcx, rcx
+03b642a  je      0x1803b6433 ; rva 0x3b6433
+03b642c  mov     rax, qword ptr [rcx]
+03b642f  call    qword ptr [rax + 0x38]
+03b6432  nop     
+03b6433  mov     rax, qword ptr [rip + 0x1b604e]
+03b643a  mov     qword ptr [rbp + 0xb0], rax
+03b6441  mov     qword ptr [rbp + 0x150], rax
+03b6448  mov     qword ptr [rbp + 0x158], r13
+03b644f  mov     dword ptr [rbp + 0x160], r13d
+03b6456  mov     qword ptr [rbp + 0x150], r14
+03b645d  lea     rax, [rbp + 0x168]
+03b6464  mov     qword ptr [rbp + 0x158], rax
+03b646b  mov     dword ptr [rbp + 0x160], r13d
+03b6472  mov     byte ptr [rbp + 0x168], 0
+03b6479  mov     dword ptr [rbp + 0x160], 9
+03b6483  lea     r8, [rip + 0x24d096]
+03b648a  mov     edx, 0x40
+03b648f  lea     rcx, [rbp + 0x168]
+03b6496  call    qword ptr [rip + 0x1b74fc]
+03b649c  nop     
+03b649d  mov     eax, r12d
+03b64a0  imul    eax, r12d
+03b64a4  lea     ebx, [rax + rax*2]
+03b64a7  mov     dword ptr [rsp + 0x58], 1
+03b64af  mov     byte ptr [rsp + 0x50], 0
+03b64b4  mov     qword ptr [rsp + 0x48], r13
+03b64b9  mov     dword ptr [rsp + 0x40], ebx
+03b64bd  mov     dword ptr [rsp + 0x38], 4
+03b64c5  mov     dword ptr [rsp + 0x30], 4
+03b64cd  mov     dword ptr [rsp + 0x28], r13d
+03b64d2  mov     dword ptr [rsp + 0x20], 5
+03b64da  lea     r9, [rbp + 0x150]
+03b64e1  mov     r8d, dword ptr [rdi + 0x648]
+03b64e8  lea     rdx, [rsp + 0x68]
+03b64ed  mov     rcx, qword ptr [rip + 0x3edf0c]
+03b64f4  call    0x1802ddf20 ; ?get_free_gpu_buffer@rglResource_manager@@QEAA?AV?$rglIntrus
+03b64f9  nop     
+03b64fa  mov     rdx, qword ptr [rax]
+03b64fd  mov     qword ptr [rsp + 0x60], rdx
+03b6502  mov     qword ptr [rax], r13
+03b6505  mov     rcx, qword ptr [rdi + 0x80]
+03b650c  mov     qword ptr [rsp + 0x60], rcx
+03b6511  mov     qword ptr [rdi + 0x80], rdx
+03b6518  test    rcx, rcx
+03b651b  je      0x1803b6524 ; rva 0x3b6524
+03b651d  mov     rax, qword ptr [rcx]
+03b6520  call    qword ptr [rax + 0x38]
+03b6523  nop     
+03b6524  mov     rcx, qword ptr [rsp + 0x68]
+03b6529  test    rcx, rcx
+03b652c  je      0x1803b6535 ; rva 0x3b6535
+03b652e  mov     rax, qword ptr [rcx]
+03b6531  call    qword ptr [rax + 0x38]
+03b6534  nop     
+03b6535  mov     rax, qword ptr [rip + 0x1b5f4c]
+03b653c  mov     qword ptr [rbp + 0x150], rax
+03b6543  mov     qword ptr [rbp + 0xb0], rax
+03b654a  mov     qword ptr [rbp + 0xb8], r13
+03b6551  mov     dword ptr [rbp + 0xc0], r13d
+03b6558  mov     qword ptr [rbp + 0xb0], r14
+03b655f  lea     rax, [rbp + 0xc8]
+03b6566  mov     qword ptr [rbp + 0xb8], rax
+03b656d  mov     dword ptr [rbp + 0xc0], r13d
+03b6574  mov     byte ptr [rbp + 0xc8], 0
+03b657b  mov     dword ptr [rbp + 0xc0], 0xc
+03b6585  lea     r8, [rip + 0x24cf84]
+03b658c  mov     edx, 0x40
+03b6591  lea     rcx, [rbp + 0xc8]
+03b6598  call    qword ptr [rip + 0x1b73fa]
+03b659e  nop     
+03b659f  mov     dword ptr [rsp + 0x58], 1
+03b65a7  mov     byte ptr [rsp + 0x50], 0
+03b65ac  mov     qword ptr [rsp + 0x48], r13
+03b65b1  mov     dword ptr [rsp + 0x40], ebx
+03b65b5  mov     dword ptr [rsp + 0x38], 4
+03b65bd  mov     dword ptr [rsp + 0x30], 0x20
+03b65c5  mov     dword ptr [rsp + 0x28], r13d
+03b65ca  mov     dword ptr [rsp + 0x20], 5
+03b65d2  lea     r9, [rbp + 0xb0]
+03b65d9  mov     r8d, dword ptr [rdi + 0x648]
+03b65e0  lea     rdx, [rsp + 0x68]
+03b65e5  mov     rcx, qword ptr [rip + 0x3ede14]
+03b65ec  call    0x1802ddf20 ; ?get_free_gpu_buffer@rglResource_manager@@QEAA?AV?$rglIntrus
+03b65f1  nop     
+03b65f2  mov     rdx, qword ptr [rax]
+03b65f5  mov     qword ptr [rsp + 0x60], rdx
+03b65fa  mov     qword ptr [rax], r13
+03b65fd  mov     rcx, qword ptr [rdi + 0x88]
+03b6604  mov     qword ptr [rsp + 0x60], rcx
+03b6609  mov     qword ptr [rdi + 0x88], rdx
+03b6610  test    rcx, rcx
+03b6613  je      0x1803b661c ; rva 0x3b661c
+03b6615  mov     rax, qword ptr [rcx]
+03b6618  call    qword ptr [rax + 0x38]
+03b661b  nop     
+03b661c  mov     rcx, qword ptr [rsp + 0x68]
+03b6621  test    rcx, rcx
+03b6624  je      0x1803b662d ; rva 0x3b662d
+03b6626  mov     rax, qword ptr [rcx]
+03b6629  call    qword ptr [rax + 0x38]
+03b662c  nop     
+03b662d  mov     rax, qword ptr [rip + 0x1b5e54]
+03b6634  mov     qword ptr [rbp + 0xb0], rax
+03b663b  mov     qword ptr [rbp + 0x150], rax
+03b6642  mov     qword ptr [rbp + 0x158], r13
+03b6649  mov     dword ptr [rbp + 0x160], r13d
+03b6650  mov     qword ptr [rbp + 0x150], r14
+03b6657  lea     rax, [rbp + 0x168]
+03b665e  mov     qword ptr [rbp + 0x158], rax
+03b6665  mov     dword ptr [rbp + 0x160], r13d
+03b666c  mov     byte ptr [rbp + 0x168], 0
+03b6673  mov     dword ptr [rbp + 0x160], 9
+03b667d  lea     r8, [rip + 0x24cf24]
+03b6684  mov     edx, 0x40
+03b6689  lea     rcx, [rbp + 0x168]
+03b6690  call    qword ptr [rip + 0x1b7302]
+03b6696  nop     
+03b6697  mov     eax, r12d
+03b669a  imul    eax, r12d
+03b669e  lea     ebx, [rax + rax*2]
+03b66a1  add     ebx, ebx
+03b66a3  mov     dword ptr [rsp + 0x58], 1
+03b66ab  mov     byte ptr [rsp + 0x50], 0
+03b66b0  mov     qword ptr [rsp + 0x48], r13
+03b66b5  mov     dword ptr [rsp + 0x40], ebx
+03b66b9  mov     dword ptr [rsp + 0x38], 4
+03b66c1  mov     dword ptr [rsp + 0x30], 4
+03b66c9  mov     dword ptr [rsp + 0x28], r13d
+03b66ce  mov     dword ptr [rsp + 0x20], 5
+03b66d6  lea     r9, [rbp + 0x150]
+03b66dd  mov     r8d, dword ptr [rdi + 0x648]
+03b66e4  lea     rdx, [rsp + 0x68]
+03b66e9  mov     rcx, qword ptr [rip + 0x3edd10]
+03b66f0  call    0x1802ddf20 ; ?get_free_gpu_buffer@rglResource_manager@@QEAA?AV?$rglIntrus
+03b66f5  nop     
+03b66f6  mov     rdx, qword ptr [rax]
+03b66f9  mov     qword ptr [rsp + 0x60], rdx
+03b66fe  mov     qword ptr [rax], r13
+03b6701  mov     rcx, qword ptr [rdi + 0x90]
+03b6708  mov     qword ptr [rsp + 0x60], rcx
+03b670d  mov     qword ptr [rdi + 0x90], rdx
+03b6714  test    rcx, rcx
+03b6717  je      0x1803b6720 ; rva 0x3b6720
+03b6719  mov     rax, qword ptr [rcx]
+03b671c  call    qword ptr [rax + 0x38]
+03b671f  nop     
+03b6720  mov     rcx, qword ptr [rsp + 0x68]
+03b6725  test    rcx, rcx
+03b6728  je      0x1803b6731 ; rva 0x3b6731
+03b672a  mov     rax, qword ptr [rcx]
+03b672d  call    qword ptr [rax + 0x38]
+03b6730  nop     
+03b6731  mov     rax, qword ptr [rip + 0x1b5d50]
+03b6738  mov     qword ptr [rbp + 0x150], rax
+03b673f  mov     qword ptr [rbp + 0xb0], rax
+03b6746  mov     qword ptr [rbp + 0xb8], r13
+03b674d  mov     dword ptr [rbp + 0xc0], r13d
+03b6754  mov     qword ptr [rbp + 0xb0], r14
+03b675b  lea     rax, [rbp + 0xc8]
+03b6762  mov     qword ptr [rbp + 0xb8], rax
+03b6769  mov     dword ptr [rbp + 0xc0], r13d
+03b6770  mov     byte ptr [rbp + 0xc8], 0
+03b6777  mov     dword ptr [rbp + 0xc0], 0x12
+03b6781  lea     r8, [rip + 0x24ce08]
+03b6788  mov     edx, 0x40
+03b678d  lea     rcx, [rbp + 0xc8]
+03b6794  call    qword ptr [rip + 0x1b71fe]
+03b679a  nop     
+03b679b  mov     dword ptr [rsp + 0x58], 1
+03b67a3  mov     byte ptr [rsp + 0x50], 0
+03b67a8  mov     qword ptr [rsp + 0x48], r13
+03b67ad  mov     dword ptr [rsp + 0x40], ebx
+03b67b1  mov     dword ptr [rsp + 0x38], 4
+03b67b9  mov     dword ptr [rsp + 0x30], 4
+03b67c1  mov     dword ptr [rsp + 0x28], r13d
+03b67c6  mov     dword ptr [rsp + 0x20], 5
+03b67ce  lea     r9, [rbp + 0xb0]
+03b67d5  mov     r8d, dword ptr [rdi + 0x648]
+03b67dc  lea     rdx, [rsp + 0x68]
+03b67e1  mov     rcx, qword ptr [rip + 0x3edc18]
+03b67e8  call    0x1802ddf20 ; ?get_free_gpu_buffer@rglResource_manager@@QEAA?AV?$rglIntrus
+03b67ed  nop     
+03b67ee  mov     rdx, qword ptr [rax]
+03b67f1  mov     qword ptr [rsp + 0x60], rdx
+03b67f6  mov     qword ptr [rax], r13
+03b67f9  mov     rcx, qword ptr [rdi + 0x98]
+03b6800  mov     qword ptr [rsp + 0x60], rcx
+03b6805  mov     qword ptr [rdi + 0x98], rdx
+03b680c  test    rcx, rcx
+03b680f  je      0x1803b6818 ; rva 0x3b6818
+03b6811  mov     rax, qword ptr [rcx]
+03b6814  call    qword ptr [rax + 0x38]
+03b6817  nop     
+03b6818  mov     rcx, qword ptr [rsp + 0x68]
+03b681d  test    rcx, rcx
+03b6820  je      0x1803b6829 ; rva 0x3b6829
+03b6822  mov     rax, qword ptr [rcx]
+03b6825  call    qword ptr [rax + 0x38]
+03b6828  nop     
+03b6829  mov     rax, qword ptr [rip + 0x1b5c58]
+03b6830  mov     qword ptr [rbp + 0xb0], rax
+03b6837  mov     qword ptr [rbp + 0x150], rax
+03b683e  mov     qword ptr [rbp + 0x158], r13
+03b6845  mov     dword ptr [rbp + 0x160], r13d
+03b684c  mov     qword ptr [rbp + 0x150], r14
+03b6853  lea     rax, [rbp + 0x168]
+03b685a  mov     qword ptr [rbp + 0x158], rax
+03b6861  mov     dword ptr [rbp + 0x160], r13d
+03b6868  mov     byte ptr [rbp + 0x168], 0
+03b686f  mov     dword ptr [rbp + 0x160], 0x16
+03b6879  lea     r8, [rip + 0x24ccf8]
+03b6880  mov     edx, 0x40
+03b6885  lea     rcx, [rbp + 0x168]
+03b688c  call    qword ptr [rip + 0x1b7106]
+03b6892  nop     
+03b6893  mov     eax, r12d
+03b6896  imul    eax, r12d
+03b689a  lea     ecx, [rax + rax*2]
+03b689d  add     ecx, ecx
+03b689f  mov     dword ptr [rsp + 0x58], 1
+03b68a7  mov     byte ptr [rsp + 0x50], 0
+03b68ac  mov     qword ptr [rsp + 0x48], r13
+03b68b1  mov     dword ptr [rsp + 0x40], ecx
+03b68b5  mov     dword ptr [rsp + 0x38], 4
+03b68bd  mov     dword ptr [rsp + 0x30], 4
+03b68c5  mov     dword ptr [rsp + 0x28], r13d
+03b68ca  mov     dword ptr [rsp + 0x20], 5
+03b68d2  lea     r9, [rbp + 0x150]
+03b68d9  mov     r8d, dword ptr [rdi + 0x648]
+03b68e0  lea     rdx, [rsp + 0x68]
+03b68e5  mov     rcx, qword ptr [rip + 0x3edb14]
+03b68ec  call    0x1802ddf20 ; ?get_free_gpu_buffer@rglResource_manager@@QEAA?AV?$rglIntrus
+03b68f1  nop     
+03b68f2  mov     rdx, qword ptr [rax]
+03b68f5  mov     qword ptr [rsp + 0x60], rdx
+03b68fa  mov     qword ptr [rax], r13
+03b68fd  mov     rcx, qword ptr [rdi + 0xa0]
+03b6904  mov     qword ptr [rsp + 0x60], rcx
+03b6909  mov     qword ptr [rdi + 0xa0], rdx
+03b6910  test    rcx, rcx
+03b6913  je      0x1803b691c ; rva 0x3b691c
+03b6915  mov     rax, qword ptr [rcx]
+03b6918  call    qword ptr [rax + 0x38]
+03b691b  nop     
+03b691c  mov     rcx, qword ptr [rsp + 0x68]
+03b6921  test    rcx, rcx
+03b6924  je      0x1803b692d ; rva 0x3b692d
+03b6926  mov     rax, qword ptr [rcx]
+03b6929  call    qword ptr [rax + 0x38]
+03b692c  nop     
+03b692d  mov     rax, qword ptr [rip + 0x1b5b54]
+03b6934  mov     qword ptr [rbp + 0x150], rax
+03b693b  mov     qword ptr [rbp + 0xb0], rax
+03b6942  mov     qword ptr [rbp + 0xb8], r13
+03b6949  mov     dword ptr [rbp + 0xc0], r13d
+03b6950  mov     qword ptr [rbp + 0xb0], r14
+03b6957  lea     rax, [rbp + 0xc8]
+03b695e  mov     qword ptr [rbp + 0xb8], rax
+03b6965  mov     dword ptr [rbp + 0xc0], r13d
+03b696c  mov     byte ptr [rbp + 0xc8], 0
+03b6973  mov     dword ptr [rbp + 0xc0], 0x11
+03b697d  lea     r8, [rip + 0x24cbdc]
+03b6984  mov     edx, 0x40
+03b6989  lea     rcx, [rbp + 0xc8]
+03b6990  call    qword ptr [rip + 0x1b7002]
+03b6996  nop     
+03b6997  mov     dword ptr [rsp + 0x58], 1
+03b699f  mov     byte ptr [rsp + 0x50], 0
+03b69a4  mov     qword ptr [rsp + 0x48], r13
+03b69a9  mov     dword ptr [rsp + 0x40], 1
+03b69b1  mov     dword ptr [rsp + 0x38], 0x70
+03b69b9  mov     dword ptr [rsp + 0x30], r13d
+03b69be  mov     dword ptr [rsp + 0x28], 3
+03b69c6  mov     dword ptr [rsp + 0x20], 0x220
+03b69ce  lea     r9, [rbp + 0xb0]
+03b69d5  mov     r8d, dword ptr [rdi + 0x648]
+03b69dc  lea     rdx, [rsp + 0x68]
+03b69e1  mov     rcx, qword ptr [rip + 0x3eda18]
+03b69e8  call    0x1802ddf20 ; ?get_free_gpu_buffer@rglResource_manager@@QEAA?AV?$rglIntrus
+03b69ed  nop     
+03b69ee  mov     rdx, qword ptr [rax]
+03b69f1  mov     qword ptr [rsp + 0x60], rdx
+03b69f6  mov     qword ptr [rax], r13
+03b69f9  mov     rcx, qword ptr [rdi + 0xa8]
+03b6a00  mov     qword ptr [rsp + 0x60], rcx
+03b6a05  mov     qword ptr [rdi + 0xa8], rdx
+03b6a0c  test    rcx, rcx
+03b6a0f  je      0x1803b6a18 ; rva 0x3b6a18
+03b6a11  mov     rax, qword ptr [rcx]
+03b6a14  call    qword ptr [rax + 0x38]
+03b6a17  nop     
+03b6a18  mov     rcx, qword ptr [rsp + 0x68]
+03b6a1d  test    rcx, rcx
+03b6a20  je      0x1803b6a29 ; rva 0x3b6a29
+03b6a22  mov     rax, qword ptr [rcx]
+03b6a25  call    qword ptr [rax + 0x38]
+03b6a28  nop     
+03b6a29  mov     rax, qword ptr [rip + 0x1b5a58]
+03b6a30  mov     qword ptr [rbp + 0xb0], rax
+03b6a37  mov     qword ptr [rbp + 0x150], rax
+03b6a3e  mov     qword ptr [rbp + 0x158], r13
+03b6a45  mov     dword ptr [rbp + 0x160], r13d
+03b6a4c  mov     qword ptr [rbp + 0x150], r14
+03b6a53  lea     rax, [rbp + 0x168]
+03b6a5a  mov     qword ptr [rbp + 0x158], rax
+03b6a61  mov     dword ptr [rbp + 0x160], r13d
+03b6a68  mov     byte ptr [rbp + 0x168], 0
+03b6a6f  mov     dword ptr [rbp + 0x160], 0xb
+03b6a79  lea     r8, [rip + 0x24cb80]
+03b6a80  mov     edx, 0x40
+03b6a85  lea     rcx, [rbp + 0x168]
+03b6a8c  call    qword ptr [rip + 0x1b6f06]
+03b6a92  nop     
+03b6a93  mov     dword ptr [rsp + 0x58], 1
+03b6a9b  mov     byte ptr [rsp + 0x50], 0
+03b6aa0  mov     qword ptr [rsp + 0x48], r13
+03b6aa5  mov     dword ptr [rsp + 0x40], 1
+03b6aad  mov     dword ptr [rsp + 0x38], 0x10
+03b6ab5  mov     dword ptr [rsp + 0x30], r13d
+03b6aba  mov     dword ptr [rsp + 0x28], 3
+03b6ac2  mov     dword ptr [rsp + 0x20], 0x220
+03b6aca  lea     r9, [rbp + 0x150]
+03b6ad1  mov     r8d, dword ptr [rdi + 0x648]
+03b6ad8  lea     rdx, [rsp + 0x68]
+03b6add  mov     rcx, qword ptr [rip + 0x3ed91c]
+03b6ae4  call    0x1802ddf20 ; ?get_free_gpu_buffer@rglResource_manager@@QEAA?AV?$rglIntrus
+03b6ae9  nop     
+03b6aea  mov     rdx, qword ptr [rax]
+03b6aed  mov     qword ptr [rsp + 0x60], rdx
+03b6af2  mov     qword ptr [rax], r13
+03b6af5  mov     rcx, qword ptr [rdi + 0xb0]
+03b6afc  mov     qword ptr [rsp + 0x60], rcx
+03b6b01  mov     qword ptr [rdi + 0xb0], rdx
+03b6b08  test    rcx, rcx
+03b6b0b  je      0x1803b6b14 ; rva 0x3b6b14
+03b6b0d  mov     rax, qword ptr [rcx]
+03b6b10  call    qword ptr [rax + 0x38]
+03b6b13  nop     
+03b6b14  mov     rcx, qword ptr [rsp + 0x68]
+03b6b19  test    rcx, rcx
+03b6b1c  je      0x1803b6b25 ; rva 0x3b6b25
+03b6b1e  mov     rax, qword ptr [rcx]
+03b6b21  call    qword ptr [rax + 0x38]
+03b6b24  nop     
+03b6b25  mov     rax, qword ptr [rip + 0x1b595c]
+03b6b2c  mov     qword ptr [rbp + 0x150], rax
+03b6b33  mov     qword ptr [rbp + 0x98], r13
+03b6b3a  mov     qword ptr [rbp + 0x70], r13
+03b6b3e  mov     dword ptr [rbp + 0x78], 1
+03b6b45  mov     dword ptr [rbp + 0x7c], 1
+03b6b4c  mov     qword ptr [rbp + 0x80], 1
+03b6b57  mov     qword ptr [rbp + 0x88], r13
+03b6b5e  mov     dword ptr [rbp + 0x90], r13d
+03b6b65  mov     dword ptr [rbp + 0x94], 1
+03b6b6f  mov     qword ptr [rsp + 0x60], r13
+03b6b74  mov     qword ptr [rsp + 0x60], r13
+03b6b79  mov     qword ptr [rbp + 0x98], r13
+03b6b80  mov     dword ptr [rbp + 0xa0], 0xffffffff
+03b6b8a  mov     byte ptr [rbp + 0xa4], 0
+03b6b91  mov     byte ptr [rbp + 0x97], 1
+03b6b98  mov     byte ptr [rbp + 0x94], 1
+03b6b9f  mov     dword ptr [rbp + 0x70], r12d
+03b6ba3  mov     dword ptr [rbp + 0x74], r12d
+03b6ba7  mov     dword ptr [rbp + 0x78], 1
+03b6bae  mov     dword ptr [rbp + 0x80], 1
+03b6bb8  mov     ebx, r13d
+03b6bbb  movzx   r15d, byte ptr [rbp - 0x80]
+03b6bc0  test    r15b, r15b
+03b6bc3  setne   bl
+03b6bc6  inc     ebx
+03b6bc8  mov     dword ptr [rbp + 0x7c], ebx
+03b6bcb  mov     dword ptr [rbp + 0x84], 0x1f
+03b6bd5  mov     eax, dword ptr [rdi + 0x648]
+03b6bdb  mov     dword ptr [rbp + 0xa0], eax
+03b6be1  mov     rax, qword ptr [rip + 0x1b58a0]
+03b6be8  mov     qword ptr [rbp], rax
+03b6bec  mov     qword ptr [rbp + 8], r13
+03b6bf0  mov     dword ptr [rbp + 0x10], r13d
+03b6bf4  lea     rax, [rip + 0x1bbde5]
+03b6bfb  mov     qword ptr [rbp], rax
+03b6bff  lea     rax, [rbp + 0x18]
+03b6c03  mov     qword ptr [rbp + 8], rax
+03b6c07  mov     dword ptr [rbp + 0x10], r13d
+03b6c0b  mov     byte ptr [rbp + 0x18], 0
+03b6c0f  mov     dword ptr [rbp + 0x10], 0x14
+03b6c16  lea     r8, [rip + 0x24c9cb]
+03b6c1d  mov     edx, 0x20
+03b6c22  lea     rcx, [rbp + 0x18]
+03b6c26  call    qword ptr [rip + 0x1b6d6c]
+03b6c2c  nop     
+03b6c2d  mov     rax, qword ptr [rip + 0x1b5854]
+03b6c34  mov     qword ptr [rbp + 0xb0], rax
+03b6c3b  mov     qword ptr [rbp + 0xb8], r13
+03b6c42  mov     dword ptr [rbp + 0xc0], r13d
+03b6c49  lea     rax, [rip + 0x229658]
+03b6c50  mov     qword ptr [rbp + 0xb0], rax
+03b6c57  lea     rax, [rbp + 0xc8]
+03b6c5e  mov     qword ptr [rbp + 0xb8], rax
+03b6c65  mov     dword ptr [rbp + 0xc0], r13d
+03b6c6c  mov     byte ptr [rbp + 0xc8], 0
+03b6c73  lea     rcx, [rbp]
+03b6c77  call    qword ptr [rip + 0x1b58f3]
+03b6c7d  test    rax, rax
+03b6c80  je      0x1803b6cab ; rva 0x3b6cab
+03b6c82  mov     eax, dword ptr [rbp + 0x10]
+03b6c85  mov     dword ptr [rbp + 0xc0], eax
+03b6c8b  lea     rcx, [rbp]
+03b6c8f  call    qword ptr [rip + 0x1b58db]
+03b6c95  mov     r8, rax
+03b6c98  mov     edx, 0x80
+03b6c9d  mov     rcx, qword ptr [rbp + 0xb8]
+03b6ca4  call    qword ptr [rip + 0x1b6cee]
+03b6caa  nop     
+03b6cab  mov     byte ptr [rsp + 0x20], 1
+03b6cb0  lea     r9, [rbp + 0x70]
+03b6cb4  lea     r8, [rbp + 0xb0]
+03b6cbb  lea     rdx, [rsp + 0x68]
+03b6cc0  mov     rcx, qword ptr [rip + 0x3ed739]
+03b6cc7  call    0x1802dfb80 ; ?get_free_data_texture@rglResource_manager@@QEAA?AV?$rglIntr
+03b6ccc  nop     
+03b6ccd  mov     rdx, qword ptr [rax]
+03b6cd0  mov     qword ptr [rsp + 0x60], rdx
+03b6cd5  mov     qword ptr [rax], r13
+03b6cd8  mov     rcx, qword ptr [rdi + 0xc0]
+03b6cdf  mov     qword ptr [rsp + 0x60], rcx
+03b6ce4  mov     qword ptr [rdi + 0xc0], rdx
+03b6ceb  test    rcx, rcx
+03b6cee  je      0x1803b6cf7 ; rva 0x3b6cf7
+03b6cf0  mov     rax, qword ptr [rcx]
+03b6cf3  call    qword ptr [rax + 0x38]
+03b6cf6  nop     
+03b6cf7  mov     rcx, qword ptr [rsp + 0x68]
+03b6cfc  test    rcx, rcx
+03b6cff  je      0x1803b6d08 ; rva 0x3b6d08
+03b6d01  mov     rax, qword ptr [rcx]
+03b6d04  call    qword ptr [rax + 0x38]
+03b6d07  nop     
+03b6d08  mov     rax, qword ptr [rip + 0x1b5779]
+03b6d0f  mov     qword ptr [rbp + 0xb0], rax
+03b6d16  mov     rax, qword ptr [rip + 0x1b576b]
+03b6d1d  mov     qword ptr [rbp], rax
+03b6d21  mov     rax, qword ptr [rdi + 0xc0]
+03b6d28  or      dword ptr [rax + 0x2d0], 0x20000000
+03b6d32  mov     dword ptr [rbp + 0x7c], 1
+03b6d39  mov     rax, qword ptr [rip + 0x1b5748]
+03b6d40  mov     qword ptr [rbp + 0x38], rax
+03b6d44  mov     qword ptr [rbp + 0x40], r13
+03b6d48  mov     dword ptr [rbp + 0x48], r13d
+03b6d4c  lea     rax, [rip + 0x1bbc8d]
+03b6d53  mov     qword ptr [rbp + 0x38], rax
+03b6d57  lea     rax, [rbp + 0x50]
+03b6d5b  mov     qword ptr [rbp + 0x40], rax
+03b6d5f  mov     dword ptr [rbp + 0x48], r13d
+03b6d63  mov     byte ptr [rbp + 0x50], 0
+03b6d67  mov     dword ptr [rbp + 0x48], 0x1f
+03b6d6e  lea     r8, [rip + 0x24c853]
+03b6d75  mov     edx, 0x20
+03b6d7a  lea     rcx, [rbp + 0x50]
+03b6d7e  call    qword ptr [rip + 0x1b6c14]
+03b6d84  nop     
+03b6d85  mov     rax, qword ptr [rip + 0x1b56fc]
+03b6d8c  mov     qword ptr [rbp + 0xb0], rax
+03b6d93  mov     qword ptr [rbp + 0xb8], r13
+03b6d9a  mov     dword ptr [rbp + 0xc0], r13d
+03b6da1  lea     rax, [rip + 0x229500]
+03b6da8  mov     qword ptr [rbp + 0xb0], rax
+03b6daf  lea     rax, [rbp + 0xc8]
+03b6db6  mov     qword ptr [rbp + 0xb8], rax
+03b6dbd  mov     dword ptr [rbp + 0xc0], r13d
+03b6dc4  mov     byte ptr [rbp + 0xc8], 0
+03b6dcb  lea     rcx, [rbp + 0x38]
+03b6dcf  call    qword ptr [rip + 0x1b579b]
+03b6dd5  test    rax, rax
+03b6dd8  je      0x1803b6e03 ; rva 0x3b6e03
+03b6dda  mov     eax, dword ptr [rbp + 0x48]
+03b6ddd  mov     dword ptr [rbp + 0xc0], eax
+03b6de3  lea     rcx, [rbp + 0x38]
+03b6de7  call    qword ptr [rip + 0x1b5783]
+03b6ded  mov     r8, rax
+03b6df0  mov     edx, 0x80
+03b6df5  mov     rcx, qword ptr [rbp + 0xb8]
+03b6dfc  call    qword ptr [rip + 0x1b6b96]
+03b6e02  nop     
+03b6e03  mov     byte ptr [rsp + 0x20], 1
+03b6e08  lea     r9, [rbp + 0x70]
+03b6e0c  lea     r8, [rbp + 0xb0]
+03b6e13  lea     rdx, [rsp + 0x68]
+03b6e18  mov     rcx, qword ptr [rip + 0x3ed5e1]
+03b6e1f  call    0x1802dfb80 ; ?get_free_data_texture@rglResource_manager@@QEAA?AV?$rglIntr
+03b6e24  nop     
+03b6e25  mov     rdx, qword ptr [rax]
+03b6e28  mov     qword ptr [rsp + 0x60], rdx
+03b6e2d  mov     qword ptr [rax], r13
+03b6e30  mov     rcx, qword ptr [rdi + 0xc8]
+03b6e37  mov     qword ptr [rsp + 0x60], rcx
+03b6e3c  mov     qword ptr [rdi + 0xc8], rdx
+03b6e43  test    rcx, rcx
+03b6e46  je      0x1803b6e4f ; rva 0x3b6e4f
+03b6e48  mov     rax, qword ptr [rcx]
+03b6e4b  call    qword ptr [rax + 0x38]
+03b6e4e  nop     
+03b6e4f  mov     rcx, qword ptr [rsp + 0x68]
+03b6e54  test    rcx, rcx
+03b6e57  je      0x1803b6e60 ; rva 0x3b6e60
+03b6e59  mov     rax, qword ptr [rcx]
+03b6e5c  call    qword ptr [rax + 0x38]
+03b6e5f  nop     
+03b6e60  mov     rax, qword ptr [rip + 0x1b5621]
+03b6e67  mov     qword ptr [rbp + 0xb0], rax
+03b6e6e  mov     rax, qword ptr [rip + 0x1b5613]
+03b6e75  mov     qword ptr [rbp + 0x38], rax
+03b6e79  mov     rax, qword ptr [rdi + 0xc8]
+03b6e80  or      dword ptr [rax + 0x2d0], 0x20000000
+03b6e8a  mov     qword ptr [rbp - 0x40], r13
+03b6e8e  mov     qword ptr [rbp - 0x68], r13
+03b6e92  mov     dword ptr [rbp - 0x60], 1
+03b6e99  mov     dword ptr [rbp - 0x5c], 1
+03b6ea0  mov     qword ptr [rbp - 0x58], 1
+03b6ea8  mov     qword ptr [rbp - 0x50], r13
+03b6eac  mov     dword ptr [rbp - 0x48], r13d
+03b6eb0  mov     dword ptr [rbp - 0x44], 1
+03b6eb7  mov     qword ptr [rsp + 0x60], r13
+03b6ebc  mov     qword ptr [rsp + 0x60], r13
+03b6ec1  mov     qword ptr [rbp - 0x40], r13
+03b6ec5  mov     dword ptr [rbp - 0x38], 0xffffffff
+03b6ecc  mov     byte ptr [rbp - 0x34], 0
+03b6ed0  mov     byte ptr [rbp - 0x41], 1
+03b6ed4  mov     byte ptr [rbp - 0x44], 1
+03b6ed8  mov     dword ptr [rbp - 0x68], r12d
+03b6edc  mov     dword ptr [rbp - 0x64], r12d
+03b6ee0  mov     dword ptr [rbp - 0x60], 1
+03b6ee7  mov     dword ptr [rbp - 0x5c], ebx
+03b6eea  mov     dword ptr [rbp - 0x58], 7
+03b6ef1  mov     dword ptr [rbp - 0x54], 4
+03b6ef8  mov     eax, dword ptr [rdi + 0x648]
+03b6efe  mov     dword ptr [rbp - 0x38], eax
+03b6f01  mov     rax, qword ptr [rip + 0x1b5580]
+03b6f08  mov     qword ptr [rbp], rax
+03b6f0c  mov     qword ptr [rbp + 8], r13
+03b6f10  mov     dword ptr [rbp + 0x10], r13d
+03b6f14  lea     rax, [rip + 0x1bbac5]
+03b6f1b  mov     qword ptr [rbp], rax
+03b6f1f  lea     rax, [rbp + 0x18]
+03b6f23  mov     qword ptr [rbp + 8], rax
+03b6f27  mov     dword ptr [rbp + 0x10], r13d
+03b6f2b  mov     byte ptr [rbp + 0x18], 0
+03b6f2f  mov     dword ptr [rbp + 0x10], 0xe
+03b6f36  lea     r8, [rip + 0x24c67b]
+03b6f3d  mov     edx, 0x20
+03b6f42  lea     rcx, [rbp + 0x18]
+03b6f46  call    qword ptr [rip + 0x1b6a4c]
+03b6f4c  nop     
+03b6f4d  mov     rax, qword ptr [rip + 0x1b5534]
+03b6f54  mov     qword ptr [rbp + 0xb0], rax
+03b6f5b  mov     qword ptr [rbp + 0xb8], r13
+03b6f62  mov     dword ptr [rbp + 0xc0], r13d
+03b6f69  lea     rax, [rip + 0x229338]
+03b6f70  mov     qword ptr [rbp + 0xb0], rax
+03b6f77  lea     rax, [rbp + 0xc8]
+03b6f7e  mov     qword ptr [rbp + 0xb8], rax
+03b6f85  mov     dword ptr [rbp + 0xc0], r13d
+03b6f8c  mov     byte ptr [rbp + 0xc8], 0
+03b6f93  lea     rcx, [rbp]
+03b6f97  call    qword ptr [rip + 0x1b55d3]
+03b6f9d  test    rax, rax
+03b6fa0  je      0x1803b6fcb ; rva 0x3b6fcb
+03b6fa2  mov     eax, dword ptr [rbp + 0x10]
+03b6fa5  mov     dword ptr [rbp + 0xc0], eax
+03b6fab  lea     rcx, [rbp]
+03b6faf  call    qword ptr [rip + 0x1b55bb]
+03b6fb5  mov     r8, rax
+03b6fb8  mov     edx, 0x80
+03b6fbd  mov     rcx, qword ptr [rbp + 0xb8]
+03b6fc4  call    qword ptr [rip + 0x1b69ce]
+03b6fca  nop     
+03b6fcb  mov     byte ptr [rsp + 0x20], 1
+03b6fd0  lea     r9, [rbp - 0x68]
+03b6fd4  lea     r8, [rbp + 0xb0]
+03b6fdb  lea     rdx, [rsp + 0x68]
+03b6fe0  mov     rcx, qword ptr [rip + 0x3ed419]
+03b6fe7  call    0x1802dfb80 ; ?get_free_data_texture@rglResource_manager@@QEAA?AV?$rglIntr
+03b6fec  nop     
+03b6fed  mov     rdx, qword ptr [rax]
+03b6ff0  mov     qword ptr [rsp + 0x60], rdx
+03b6ff5  mov     qword ptr [rax], r13
+03b6ff8  mov     rcx, qword ptr [rdi + 0xd0]
+03b6fff  mov     qword ptr [rsp + 0x60], rcx
+03b7004  mov     qword ptr [rdi + 0xd0], rdx
+03b700b  test    rcx, rcx
+03b700e  je      0x1803b7017 ; rva 0x3b7017
+03b7010  mov     rax, qword ptr [rcx]
+03b7013  call    qword ptr [rax + 0x38]
+03b7016  nop     
+03b7017  mov     rcx, qword ptr [rsp + 0x68]
+03b701c  test    rcx, rcx
+03b701f  je      0x1803b7028 ; rva 0x3b7028
+03b7021  mov     rax, qword ptr [rcx]
+03b7024  call    qword ptr [rax + 0x38]
+03b7027  nop     
+03b7028  mov     rax, qword ptr [rip + 0x1b5459]
+03b702f  mov     qword ptr [rbp + 0xb0], rax
+03b7036  mov     rax, qword ptr [rip + 0x1b544b]
+03b703d  mov     qword ptr [rbp], rax
+03b7041  mov     rax, qword ptr [rdi + 0xd0]
+03b7048  or      dword ptr [rax + 0x2d0], 0x20000000
+03b7052  mov     qword ptr [rbp + 0x60], r13
+03b7056  mov     qword ptr [rbp + 0x38], r13
+03b705a  mov     dword ptr [rbp + 0x40], 1
+03b7061  mov     dword ptr [rbp + 0x44], 1
+03b7068  mov     qword ptr [rbp + 0x48], 1
+03b7070  mov     qword ptr [rbp + 0x50], r13
+03b7074  mov     dword ptr [rbp + 0x58], r13d
+03b7078  mov     dword ptr [rbp + 0x5c], 1
+03b707f  mov     qword ptr [rsp + 0x60], r13
+03b7084  mov     qword ptr [rsp + 0x60], r13
+03b7089  mov     qword ptr [rbp + 0x60], r13
+03b708d  mov     dword ptr [rbp + 0x68], 0xffffffff
+03b7094  mov     byte ptr [rbp + 0x6c], 0
+03b7098  mov     byte ptr [rbp + 0x5f], 1
+03b709c  mov     byte ptr [rbp + 0x5c], 1
+03b70a0  mov     dword ptr [rbp + 0x38], r12d
+03b70a4  mov     dword ptr [rbp + 0x3c], r12d
+03b70a8  mov     dword ptr [rbp + 0x40], 1
+03b70af  mov     dword ptr [rbp + 0x44], ebx
+03b70b2  mov     dword ptr [rbp + 0x48], 7
+03b70b9  mov     dword ptr [rbp + 0x4c], 0xe
+03b70c0  mov     eax, dword ptr [rdi + 0x648]
+03b70c6  mov     dword ptr [rbp + 0x68], eax
+03b70c9  mov     rax, qword ptr [rip + 0x1b53b8]
+03b70d0  mov     qword ptr [rbp + 0x150], rax
+03b70d7  mov     qword ptr [rbp + 0x158], r13
+03b70de  mov     dword ptr [rbp + 0x160], r13d
+03b70e5  lea     rbx, [rip + 0x1bb8f4]
+03b70ec  mov     qword ptr [rbp + 0x150], rbx
+03b70f3  lea     rax, [rbp + 0x168]
+03b70fa  mov     qword ptr [rbp + 0x158], rax
+03b7101  mov     dword ptr [rbp + 0x160], r13d
+03b7108  mov     byte ptr [rbp + 0x168], 0
+03b710f  mov     dword ptr [rbp + 0x160], 0xe
+03b7119  lea     r8, [rip + 0x24c530]
+03b7120  mov     edx, 0x20
+03b7125  lea     rcx, [rbp + 0x168]
+03b712c  call    qword ptr [rip + 0x1b6866]
+03b7132  nop     
+03b7133  mov     rax, qword ptr [rip + 0x1b534e]
+03b713a  mov     qword ptr [rbp + 0x1f0], rax
+03b7141  mov     qword ptr [rbp + 0x1f8], r13
+03b7148  mov     dword ptr [rbp + 0x200], r13d
+03b714f  lea     r12, [rip + 0x229152]
+03b7156  mov     qword ptr [rbp + 0x1f0], r12
+03b715d  lea     rax, [rbp + 0x208]
+03b7164  mov     qword ptr [rbp + 0x1f8], rax
+03b716b  mov     dword ptr [rbp + 0x200], r13d
+03b7172  mov     byte ptr [rbp + 0x208], 0
+03b7179  lea     rcx, [rbp + 0x150]
+03b7180  call    qword ptr [rip + 0x1b53ea]
+03b7186  test    rax, rax
+03b7189  je      0x1803b71ba ; rva 0x3b71ba
+03b718b  mov     eax, dword ptr [rbp + 0x160]
+03b7191  mov     dword ptr [rbp + 0x200], eax
+03b7197  lea     rcx, [rbp + 0x150]
+03b719e  call    qword ptr [rip + 0x1b53cc]
+03b71a4  mov     r8, rax
+03b71a7  mov     edx, 0x80
+03b71ac  mov     rcx, qword ptr [rbp + 0x1f8]
+03b71b3  call    qword ptr [rip + 0x1b67df]
+03b71b9  nop     
+03b71ba  mov     byte ptr [rsp + 0x20], 1
+03b71bf  lea     r9, [rbp + 0x38]
+03b71c3  lea     r8, [rbp + 0x1f0]
+03b71ca  lea     rdx, [rsp + 0x68]
+03b71cf  mov     rcx, qword ptr [rip + 0x3ed22a]
+03b71d6  call    0x1802dfb80 ; ?get_free_data_texture@rglResource_manager@@QEAA?AV?$rglIntr
+03b71db  nop     
+03b71dc  mov     rdx, qword ptr [rax]
+03b71df  mov     qword ptr [rsp + 0x60], rdx
+03b71e4  mov     qword ptr [rax], r13
+03b71e7  mov     rcx, qword ptr [rdi + 0xd8]
+03b71ee  mov     qword ptr [rsp + 0x60], rcx
+03b71f3  mov     qword ptr [rdi + 0xd8], rdx
+03b71fa  test    rcx, rcx
+03b71fd  je      0x1803b7206 ; rva 0x3b7206
+03b71ff  mov     rax, qword ptr [rcx]
+03b7202  call    qword ptr [rax + 0x38]
+03b7205  nop     
+03b7206  mov     rcx, qword ptr [rsp + 0x68]
+03b720b  test    rcx, rcx
+03b720e  je      0x1803b7217 ; rva 0x3b7217
+03b7210  mov     rax, qword ptr [rcx]
+03b7213  call    qword ptr [rax + 0x38]
+03b7216  nop     
+03b7217  mov     rax, qword ptr [rip + 0x1b526a]
+03b721e  mov     qword ptr [rbp + 0x1f0], rax
+03b7225  mov     rax, qword ptr [rip + 0x1b525c]
+03b722c  mov     qword ptr [rbp + 0x150], rax
+03b7233  mov     rax, qword ptr [rdi + 0xd8]
+03b723a  or      dword ptr [rax + 0x2d0], 0x20000000
+03b7244  mov     rax, qword ptr [rip + 0x1b523d]
+03b724b  mov     qword ptr [rbp + 0xb0], rax
+03b7252  mov     qword ptr [rbp + 0xb8], r13
+03b7259  mov     dword ptr [rbp + 0xc0], r13d
+03b7260  mov     qword ptr [rbp + 0xb0], rbx
+03b7267  lea     rax, [rbp + 0xc8]
+03b726e  mov     qword ptr [rbp + 0xb8], rax
+03b7275  mov     dword ptr [rbp + 0xc0], r13d
+03b727c  mov     byte ptr [rbp + 0xc8], 0
+03b7283  mov     dword ptr [rbp + 0xc0], 0xe
+03b728d  lea     r8, [rip + 0x24c3ac]
+03b7294  mov     edx, 0x20
+03b7299  lea     rcx, [rbp + 0xc8]
+03b72a0  call    qword ptr [rip + 0x1b66f2]
+03b72a6  nop     
+03b72a7  mov     rax, qword ptr [rip + 0x1b51da]
+03b72ae  mov     qword ptr [rbp + 0x1f0], rax
+03b72b5  mov     qword ptr [rbp + 0x1f8], r13
+03b72bc  mov     dword ptr [rbp + 0x200], r13d
+03b72c3  mov     qword ptr [rbp + 0x1f0], r12
+03b72ca  lea     rax, [rbp + 0x208]
+03b72d1  mov     qword ptr [rbp + 0x1f8], rax
+03b72d8  mov     dword ptr [rbp + 0x200], r13d
+03b72df  mov     byte ptr [rbp + 0x208], 0
+03b72e6  lea     rcx, [rbp + 0xb0]
+03b72ed  call    qword ptr [rip + 0x1b527d]
+03b72f3  test    rax, rax
+03b72f6  je      0x1803b7327 ; rva 0x3b7327
+03b72f8  mov     eax, dword ptr [rbp + 0xc0]
+03b72fe  mov     dword ptr [rbp + 0x200], eax
+03b7304  lea     rcx, [rbp + 0xb0]
+03b730b  call    qword ptr [rip + 0x1b525f]
+03b7311  mov     r8, rax
+03b7314  mov     edx, 0x80
+03b7319  mov     rcx, qword ptr [rbp + 0x1f8]
+03b7320  call    qword ptr [rip + 0x1b6672]
+03b7326  nop     
+03b7327  mov     byte ptr [rsp + 0x20], 1
+03b732c  lea     r9, [rbp + 0x38]
+03b7330  lea     r8, [rbp + 0x1f0]
+03b7337  lea     rdx, [rsp + 0x68]
+03b733c  mov     rcx, qword ptr [rip + 0x3ed0bd]
+03b7343  call    0x1802dfb80 ; ?get_free_data_texture@rglResource_manager@@QEAA?AV?$rglIntr
+03b7348  nop     
+03b7349  mov     rdx, qword ptr [rax]
+03b734c  mov     qword ptr [rsp + 0x60], rdx
+03b7351  mov     qword ptr [rax], r13
+03b7354  mov     rcx, qword ptr [rdi + 0xe0]
+03b735b  mov     qword ptr [rsp + 0x60], rcx
+03b7360  mov     qword ptr [rdi + 0xe0], rdx
+03b7367  test    rcx, rcx
+03b736a  je      0x1803b7373 ; rva 0x3b7373
+03b736c  mov     rax, qword ptr [rcx]
+03b736f  call    qword ptr [rax + 0x38]
+03b7372  nop     
+03b7373  mov     rcx, qword ptr [rsp + 0x68]
+03b7378  test    rcx, rcx
+03b737b  je      0x1803b7384 ; rva 0x3b7384
+03b737d  mov     rax, qword ptr [rcx]
+03b7380  call    qword ptr [rax + 0x38]
+03b7383  nop     
+03b7384  mov     rax, qword ptr [rip + 0x1b50fd]
+03b738b  mov     qword ptr [rbp + 0x1f0], rax
+03b7392  mov     rax, qword ptr [rip + 0x1b50ef]
+03b7399  mov     qword ptr [rbp + 0xb0], rax
+03b73a0  mov     rax, qword ptr [rdi + 0xe0]
+03b73a7  or      dword ptr [rax + 0x2d0], 0x20000000
+03b73b1  test    r15b, r15b
+03b73b4  je      0x1803b7603 ; rva 0x3b7603
+03b73ba  mov     r8d, 0x400000
+03b73c0  lea     rdx, [rbp - 0x30]
+03b73c4  call    0x1800bd130 ; rva 0xbd130
+03b73c9  nop     
+03b73ca  xor     edx, edx
+03b73cc  mov     r8d, 0x1000000
+03b73d2  mov     rcx, qword ptr [rbp - 0x30]
+03b73d6  mov     rcx, qword ptr [rcx + 0x10]
+03b73da  call    0x18052ac78 ; rva 0x52ac78
+03b73df  mov     dword ptr [rbp + 8], 1
+03b73e6  movdqa  xmm6, xmmword ptr [rip + 0x2637d2]
+03b73ee  movups  xmmword ptr [rbp + 0x14], xmm6
+03b73f2  mov     qword ptr [rbp + 0x25], 1
+03b73fa  mov     byte ptr [rbp + 0x24], 0
+03b73fe  mov     dword ptr [rbp + 0x30], 0xffffffff
+03b7405  mov     byte ptr [rbp + 0x34], 0
+03b7409  mov     dword ptr [rbp], 0x400
+03b7410  mov     dword ptr [rbp + 4], 0x400
+03b7417  mov     dword ptr [rbp + 0xc], 1
+03b741e  mov     dword ptr [rbp + 0x10], 0xe
+03b7425  mov     rax, qword ptr [rip + 0x1b505c]
+03b742c  mov     qword ptr [rbp + 0x150], rax
+03b7433  mov     qword ptr [rbp + 0x158], r13
+03b743a  mov     dword ptr [rbp + 0x160], r13d
+03b7441  mov     qword ptr [rbp + 0x150], r12
+03b7448  lea     rax, [rbp + 0x168]
+03b744f  mov     qword ptr [rbp + 0x158], rax
+03b7456  mov     dword ptr [rbp + 0x160], r13d
+03b745d  mov     byte ptr [rbp + 0x168], 0
+03b7464  mov     dword ptr [rbp + 0x160], 0xf
+03b746e  lea     r8, [rip + 0x24c1bb]
+03b7475  mov     edx, 0x80
+03b747a  lea     rcx, [rbp + 0x168]
+03b7481  call    qword ptr [rip + 0x1b6511]
+03b7487  nop     
+03b7488  lea     r9, [rbp]
+03b748c  lea     r8, [rbp + 0x150]
+03b7493  lea     rdx, [rsp + 0x78]
+03b7498  mov     rcx, qword ptr [rip + 0x3ecf61]
+03b749f  call    0x1802de8f0 ; ?get_free_render_target_texture@rglResource_manager@@QEAA?AV
+03b74a4  nop     
+03b74a5  mov     rdx, qword ptr [rax]
+03b74a8  mov     qword ptr [rsp + 0x60], rdx
+03b74ad  mov     qword ptr [rax], r13
+03b74b0  mov     rcx, qword ptr [rdi + 0xe8]
+03b74b7  mov     qword ptr [rsp + 0x60], rcx
+03b74bc  mov     qword ptr [rdi + 0xe8], rdx
+03b74c3  test    rcx, rcx
+03b74c6  je      0x1803b74cf ; rva 0x3b74cf
+03b74c8  mov     rax, qword ptr [rcx]
+03b74cb  call    qword ptr [rax + 0x38]
+03b74ce  nop     
+03b74cf  mov     rcx, qword ptr [rsp + 0x78]
+03b74d4  test    rcx, rcx
+03b74d7  je      0x1803b74e7 ; rva 0x3b74e7
+03b74d9  mov     rax, qword ptr [rcx]
+03b74dc  call    qword ptr [rax + 0x38]
+03b74df  movdqa  xmm6, xmmword ptr [rip + 0x2636d9]
+03b74e7  mov     rax, qword ptr [rip + 0x1b4f9a]
+03b74ee  mov     qword ptr [rbp + 0x150], rax
+03b74f5  mov     dword ptr [rbp + 8], 1
+03b74fc  movups  xmmword ptr [rbp + 0x14], xmm6
+03b7500  mov     qword ptr [rbp + 0x25], 1
+03b7508  mov     byte ptr [rbp + 0x24], 0
+03b750c  mov     dword ptr [rbp + 0x30], 0xffffffff
+03b7513  mov     byte ptr [rbp + 0x34], 0
+03b7517  mov     dword ptr [rbp], 0x100
+03b751e  mov     dword ptr [rbp + 4], 0x100
+03b7525  mov     dword ptr [rbp + 0xc], 1
+03b752c  mov     dword ptr [rbp + 0x10], 0xe
+03b7533  mov     qword ptr [rbp + 0x290], rax
+03b753a  mov     qword ptr [rbp + 0x298], r13
+03b7541  mov     dword ptr [rbp + 0x2a0], r13d
+03b7548  mov     qword ptr [rbp + 0x290], r12
+03b754f  lea     rax, [rbp + 0x2a8]
+03b7556  mov     qword ptr [rbp + 0x298], rax
+03b755d  mov     dword ptr [rbp + 0x2a0], r13d
+03b7564  mov     byte ptr [rbp + 0x2a8], 0
+03b756b  mov     dword ptr [rbp + 0x2a0], 0x1b
+03b7575  lea     r8, [rip + 0x24c094]
+03b757c  mov     edx, 0x80
+03b7581  lea     rcx, [rbp + 0x2a8]
+03b7588  call    qword ptr [rip + 0x1b640a]
+03b758e  nop     
+03b758f  lea     r9, [rbp]
+03b7593  lea     r8, [rbp + 0x290]
+03b759a  lea     rdx, [rbp - 0x28]
+03b759e  mov     rcx, qword ptr [rip + 0x3ece5b]
+03b75a5  call    0x1802de8f0 ; ?get_free_render_target_texture@rglResource_manager@@QEAA?AV
+03b75aa  nop     
+03b75ab  mov     rdx, qword ptr [rax]
+03b75ae  mov     qword ptr [rsp + 0x60], rdx
+03b75b3  mov     qword ptr [rax], r13
+03b75b6  mov     rcx, qword ptr [rdi + 0xf0]
+03b75bd  mov     qword ptr [rsp + 0x60], rcx
+03b75c2  mov     qword ptr [rdi + 0xf0], rdx
+03b75c9  test    rcx, rcx
+03b75cc  je      0x1803b75d5 ; rva 0x3b75d5
+03b75ce  mov     rax, qword ptr [rcx]
+03b75d1  call    qword ptr [rax + 0x38]
+03b75d4  nop     
+03b75d5  mov     rcx, qword ptr [rbp - 0x28]
+03b75d9  test    rcx, rcx
+03b75dc  je      0x1803b75e5 ; rva 0x3b75e5
+03b75de  mov     rax, qword ptr [rcx]
+03b75e1  call    qword ptr [rax + 0x38]
+03b75e4  nop     
+03b75e5  mov     rax, qword ptr [rip + 0x1b4e9c]
+03b75ec  mov     qword ptr [rbp + 0x290], rax
+03b75f3  mov     rcx, qword ptr [rbp - 0x30]
+03b75f7  test    rcx, rcx
+03b75fa  je      0x1803b7603 ; rva 0x3b7603
+03b75fc  mov     rax, qword ptr [rcx]
+03b75ff  call    qword ptr [rax + 0x38]
+03b7602  nop     
+03b7603  mov     rcx, qword ptr [rbp + 0x60]
+03b7607  test    rcx, rcx
+03b760a  je      0x1803b7613 ; rva 0x3b7613
+03b760c  mov     rax, qword ptr [rcx]
+03b760f  call    qword ptr [rax + 0x38]
+03b7612  nop     
+03b7613  mov     rcx, qword ptr [rbp - 0x40]
+03b7617  test    rcx, rcx
+03b761a  je      0x1803b7623 ; rva 0x3b7623
+03b761c  mov     rax, qword ptr [rcx]
+03b761f  call    qword ptr [rax + 0x38]
+03b7622  nop     
+03b7623  mov     rcx, qword ptr [rbp + 0x98]
+03b762a  test    rcx, rcx
+03b762d  je      0x1803b7636 ; rva 0x3b7636
+03b762f  mov     rax, qword ptr [rcx]
+03b7632  call    qword ptr [rax + 0x38]
+03b7635  nop     
+03b7636  mov     rcx, qword ptr [rbp - 0x78]
+03b763a  test    rcx, rcx
+03b763d  je      0x1803b7645 ; rva 0x3b7645
+03b763f  mov     rax, qword ptr [rcx]
+03b7642  call    qword ptr [rax + 0x38]
+03b7645  lea     r15, [rip + 0x1bb394]
+03b764c  mov     rax, qword ptr [rip + 0x3f877d]
+03b7653  mov     rcx, qword ptr [rax]
+03b7656  cmp     byte ptr [rcx + 0x93c], 0
+03b765d  je      0x1803b8203 ; rva 0x3b8203
+03b7663  mov     rax, qword ptr [rip + 0x1b4e1e]
+03b766a  mov     qword ptr [rbp + 0x150], rax
+03b7671  mov     qword ptr [rbp + 0x158], r13
+03b7678  mov     dword ptr [rbp + 0x160], r13d
+03b767f  mov     qword ptr [rbp + 0x150], r14
+03b7686  lea     rax, [rbp + 0x168]
+03b768d  mov     qword ptr [rbp + 0x158], rax
+03b7694  mov     dword ptr [rbp + 0x160], r13d
+03b769b  mov     byte ptr [rbp + 0x168], 0
+03b76a2  mov     dword ptr [rbp + 0x160], 0xb
+03b76ac  lea     r8, [rip + 0x24bfbd]
+03b76b3  mov     edx, 0x40
+03b76b8  lea     rcx, [rbp + 0x168]
+03b76bf  call    qword ptr [rip + 0x1b62d3]
+03b76c5  nop     
+03b76c6  mov     dword ptr [rsp + 0x58], 1
+03b76ce  mov     byte ptr [rsp + 0x50], 0
+03b76d3  mov     qword ptr [rsp + 0x48], r13
+03b76d8  mov     dword ptr [rsp + 0x40], 0x20
+03b76e0  mov     dword ptr [rsp + 0x38], 0x40
+03b76e8  mov     dword ptr [rsp + 0x30], r13d
+03b76ed  mov     dword ptr [rsp + 0x28], 3
+03b76f5  mov     dword ptr [rsp + 0x20], 0x61
+03b76fd  lea     r9, [rbp + 0x150]
+03b7704  mov     r8d, dword ptr [rdi + 0x648]
+03b770b  lea     rdx, [rsp + 0x78]
+03b7710  mov     rcx, qword ptr [rip + 0x3ecce9]
+03b7717  call    0x1802ddf20 ; ?get_free_gpu_buffer@rglResource_manager@@QEAA?AV?$rglIntrus
+03b771c  nop     
+03b771d  mov     rdx, qword ptr [rax]
+03b7720  mov     qword ptr [rsp + 0x60], rdx
+03b7725  mov     qword ptr [rax], r13
+03b7728  mov     rcx, qword ptr [rdi + 0xb8]
+03b772f  mov     qword ptr [rsp + 0x60], rcx
+03b7734  mov     qword ptr [rdi + 0xb8], rdx
+03b773b  test    rcx, rcx
+03b773e  je      0x1803b7747 ; rva 0x3b7747
+03b7740  mov     rax, qword ptr [rcx]
+03b7743  call    qword ptr [rax + 0x38]
+03b7746  nop     
+03b7747  mov     rcx, qword ptr [rsp + 0x78]
+03b774c  test    rcx, rcx
+03b774f  je      0x1803b7758 ; rva 0x3b7758
+03b7751  mov     rax, qword ptr [rcx]
+03b7754  call    qword ptr [rax + 0x38]
+03b7757  nop     
+03b7758  mov     rax, qword ptr [rip + 0x1b4d29]
+03b775f  mov     qword ptr [rbp + 0x150], rax
+03b7766  mov     qword ptr [rbp + 0x28], r13
+03b776a  mov     qword ptr [rbp], 0
+03b7772  mov     dword ptr [rbp + 8], 1
+03b7779  mov     dword ptr [rbp + 0xc], 1
+03b7780  mov     qword ptr [rbp + 0x10], 1
+03b7788  mov     qword ptr [rbp + 0x18], 0
+03b7790  mov     dword ptr [rbp + 0x20], r13d
+03b7794  mov     dword ptr [rbp + 0x24], 1
+03b779b  mov     qword ptr [rsp + 0x60], r13
+03b77a0  mov     qword ptr [rsp + 0x60], r13
+03b77a5  mov     qword ptr [rbp + 0x28], r13
+03b77a9  mov     dword ptr [rbp + 0x30], 0xffffffff
+03b77b0  mov     byte ptr [rbp + 0x34], 0
+03b77b4  mov     dword ptr [rbp], 0x400
+03b77bb  mov     dword ptr [rbp + 4], 0x40
+03b77c2  mov     dword ptr [rbp + 8], 0x40
+03b77c9  mov     dword ptr [rbp + 0x14], 0xe
+03b77d0  mov     dword ptr [rbp + 0x10], 1
+03b77d7  mov     byte ptr [rbp + 0x24], 1
+03b77db  lea     rdx, [rip + 0x24be7e]
+03b77e2  lea     rcx, [rbp + 0x70]
+03b77e6  call    qword ptr [rip + 0x1b4c8c]
+03b77ec  mov     rbx, rax
+03b77ef  mov     rcx, qword ptr [rip + 0x1b4c92]
+03b77f6  mov     qword ptr [rbp + 0x150], rcx
+03b77fd  mov     qword ptr [rbp + 0x158], r13
+03b7804  mov     dword ptr [rbp + 0x160], r13d
+03b780b  mov     qword ptr [rbp + 0x150], r12
+03b7812  lea     rax, [rbp + 0x168]
+03b7819  mov     qword ptr [rbp + 0x158], rax
+03b7820  mov     dword ptr [rbp + 0x160], r13d
+03b7827  mov     byte ptr [rbp + 0x168], 0
+03b782e  mov     rcx, rbx
+03b7831  call    qword ptr [rip + 0x1b4d39]
+03b7837  test    rax, rax
+03b783a  je      0x1803b7864 ; rva 0x3b7864
+03b783c  mov     eax, dword ptr [rbx + 0x10]
+03b783f  mov     dword ptr [rbp + 0x160], eax
+03b7845  mov     rcx, rbx
+03b7848  call    qword ptr [rip + 0x1b4d22]
+03b784e  mov     r8, rax
+03b7851  mov     edx, 0x80
+03b7856  mov     rcx, qword ptr [rbp + 0x158]
+03b785d  call    qword ptr [rip + 0x1b6135]
+03b7863  nop     
+03b7864  mov     byte ptr [rsp + 0x20], 1
+03b7869  lea     r9, [rbp]
+03b786d  lea     r8, [rbp + 0x150]
+03b7874  lea     rdx, [rsp + 0x78]
+03b7879  mov     rcx, qword ptr [rip + 0x3ecb80]
+03b7880  call    0x1802dfb80 ; ?get_free_data_texture@rglResource_manager@@QEAA?AV?$rglIntr
+03b7885  nop     
+03b7886  mov     rdx, qword ptr [rax]
+03b7889  mov     qword ptr [rsp + 0x60], rdx
+03b788e  mov     qword ptr [rax], r13
+03b7891  mov     rcx, qword ptr [rdi + 0xf8]
+03b7898  mov     qword ptr [rsp + 0x60], rcx
+03b789d  mov     qword ptr [rdi + 0xf8], rdx
+03b78a4  test    rcx, rcx
+03b78a7  je      0x1803b78b0 ; rva 0x3b78b0
+03b78a9  mov     rax, qword ptr [rcx]
+03b78ac  call    qword ptr [rax + 0x38]
+03b78af  nop     
+03b78b0  mov     rcx, qword ptr [rsp + 0x78]
+03b78b5  test    rcx, rcx
+03b78b8  je      0x1803b78c1 ; rva 0x3b78c1
+03b78ba  mov     rax, qword ptr [rcx]
+03b78bd  call    qword ptr [rax + 0x38]
+03b78c0  nop     
+03b78c1  mov     rax, qword ptr [rip + 0x1b4bc0]
+03b78c8  mov     qword ptr [rbp + 0x150], rax
+03b78cf  lea     rcx, [rbp + 0x70]
+03b78d3  call    qword ptr [rip + 0x1b4b77]
+03b78d9  mov     rax, qword ptr [rdi + 0xf8]
+03b78e0  or      dword ptr [rax + 0x2d0], 0x20000000
+03b78ea  mov     qword ptr [rbp - 0x40], r13
+03b78ee  mov     qword ptr [rbp - 0x68], 0
+03b78f6  mov     dword ptr [rbp - 0x60], 1
+03b78fd  mov     dword ptr [rbp - 0x5c], 1
+03b7904  mov     qword ptr [rbp - 0x58], 1
+03b790c  mov     qword ptr [rbp - 0x50], 0
+03b7914  mov     dword ptr [rbp - 0x48], r13d
+03b7918  mov     dword ptr [rbp - 0x44], 1
+03b791f  mov     qword ptr [rsp + 0x60], r13
+03b7924  mov     qword ptr [rsp + 0x60], r13
+03b7929  mov     qword ptr [rbp - 0x40], r13
+03b792d  mov     dword ptr [rbp - 0x38], 0xffffffff
+03b7934  mov     byte ptr [rbp - 0x34], 0
+03b7938  mov     dword ptr [rbp - 0x68], 0x400
+03b793f  mov     dword ptr [rbp - 0x64], 4
+03b7946  mov     dword ptr [rbp - 0x60], 1
+03b794d  mov     dword ptr [rbp - 0x54], 0x1f
+03b7954  mov     dword ptr [rbp - 0x58], 1
+03b795b  mov     byte ptr [rbp - 0x44], 1
+03b795f  mov     byte ptr [rbp - 0x41], 1
+03b7963  lea     rdx, [rip + 0x24bd8e]
+03b796a  lea     rcx, [rbp + 0x70]
+03b796e  call    qword ptr [rip + 0x1b4b04]
+03b7974  mov     rbx, rax
+03b7977  mov     rcx, qword ptr [rip + 0x1b4b0a]
+03b797e  mov     qword ptr [rbp + 0x330], rcx
+03b7985  mov     qword ptr [rbp + 0x338], r13
+03b798c  mov     dword ptr [rbp + 0x340], r13d
+03b7993  mov     qword ptr [rbp + 0x330], r12
+03b799a  lea     rax, [rbp + 0x348]
+03b79a1  mov     qword ptr [rbp + 0x338], rax
+03b79a8  mov     dword ptr [rbp + 0x340], r13d
+03b79af  mov     byte ptr [rbp + 0x348], 0
+03b79b6  mov     rcx, rbx
+03b79b9  call    qword ptr [rip + 0x1b4bb1]
+03b79bf  test    rax, rax
+03b79c2  je      0x1803b79ec ; rva 0x3b79ec
+03b79c4  mov     eax, dword ptr [rbx + 0x10]
+03b79c7  mov     dword ptr [rbp + 0x340], eax
+03b79cd  mov     rcx, rbx
+03b79d0  call    qword ptr [rip + 0x1b4b9a]
+03b79d6  mov     r8, rax
+03b79d9  mov     edx, 0x80
+03b79de  mov     rcx, qword ptr [rbp + 0x338]
+03b79e5  call    qword ptr [rip + 0x1b5fad]
+03b79eb  nop     
+03b79ec  mov     byte ptr [rsp + 0x20], 1
+03b79f1  lea     r9, [rbp - 0x68]
+03b79f5  lea     r8, [rbp + 0x330]
+03b79fc  lea     rdx, [rsp + 0x78]
+03b7a01  mov     rcx, qword ptr [rip + 0x3ec9f8]
+03b7a08  call    0x1802dfb80 ; ?get_free_data_texture@rglResource_manager@@QEAA?AV?$rglIntr
+03b7a0d  nop     
+03b7a0e  mov     rdx, qword ptr [rax]
+03b7a11  mov     qword ptr [rsp + 0x60], rdx
+03b7a16  mov     qword ptr [rax], r13
+03b7a19  mov     rcx, qword ptr [rdi + 0x100]
+03b7a20  mov     qword ptr [rsp + 0x60], rcx
+03b7a25  mov     qword ptr [rdi + 0x100], rdx
+03b7a2c  test    rcx, rcx
+03b7a2f  je      0x1803b7a38 ; rva 0x3b7a38
+03b7a31  mov     rax, qword ptr [rcx]
+03b7a34  call    qword ptr [rax + 0x38]
+03b7a37  nop     
+03b7a38  mov     rcx, qword ptr [rsp + 0x78]
+03b7a3d  test    rcx, rcx
+03b7a40  je      0x1803b7a49 ; rva 0x3b7a49
+03b7a42  mov     rax, qword ptr [rcx]
+03b7a45  call    qword ptr [rax + 0x38]
+03b7a48  nop     
+03b7a49  mov     rax, qword ptr [rip + 0x1b4a38]
+03b7a50  mov     qword ptr [rbp + 0x330], rax
+03b7a57  lea     rcx, [rbp + 0x70]
+03b7a5b  call    qword ptr [rip + 0x1b49ef]
+03b7a61  mov     rax, qword ptr [rdi + 0x100]
+03b7a68  or      dword ptr [rax + 0x2d0], 0x20000000
+03b7a72  mov     rax, qword ptr [rip + 0x1b4a0f]
+03b7a79  mov     qword ptr [rbp + 0x150], rax
+03b7a80  mov     qword ptr [rbp + 0x158], r13
+03b7a87  mov     dword ptr [rbp + 0x160], r13d
+03b7a8e  mov     qword ptr [rbp + 0x150], r15
+03b7a95  lea     rax, [rbp + 0x168]
+03b7a9c  mov     qword ptr [rbp + 0x158], rax
+03b7aa3  mov     dword ptr [rbp + 0x160], r13d
+03b7aaa  mov     byte ptr [rbp + 0x168], 0
+03b7ab1  mov     dword ptr [rbp + 0x160], 0xe
+03b7abb  lea     r8, [rip + 0x24bc26]
+03b7ac2  mov     edx, 0x20
+03b7ac7  lea     rcx, [rbp + 0x168]
+03b7ace  call    qword ptr [rip + 0x1b5ec4]
+03b7ad4  nop     
+03b7ad5  mov     rcx, qword ptr [rip + 0x3ec924]
+03b7adc  lea     r8, [rbp + 0x150]
+03b7ae3  lea     rdx, [rsp + 0x78]
+03b7ae8  call    0x1802e0bd0 ; ?search_mesh@rglResource_manager@@QEAA?AV?$rglIntrusive_ptr@
+03b7aed  or      esi, 1
+03b7af0  mov     dword ptr [rsp + 0x70], esi
+03b7af4  cmp     qword ptr [rsp + 0x78], 0
+03b7afa  jne     0x1803b80a3 ; rva 0x3b80a3
+03b7b00  mov     r8b, 1
+03b7b03  mov     rdx, qword ptr [rip + 0x3dc15e]
+03b7b0a  lea     rcx, [rbp + 0x150]
+03b7b11  call    qword ptr [rip + 0x1b49d1]
+03b7b17  test    al, al
+03b7b19  jne     0x1803b808f ; rva 0x3b808f
+03b7b1f  lea     rdx, [rbp - 0x20]
+03b7b23  mov     rcx, qword ptr [rip + 0x3ec8b6]
+03b7b2a  call    0x1802d1520 ; ?get_default_mesh@rglResource_cache@@QEAA?AV?$rglIntrusive_p
+03b7b2f  nop     
+03b7b30  mov     rdx, qword ptr [rax]
+03b7b33  mov     qword ptr [rsp + 0x60], rdx
+03b7b38  mov     qword ptr [rax], r13
+03b7b3b  mov     rcx, qword ptr [rsp + 0x78]
+03b7b40  mov     qword ptr [rsp + 0x60], rcx
+03b7b45  mov     qword ptr [rsp + 0x78], rdx
+03b7b4a  test    rcx, rcx
+03b7b4d  je      0x1803b7b56 ; rva 0x3b7b56
+03b7b4f  mov     rax, qword ptr [rcx]
+03b7b52  call    qword ptr [rax + 0x38]
+03b7b55  nop     
+03b7b56  mov     rcx, qword ptr [rbp - 0x20]
+03b7b5a  test    rcx, rcx
+03b7b5d  je      0x1803b80a3 ; rva 0x3b80a3
+03b7b63  mov     rax, qword ptr [rcx]
+03b7b66  call    qword ptr [rax + 0x38]
+03b7b69  jmp     0x1803b80a3 ; rva 0x3b80a3
+03b7b6e  mov     byte ptr [rdi + 0x668], r13b
+03b7b75  xorps   xmm0, xmm0
+03b7b78  xor     eax, eax
+03b7b7a  movups  xmmword ptr [rbp + 0x838], xmm0
+03b7b81  movups  xmmword ptr [rbp + 0x848], xmm0
+03b7b88  mov     qword ptr [rbp + 0x858], rax
+03b7b8f  mov     qword ptr [rbp + 0x330], r13
+03b7b96  mov     qword ptr [rbp + 0x338], r13
+03b7b9d  mov     qword ptr [rbp + 0x340], r13
+03b7ba4  mov     qword ptr [rbp + 0x348], r13
+03b7bab  mov     qword ptr [rbp + 0x350], r13
+03b7bb2  mov     qword ptr [rbp + 0x358], r13
+03b7bb9  mov     qword ptr [rbp + 0x360], r13
+03b7bc0  mov     qword ptr [rbp + 0x368], r13
+03b7bc7  mov     qword ptr [rbp + 0x370], r13
+03b7bce  mov     qword ptr [rbp + 0x378], r13
+03b7bd5  mov     qword ptr [rbp + 0x380], r13
+03b7bdc  mov     qword ptr [rbp + 0x388], r13
+03b7be3  lea     rsi, [rip - 0x36ddfa]
+03b7bea  mov     qword ptr [rsp + 0x20], rsi
+03b7bef  lea     r9, [rip - 0x39cbd6]
+03b7bf6  mov     edx, 8
+03b7bfb  mov     r8d, 2
+03b7c01  lea     rcx, [rbp + 0x390]
+03b7c08  call    0x180528dbc ; rva 0x528dbc
+03b7c0d  nop     
+03b7c0e  mov     qword ptr [rbp + 0x3a0], r13
+03b7c15  mov     qword ptr [rbp + 0x3a8], r13
+03b7c1c  mov     qword ptr [rbp + 0x3b0], r13
+03b7c23  mov     qword ptr [rbp + 0x3b8], r13
+03b7c2a  mov     qword ptr [rbp + 0x3c0], r13
+03b7c31  xorps   xmm0, xmm0
+03b7c34  xor     eax, eax
+03b7c36  movups  xmmword ptr [rbp + 0x3c8], xmm0
+03b7c3d  movups  xmmword ptr [rbp + 0x3d8], xmm0
+03b7c44  movups  xmmword ptr [rbp + 0x3e8], xmm0
+03b7c4b  movups  xmmword ptr [rbp + 0x3f8], xmm0
+03b7c52  movups  xmmword ptr [rbp + 0x408], xmm0
+03b7c59  mov     qword ptr [rbp + 0x418], rax
+03b7c60  mov     qword ptr [rbp + 0x420], r13
+03b7c67  xor     edx, edx
+03b7c69  mov     r8d, 0x400
+03b7c6f  lea     rcx, [rbp + 0x428]
+03b7c76  call    0x18052ac78 ; rva 0x52ac78
+03b7c7b  xorps   xmm0, xmm0
+03b7c7e  movups  xmmword ptr [rbp + 0x828], xmm0
+03b7c85  lea     rdx, [rbp + 0x330]
+03b7c8c  lea     rcx, [rdi + 0x78]
+03b7c90  call    0x18027bbf0 ; rva 0x27bbf0
+03b7c95  nop     
+03b7c96  mov     rcx, qword ptr [rbp + 0x420]
+03b7c9d  test    rcx, rcx
+03b7ca0  je      0x1803b7ca9 ; rva 0x3b7ca9
+03b7ca2  mov     rax, qword ptr [rcx]
+03b7ca5  call    qword ptr [rax + 0x38]
+03b7ca8  nop     
+03b7ca9  mov     rcx, qword ptr [rbp + 0x3c0]
+03b7cb0  test    rcx, rcx
+03b7cb3  je      0x1803b7cbc ; rva 0x3b7cbc
+03b7cb5  mov     rax, qword ptr [rcx]
+03b7cb8  call    qword ptr [rax + 0x38]
+03b7cbb  nop     
+03b7cbc  mov     rcx, qword ptr [rbp + 0x3b8]
+03b7cc3  test    rcx, rcx
+03b7cc6  je      0x1803b7ccf ; rva 0x3b7ccf
+03b7cc8  mov     rax, qword ptr [rcx]
+03b7ccb  call    qword ptr [rax + 0x38]
+03b7cce  nop     
+03b7ccf  mov     rcx, qword ptr [rbp + 0x3b0]
+03b7cd6  test    rcx, rcx
+03b7cd9  je      0x1803b7ce2 ; rva 0x3b7ce2
+03b7cdb  mov     rax, qword ptr [rcx]
+03b7cde  call    qword ptr [rax + 0x38]
+03b7ce1  nop     
+03b7ce2  mov     rcx, qword ptr [rbp + 0x3a8]
+03b7ce9  test    rcx, rcx
+03b7cec  je      0x1803b7cf5 ; rva 0x3b7cf5
+03b7cee  mov     rax, qword ptr [rcx]
+03b7cf1  call    qword ptr [rax + 0x38]
+03b7cf4  nop     
+03b7cf5  mov     rcx, qword ptr [rbp + 0x3a0]
+03b7cfc  test    rcx, rcx
+03b7cff  je      0x1803b7d08 ; rva 0x3b7d08
+03b7d01  mov     rax, qword ptr [rcx]
+03b7d04  call    qword ptr [rax + 0x38]
+03b7d07  nop     
+03b7d08  mov     r9, rsi
+03b7d0b  mov     edx, 8
+03b7d10  mov     r8d, 2
+03b7d16  lea     rcx, [rbp + 0x390]
+03b7d1d  call    0x180528950 ; rva 0x528950
+03b7d22  nop     
+03b7d23  mov     rcx, qword ptr [rbp + 0x388]
+03b7d2a  test    rcx, rcx
+03b7d2d  je      0x1803b7d36 ; rva 0x3b7d36
+03b7d2f  mov     rax, qword ptr [rcx]
+03b7d32  call    qword ptr [rax + 0x38]
+03b7d35  nop     
+03b7d36  mov     rcx, qword ptr [rbp + 0x380]
+03b7d3d  test    rcx, rcx
+03b7d40  je      0x1803b7d49 ; rva 0x3b7d49
+03b7d42  mov     rax, qword ptr [rcx]
+03b7d45  call    qword ptr [rax + 0x38]
+03b7d48  nop     
+03b7d49  mov     rcx, qword ptr [rbp + 0x378]
+03b7d50  test    rcx, rcx
+03b7d53  je      0x1803b7d5c ; rva 0x3b7d5c
+03b7d55  mov     rax, qword ptr [rcx]
+03b7d58  call    qword ptr [rax + 0x38]
+03b7d5b  nop     
+03b7d5c  mov     rcx, qword ptr [rbp + 0x370]
+03b7d63  test    rcx, rcx
+03b7d66  je      0x1803b7d6f ; rva 0x3b7d6f
+03b7d68  mov     rax, qword ptr [rcx]
+03b7d6b  call    qword ptr [rax + 0x38]
+03b7d6e  nop     
+03b7d6f  mov     rcx, qword ptr [rbp + 0x368]
+03b7d76  test    rcx, rcx
+03b7d79  je      0x1803b7d82 ; rva 0x3b7d82
+03b7d7b  mov     rax, qword ptr [rcx]
+03b7d7e  call    qword ptr [rax + 0x38]
+03b7d81  nop     
+03b7d82  mov     rcx, qword ptr [rbp + 0x360]
+03b7d89  test    rcx, rcx
+03b7d8c  je      0x1803b7d95 ; rva 0x3b7d95
+03b7d8e  mov     rax, qword ptr [rcx]
+03b7d91  call    qword ptr [rax + 0x38]
+03b7d94  nop     
+03b7d95  mov     rcx, qword ptr [rbp + 0x358]
+03b7d9c  test    rcx, rcx
+03b7d9f  je      0x1803b7da8 ; rva 0x3b7da8
+03b7da1  mov     rax, qword ptr [rcx]
+03b7da4  call    qword ptr [rax + 0x38]
+03b7da7  nop     
+03b7da8  mov     rcx, qword ptr [rbp + 0x350]
+03b7daf  test    rcx, rcx
+03b7db2  je      0x1803b7dbb ; rva 0x3b7dbb
+03b7db4  mov     rax, qword ptr [rcx]
+03b7db7  call    qword ptr [rax + 0x38]
+03b7dba  nop     
+03b7dbb  mov     rcx, qword ptr [rbp + 0x348]
+03b7dc2  test    rcx, rcx
+03b7dc5  je      0x1803b7dce ; rva 0x3b7dce
+03b7dc7  mov     rax, qword ptr [rcx]
+03b7dca  call    qword ptr [rax + 0x38]
+03b7dcd  nop     
+03b7dce  mov     rcx, qword ptr [rbp + 0x340]
+03b7dd5  test    rcx, rcx
+03b7dd8  je      0x1803b7de1 ; rva 0x3b7de1
+03b7dda  mov     rax, qword ptr [rcx]
+03b7ddd  call    qword ptr [rax + 0x38]
+03b7de0  nop     
+03b7de1  mov     rcx, qword ptr [rbp + 0x338]
+03b7de8  test    rcx, rcx
+03b7deb  je      0x1803b7df4 ; rva 0x3b7df4
+03b7ded  mov     rax, qword ptr [rcx]
+03b7df0  call    qword ptr [rax + 0x38]
+03b7df3  nop     
+03b7df4  mov     rcx, qword ptr [rbp + 0x330]
+03b7dfb  test    rcx, rcx
+03b7dfe  je      0x1803b7e06 ; rva 0x3b7e06
+03b7e00  mov     rax, qword ptr [rcx]
+03b7e03  call    qword ptr [rax + 0x38]
+03b7e06  mov     rbx, qword ptr [rip + 0x3ec5f3]
+03b7e0d  mov     rax, qword ptr [rip + 0x1b4674]
+03b7e14  mov     qword ptr [rbp + 0xb0], rax
+03b7e1b  mov     qword ptr [rbp + 0xb8], r13
+03b7e22  mov     dword ptr [rbp + 0xc0], r13d
+03b7e29  lea     r14, [rip + 0x227910]
+03b7e30  mov     qword ptr [rbp + 0xb0], r14
+03b7e37  lea     rax, [rbp + 0xc8]
+03b7e3e  mov     qword ptr [rbp + 0xb8], rax
+03b7e45  mov     dword ptr [rbp + 0xc0], r13d
+03b7e4c  mov     byte ptr [rbp + 0xc8], 0
+03b7e53  mov     dword ptr [rbp + 0xc0], 0xb
+03b7e5d  lea     r8, [rip + 0x24b834]
+03b7e64  mov     edx, 0x40
+03b7e69  lea     rcx, [rbp + 0xc8]
+03b7e70  call    qword ptr [rip + 0x1b5b22]
+03b7e76  nop     
+03b7e77  mov     r9b, 1
+03b7e7a  lea     r8, [rbp + 0xb0]
+03b7e81  lea     rdx, [rbp - 0x78]
+03b7e85  mov     rcx, rbx
+03b7e88  call    0x1802dde00 ; ?get_texture@rglResource_manager@@QEAA?AV?$rglIntrusive_ptr@
+03b7e8d  mov     dword ptr [rsp + 0x70], 8
+03b7e95  mov     esi, 8
+03b7e9a  and     esi, 0xfffffff7
+03b7e9d  mov     dword ptr [rsp + 0x70], esi
+03b7ea1  or      esi, 4
+03b7ea4  mov     dword ptr [rsp + 0x70], esi
+03b7ea8  mov     rax, qword ptr [rip + 0x1b45d9]
+03b7eaf  mov     qword ptr [rbp + 0xb0], rax
+03b7eb6  mov     rax, qword ptr [rbp - 0x78]
+03b7eba  mov     qword ptr [rsp + 0x60], rax
+03b7ebf  mov     qword ptr [rbp - 0x78], r13
+03b7ec3  mov     rcx, qword ptr [rdi + 0xc0]
+03b7eca  mov     qword ptr [rsp + 0x60], rcx
+03b7ecf  mov     qword ptr [rdi + 0xc0], rax
+03b7ed6  test    rcx, rcx
+03b7ed9  je      0x1803b7ee1 ; rva 0x3b7ee1
+03b7edb  mov     rax, qword ptr [rcx]
+03b7ede  call    qword ptr [rax + 0x38]
+03b7ee1  and     esi, 0xfffffffb
+03b7ee4  mov     dword ptr [rsp + 0x70], esi
+03b7ee8  mov     rcx, qword ptr [rbp - 0x78]
+03b7eec  test    rcx, rcx
+03b7eef  je      0x1803b7ef7 ; rva 0x3b7ef7
+03b7ef1  mov     rax, qword ptr [rcx]
+03b7ef4  call    qword ptr [rax + 0x38]
+03b7ef7  mov     rax, qword ptr [rdi + 0xc0]
+03b7efe  or      dword ptr [rax + 0x2d0], 0x20000000
+03b7f08  mov     rbx, qword ptr [rip + 0x3ec4f1]
+03b7f0f  mov     rax, qword ptr [rip + 0x1b4572]
+03b7f16  mov     qword ptr [rbp + 0xb0], rax
+03b7f1d  mov     qword ptr [rbp + 0xb8], r13
+03b7f24  mov     dword ptr [rbp + 0xc0], r13d
+03b7f2b  mov     qword ptr [rbp + 0xb0], r14
+03b7f32  lea     rax, [rbp + 0xc8]
+03b7f39  mov     qword ptr [rbp + 0xb8], rax
+03b7f40  mov     dword ptr [rbp + 0xc0], r13d
+03b7f47  mov     byte ptr [rbp + 0xc8], 0
+03b7f4e  mov     dword ptr [rbp + 0xc0], 0x13
+03b7f58  lea     r8, [rip + 0x24b721]
+03b7f5f  mov     edx, 0x40
+03b7f64  lea     rcx, [rbp + 0xc8]
+03b7f6b  call    qword ptr [rip + 0x1b5a27]
+03b7f71  nop     
+03b7f72  mov     r9b, 1
+03b7f75  lea     r8, [rbp + 0xb0]
+03b7f7c  lea     rdx, [rbp - 0x78]
+03b7f80  mov     rcx, rbx
+03b7f83  call    0x1802dde00 ; ?get_texture@rglResource_manager@@QEAA?AV?$rglIntrusive_ptr@
+03b7f88  or      esi, 0x20
+03b7f8b  mov     dword ptr [rsp + 0x70], esi
+03b7f8f  and     esi, 0xffffffdf
+03b7f92  mov     dword ptr [rsp + 0x70], esi
+03b7f96  or      esi, 0x10
+03b7f99  mov     dword ptr [rsp + 0x70], esi
+03b7f9d  mov     rax, qword ptr [rip + 0x1b44e4]
+03b7fa4  mov     qword ptr [rbp + 0xb0], rax
+03b7fab  mov     rax, qword ptr [rbp - 0x78]
+03b7faf  mov     qword ptr [rsp + 0x60], rax
+03b7fb4  mov     qword ptr [rbp - 0x78], r13
+03b7fb8  mov     rcx, qword ptr [rdi + 0xd0]
+03b7fbf  mov     qword ptr [rsp + 0x60], rcx
+03b7fc4  mov     qword ptr [rdi + 0xd0], rax
+03b7fcb  test    rcx, rcx
+03b7fce  je      0x1803b7fd6 ; rva 0x3b7fd6
+03b7fd0  mov     rax, qword ptr [rcx]
+03b7fd3  call    qword ptr [rax + 0x38]
+03b7fd6  and     esi, 0xffffffef
+03b7fd9  mov     dword ptr [rsp + 0x70], esi
+03b7fdd  mov     rcx, qword ptr [rbp - 0x78]
+03b7fe1  test    rcx, rcx
+03b7fe4  je      0x1803b7fec ; rva 0x3b7fec
+03b7fe6  mov     rax, qword ptr [rcx]
+03b7fe9  call    qword ptr [rax + 0x38]
+03b7fec  mov     rax, qword ptr [rdi + 0xd0]
+03b7ff3  or      dword ptr [rax + 0x2d0], 0x20000000
+03b7ffd  mov     rcx, qword ptr [rdi + 0xc0]
+03b8004  xorps   xmm0, xmm0
+03b8007  movups  xmmword ptr [rbp + 0x38], xmm0
+03b800b  movups  xmmword ptr [rbp + 0x48], xmm0
+03b800f  mov     qword ptr [rbp + 0x48], r13
+03b8013  lea     rbx, [rip - 0x3afada]
+03b801a  mov     qword ptr [rbp + 0x50], rbx
+03b801e  lea     r9, [rbp + 0x38]
+03b8022  mov     r8d, dword ptr [rdi + 0x648]
+03b8029  xor     edx, edx
+03b802b  call    0x18039e810 ; ?prepare@rglTexture@@QEAAX_NHAEBV?$function@$$A6AX_NPEAX@Z@e
+03b8030  nop     
+03b8031  mov     rax, qword ptr [rbp + 0x48]
+03b8035  test    rax, rax
+03b8038  je      0x1803b8045 ; rva 0x3b8045
+03b803a  xor     r8d, r8d
+03b803d  xor     edx, edx
+03b803f  lea     rcx, [rbp + 0x38]
+03b8043  call    rax
+03b8045  mov     rcx, qword ptr [rdi + 0xd0]
+03b804c  xorps   xmm0, xmm0
+03b804f  movups  xmmword ptr [rbp + 0x38], xmm0
+03b8053  movups  xmmword ptr [rbp + 0x48], xmm0
+03b8057  mov     qword ptr [rbp + 0x48], r13
+03b805b  mov     qword ptr [rbp + 0x50], rbx
+03b805f  lea     r9, [rbp + 0x38]
+03b8063  mov     r8d, dword ptr [rdi + 0x648]
+03b806a  xor     edx, edx
+03b806c  call    0x18039e810 ; ?prepare@rglTexture@@QEAAX_NHAEBV?$function@$$A6AX_NPEAX@Z@e
+03b8071  nop     
+03b8072  mov     rax, qword ptr [rbp + 0x48]
+03b8076  test    rax, rax
+03b8079  je      0x1803b764c ; rva 0x3b764c
+03b807f  xor     r8d, r8d
+03b8082  xor     edx, edx
+03b8084  lea     rcx, [rbp + 0x38]
+03b8088  call    rax
+03b808a  jmp     0x1803b764c ; rva 0x3b764c
+03b808f  mov     rdx, qword ptr [rip + 0x3dbbd2]
+03b8096  lea     rcx, [rip + 0x2423cb]
+03b809d  call    qword ptr [rip + 0x1b48ed]
+03b80a3  lea     rdx, [rbp - 0x70]
+03b80a7  mov     rcx, qword ptr [rsp + 0x78]
+03b80ac  call    0x18017fd90 ; ?create_copy@rglMesh@@QEAA?AV?$rglIntrusive_ptr@VrglMesh@@@@
+03b80b1  nop     
+03b80b2  mov     rdx, qword ptr [rax]
+03b80b5  mov     qword ptr [rbp - 0x20], rdx
+03b80b9  mov     qword ptr [rax], r13
+03b80bc  mov     rcx, qword ptr [rdi + 0x168]
+03b80c3  mov     qword ptr [rbp - 0x20], rcx
+03b80c7  mov     qword ptr [rdi + 0x168], rdx
+03b80ce  test    rcx, rcx
+03b80d1  je      0x1803b80da ; rva 0x3b80da
+03b80d3  mov     rax, qword ptr [rcx]
+03b80d6  call    qword ptr [rax + 0x38]
+03b80d9  nop     
+03b80da  mov     rcx, qword ptr [rbp - 0x70]
+03b80de  test    rcx, rcx
+03b80e1  je      0x1803b80e9 ; rva 0x3b80e9
+03b80e3  mov     rax, qword ptr [rcx]
+03b80e6  call    qword ptr [rax + 0x38]
+03b80e9  and     esi, 0xfffffffe
+03b80ec  mov     dword ptr [rsp + 0x70], esi
+03b80f0  mov     rcx, qword ptr [rsp + 0x78]
+03b80f5  test    rcx, rcx
+03b80f8  je      0x1803b8101 ; rva 0x3b8101
+03b80fa  mov     rax, qword ptr [rcx]
+03b80fd  call    qword ptr [rax + 0x38]
+03b8100  nop     
+03b8101  mov     rax, qword ptr [rip + 0x1b4380]
+03b8108  mov     qword ptr [rbp + 0x150], rax
+03b810f  mov     qword ptr [rbp + 0x70], rax
+03b8113  mov     qword ptr [rbp + 0x78], r13
+03b8117  mov     dword ptr [rbp + 0x80], r13d
+03b811e  mov     qword ptr [rbp + 0x70], r15
+03b8122  lea     rax, [rbp + 0x88]
+03b8129  mov     qword ptr [rbp + 0x78], rax
+03b812d  mov     dword ptr [rbp + 0x80], r13d
+03b8134  mov     byte ptr [rbp + 0x88], 0
+03b813b  mov     dword ptr [rbp + 0x80], 0xb
+03b8145  lea     r8, [rip + 0x24b58c]
+03b814c  mov     edx, 0x20
+03b8151  lea     rcx, [rbp + 0x88]
+03b8158  call    qword ptr [rip + 0x1b583a]
+03b815e  nop     
+03b815f  mov     r9b, 1
+03b8162  lea     r8, [rbp + 0x70]
+03b8166  lea     rdx, [rbp - 0x70]
+03b816a  mov     rcx, qword ptr [rip + 0x3ec28f]
+03b8171  call    0x1802e0910 ; ?get_material@rglResource_manager@@QEAA?AV?$rglIntrusive_ptr
+03b8176  nop     
+03b8177  mov     rcx, qword ptr [rbp - 0x70]
+03b817b  test    rcx, rcx
+03b817e  je      0x1803b8187 ; rva 0x3b8187
+03b8180  mov     rax, qword ptr [rcx]
+03b8183  call    qword ptr [rax + 0x38]
+03b8186  nop     
+03b8187  mov     rax, qword ptr [rip + 0x1b42fa]
+03b818e  mov     qword ptr [rbp + 0x70], rax
+03b8192  mov     rbx, qword ptr [rdi + 0x168]
+03b8199  test    byte ptr [rbx + 0xfd], 0x20
+03b81a0  je      0x1803b81a7 ; rva 0x3b81a7
+03b81a2  mov     rax, rbx
+03b81a5  jmp     0x1803b81b3 ; rva 0x3b81b3
+03b81a7  mov     rcx, qword ptr [rbx + 0x1b0]
+03b81ae  call    0x18001ef50 ; ?get_unique_data_mesh@rglMesh@@QEAAPEAV1@XZ
+03b81b3  cmp     dword ptr [rax + 0x200], 0
+03b81ba  jle     0x1803b81c6 ; rva 0x3b81c6
+03b81bc  mov     dl, 1
+03b81be  mov     rcx, rbx
+03b81c1  call    0x180186c30 ; ?validate_render_buffers@rglMesh@@QEAA_N_N@Z
+03b81c6  mov     rcx, qword ptr [rdi + 0x168]
+03b81cd  movzx   eax, byte ptr [rcx + 0xf9]
+03b81d4  nop     
+03b81d5  test    al, al
+03b81d7  jne     0x1803b81de ; rva 0x3b81de
+03b81d9  call    0x180183200 ; ?initilaize_render_related_members@rglMesh@@QEAAXXZ
+03b81de  mov     dl, 1
+03b81e0  mov     rcx, qword ptr [rdi + 0x168]
+03b81e7  call    0x180186c30 ; ?validate_render_buffers@rglMesh@@QEAA_N_N@Z
+03b81ec  nop     
+03b81ed  mov     rcx, qword ptr [rbp - 0x40]
+03b81f1  test    rcx, rcx
+03b81f4  je      0x1803b81fd ; rva 0x3b81fd
+03b81f6  mov     rax, qword ptr [rcx]
+03b81f9  call    qword ptr [rax + 0x38]
+03b81fc  nop     
+03b81fd  mov     rcx, qword ptr [rbp + 0x28]
+03b8201  jmp     0x1803b823a ; rva 0x3b823a
+03b8203  mov     qword ptr [rbp - 0x70], r13
+03b8207  mov     rcx, qword ptr [rdi + 0xf8]
+03b820e  mov     qword ptr [rbp - 0x70], rcx
+03b8212  mov     qword ptr [rdi + 0xf8], r13
+03b8219  test    rcx, rcx
+03b821c  je      0x1803b8224 ; rva 0x3b8224
+03b821e  mov     rax, qword ptr [rcx]
+03b8221  call    qword ptr [rax + 0x38]
+03b8224  mov     qword ptr [rbp - 0x70], r13
+03b8228  mov     rcx, qword ptr [rdi + 0x168]
+03b822f  mov     qword ptr [rbp - 0x70], rcx
+03b8233  mov     qword ptr [rdi + 0x168], r13
+03b823a  test    rcx, rcx
+03b823d  je      0x1803b8245 ; rva 0x3b8245
+03b823f  mov     rax, qword ptr [rcx]
+03b8242  call    qword ptr [rax + 0x38]
+03b8245  mov     dword ptr [rdi + 0x620], r13d
+03b824c  lea     r14, [rdi + 0x8106c0]
+03b8253  lea     r13, [r14 + 0x80]
+03b825a  cmp     r14, r13
+03b825d  je      0x1803b840e ; rva 0x3b840e
+03b8263  xor     ecx, ecx
+03b8265  mov     r15d, ecx
+03b8268  nop     dword ptr [rax + rax]
+03b8270  mov     rbx, qword ptr [r14]
+03b8273  mov     qword ptr [rbp - 0x20], rbx
+03b8277  test    rbx, rbx
+03b827a  je      0x1803b8287 ; rva 0x3b8287
+03b827c  mov     rax, qword ptr [rbx]
+03b827f  mov     rcx, rbx
+03b8282  call    qword ptr [rax + 0x28]
+03b8285  xor     ecx, ecx
+03b8287  test    rbx, rbx
+03b828a  je      0x1803b83e3 ; rva 0x3b83e3
+03b8290  lea     rax, [rbp + 0x330]
+03b8297  mov     qword ptr [rsp + 0x60], rax
+03b829c  mov     rax, qword ptr [rip + 0x1b41e5]
+03b82a3  mov     qword ptr [rbp + 0x330], rax
+03b82aa  mov     qword ptr [rbp + 0x338], rcx
+03b82b1  mov     dword ptr [rbp + 0x340], ecx
+03b82b7  mov     qword ptr [rbp + 0x330], r12
+03b82be  lea     rax, [rbp + 0x348]
+03b82c5  mov     qword ptr [rbp + 0x338], rax
+03b82cc  mov     dword ptr [rbp + 0x340], ecx
+03b82d2  mov     byte ptr [rbp + 0x348], 0
+03b82d9  mov     dword ptr [rbp + 0x3c8], 6
+03b82e3  mov     qword ptr [rbp + 0x3d8], rbx
+03b82ea  mov     qword ptr [rbp + 0x3e0], 0
+03b82f5  mov     rax, qword ptr [rdi + 0xf8]
+03b82fc  mov     qword ptr [rbp + 0x3d0], rax
+03b8303  mov     qword ptr [rbp + 0x3e8], 0
+03b830e  mov     dword ptr [rbp + 0x3f0], r15d
+03b8315  mov     qword ptr [rbp + 0x3f4], 0
+03b8320  mov     r9b, 3
+03b8323  mov     edx, 0x220
+03b8328  mov     r8d, 8
+03b832e  mov     rcx, qword ptr [rip + 0x1b41c3]
+03b8335  mov     rcx, qword ptr [rcx]
+03b8338  call    qword ptr [rip + 0x1b4172]
+03b833e  lea     rdx, [rbp + 0x330]
+03b8345  mov     rcx, rax
+03b8348  call    0x180017b20 ; ??0rglRender_thread_task@@QEAA@AEAVrglRender_thread_message@
+03b834d  mov     rsi, rax
+03b8350  mov     qword ptr [rbp - 0x18], rax
+03b8354  test    rax, rax
+03b8357  je      0x1803b8366 ; rva 0x3b8366
+03b8359  mov     rcx, qword ptr [rax]
+03b835c  mov     rdx, qword ptr [rcx + 0x28]
+03b8360  mov     rcx, rax
+03b8363  call    rdx
+03b8365  nop     
+03b8366  mov     r12, qword ptr [rip + 0x3ec11b]
+03b836d  lea     rax, [rsp + 0x78]
+03b8372  mov     qword ptr [rbp - 0x10], rax
+03b8376  mov     qword ptr [rsp + 0x78], rsi
+03b837b  test    rsi, rsi
+03b837e  je      0x1803b838a ; rva 0x3b838a
+03b8380  mov     rax, qword ptr [rsi]
+03b8383  mov     rcx, rsi
+03b8386  call    qword ptr [rax + 0x28]
+03b8389  nop     
+03b838a  lea     rdx, [rsp + 0x78]
+03b838f  mov     rcx, r12
+03b8392  call    0x1803a7300 ; ?add_render_thread_task@rglTask_manager@@QEAAXV?$rglIntrusiv
+03b8397  mov     qword ptr [rbp - 0x70], rbx
+03b839b  mov     rax, qword ptr [rbx]
+03b839e  mov     rcx, rbx
+03b83a1  call    qword ptr [rax + 0x28]
+03b83a4  nop     
+03b83a5  mov     rcx, qword ptr [r14]
+03b83a8  mov     qword ptr [rbp - 0x70], rcx
+03b83ac  mov     qword ptr [r14], rbx
+03b83af  test    rcx, rcx
+03b83b2  je      0x1803b83bb ; rva 0x3b83bb
+03b83b4  mov     rax, qword ptr [rcx]
+03b83b7  call    qword ptr [rax + 0x38]
+03b83ba  nop     
+03b83bb  test    rsi, rsi
+03b83be  je      0x1803b83ca ; rva 0x3b83ca
+03b83c0  mov     rax, qword ptr [rsi]
+03b83c3  mov     rcx, rsi
+03b83c6  call    qword ptr [rax + 0x38]
+03b83c9  nop     
+03b83ca  lea     rax, [rbp + 0x330]
+03b83d1  mov     qword ptr [rbp - 8], rax
+03b83d5  mov     rax, qword ptr [rip + 0x1b40ac]
+03b83dc  mov     qword ptr [rbp + 0x330], rax
+03b83e3  add     r15d, 0x40
+03b83e7  add     r14, 8
+03b83eb  test    rbx, rbx
+03b83ee  je      0x1803b83f9 ; rva 0x3b83f9
+03b83f0  mov     rax, qword ptr [rbx]
+03b83f3  mov     rcx, rbx
+03b83f6  call    qword ptr [rax + 0x38]
+03b83f9  cmp     r14, r13
+03b83fc  mov     ecx, 0
+03b8401  lea     r12, [rip + 0x227ea0]
+03b8408  jne     0x1803b8270 ; rva 0x3b8270
+03b840e  mov     rcx, qword ptr [rbp + 0x860]
+03b8415  xor     rcx, rsp
+03b8418  call    0x180528790 ; rva 0x528790
+03b841d  lea     r11, [rsp + 0xa10]
+03b8425  mov     rbx, qword ptr [r11 + 0x38]
+03b8429  mov     rsi, qword ptr [r11 + 0x40]
+03b842d  mov     rdi, qword ptr [r11 + 0x48]
+03b8431  movaps  xmm6, xmmword ptr [r11 - 0x10]
+03b8436  movaps  xmm7, xmmword ptr [r11 - 0x20]
+03b843b  movaps  xmm8, xmmword ptr [r11 - 0x30]
+03b8440  movaps  xmm9, xmmword ptr [r11 - 0x40]
+03b8445  movaps  xmm10, xmmword ptr [r11 - 0x50]
+03b844a  movaps  xmm11, xmmword ptr [r11 - 0x60]
+03b844f  movaps  xmm12, xmmword ptr [r11 - 0x70]
+03b8454  movaps  xmm13, xmmword ptr [r11 - 0x80]
+03b8459  movaps  xmm14, xmmword ptr [r11 - 0x90]
+03b8461  movaps  xmm15, xmmword ptr [r11 - 0xa0]
+03b8469  mov     rsp, r11
+03b846c  pop     r15
+03b846e  pop     r14
+03b8470  pop     r13
+03b8472  pop     r12
+03b8474  pop     rbp
+03b8475  ret     

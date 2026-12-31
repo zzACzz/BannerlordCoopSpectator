@@ -192,7 +192,8 @@ namespace CoopSpectator.Infrastructure
                 "Feed=" + (CoopCampaignMapFeedCodec.TryEncodeBatch(snapshot.Feed, out var feed) ? feed : string.Empty),
                 "MenuPresentation=" + EncodeMenu(snapshot),
                 "MapBarPresentation=" + EncodeMapBar(snapshot),
-                "BattleMarkers=" + EncodeBattleMarkers(snapshot)
+                "BattleMarkers=" + EncodeBattleMarkers(snapshot),
+                "Weather=" + (CoopCampaignMapWeatherCodec.TryEncodeText(snapshot.Revision, snapshot.Weather, out var weather) ? weather : string.Empty)
             };
 
             for (int index = 0; index < conversationOptionCount; index++)
@@ -587,6 +588,10 @@ namespace CoopSpectator.Infrastructure
                 Feed = values.TryGetValue("Feed", out var encodedFeed) &&
                     CoopCampaignMapFeedCodec.TryDecodeBatch(encodedFeed, out var feed)
                     ? feed : Array.Empty<CoopCampaignMapFeedEntry>(),
+                // Optional: unreadable weather never rejects the map publication.
+                Weather = values.TryGetValue("Weather", out var encodedWeather) &&
+                    CoopCampaignMapWeatherCodec.TryDecodeText(encodedWeather, revision, out var weather)
+                    ? weather : null,
                 UpdatedUtc = updatedUtc
             };
             return true;

@@ -233,6 +233,7 @@ namespace CoopSpectator.MissionBehaviors
                 registerer.RegisterBaseHandler<CoopCampaignMapTooltipChunkMessage>(HandleTooltipChunk);
                 registerer.RegisterBaseHandler<CoopCampaignMapMenuChunkMessage>(HandleMenuChunk);
                 registerer.RegisterBaseHandler<CoopCampaignMapBattleMarkerChunkMessage>(HandleBattleMarkersChunk);
+                registerer.RegisterBaseHandler<CoopCampaignMapWeatherChunkMessage>(HandleWeatherChunk);
             }
             else if (GameNetwork.IsServer)
             {
@@ -261,6 +262,7 @@ namespace CoopSpectator.MissionBehaviors
             TickServerConversationTransports();
             TickMenuTransports();
             TickBattleMarkersTransports();
+            TickWeatherTransports();
             if (Mission.CurrentTime < _nextBridgePollAt)
                 return;
 
@@ -368,6 +370,7 @@ namespace CoopSpectator.MissionBehaviors
             _tooltipHostSeenAt = TooltipNow;
             UpdateServerMenu(snapshot.Menu, !sameSession, snapshot.MapBar);
             UpdateServerBattleMarkers(snapshot.BattleMarkers, !sameSession);
+            UpdateServerWeather(snapshot.Weather, !sameSession);
 
             List<CoopCampaignMapPrototypeCatalogEntityState> catalogDelta = null;
             int previousNetworkCatalogRevision = _networkCatalogRevision;
@@ -483,6 +486,7 @@ namespace CoopSpectator.MissionBehaviors
                 SendConversation(networkPeer, _serverConversation);
                 SendMenu(networkPeer);
                 SendBattleMarkers(networkPeer);
+                SendWeather(networkPeer);
             }
         }
 
@@ -491,6 +495,7 @@ namespace CoopSpectator.MissionBehaviors
             FinalizeTooltips();
             ResetServerMenu();
             ResetServerBattleMarkers();
+            ResetServerWeather();
             if (GameNetwork.IsClient)
             {
                 CurrentClientState = null;
@@ -1356,6 +1361,7 @@ namespace CoopSpectator.MissionBehaviors
         {
             ResetClientMenu();
             ResetClientBattleMarkers();
+            ResetClientWeather();
             ClientConversationAssembler.Reset();
             ClientPoseReceiver.Reset();
             CurrentClientConversation = null;
@@ -1720,11 +1726,9 @@ namespace CoopSpectator.MissionBehaviors
             if (count <= 0)
                 return true;
 
-            // Occupant lists plus hover frames can exceed a native single-message budget. Admission
-            // must happen before the header: queue the bounded binary transfer instead.
+            // Admission must happen before the header: queue the bounded binary transfer instead.
             for (int index = 0; index < count; index++)
-                if (!string.IsNullOrEmpty(entities[index]?.SettlementPartyBadges) ||
-                    !string.IsNullOrEmpty(entities[index]?.HoverDecal)) return false;
+                if (CoopCampaignMapPrototypeCatalogDeltaPolicy.RequiresChunkedTransport(entities[index])) return false;
 
             try
             {

@@ -31,7 +31,7 @@ namespace CoopSpectator.DedicatedHelper
                     "EFD5BA17E2873632DCCC21467698B6183B31A3E2613A923D6A96B7D0AC82C5E4", new[] { 300 }),
                 Lateen = ReadRecord(packages, "meshes_shared_3.tpac", "lateen_sail_a", 460,
                     "24EA5D3CC197C652097FCCB3344943BD8DD32254302BAE8EDFC7AF0C62EC8BA1", new[] { 302 }),
-                Boarding = ReadRecord(packages, "meshes_shared_3.tpac", "boarding_bridge_segment_a", 2060,
+                Boarding = ReadRecord(packages, "meshes_shared_2.tpac", "boarding_bridge_segment_a", 2060,
                     "B045C68660B5E9A667F18FC6B17D010CB095CDC1142F6231EE9AB48D0CB64BC8",
                     new[] { 249, 581, 913, 1245, 1572, 1899 })
             };
