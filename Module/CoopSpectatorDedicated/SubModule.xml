@@ -2,7 +2,7 @@
 <Module>
   <Name value="Coop Warhost (Dedicated)" />
   <Id value="CoopSpectatorDedicated" />
-  <Version value="v0.5.0" />
+  <Version value="v0.6.0" />
   <SingleplayerModule value="false" />
   <MultiplayerModule value="false" />
   <DependedModules>

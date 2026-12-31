@@ -127,6 +127,80 @@ separate explicit user approval.
 - Local release documents are authoritative. If an uploaded asset is edited
   manually, synchronize the local file before recreating archives.
 
+## Third-party notice (RULE, 2026-12-31)
+
+Every archive that holds `0Harmony.dll` must hold its MIT license text. The
+source files are `Module/CoopSpectator/THIRD_PARTY_NOTICES.md` and
+`Module/CoopSpectatorDedicated/THIRD_PARTY_NOTICES.md` (Harmony 2.4.2, Andreas
+Pardeike; text copied from the `Lib.Harmony` 2.4.2 package). The script copies
+whole module folders, so the file reaches all four module archives by itself.
+The README of each release has a "Third-Party Software" section. When the
+`Lib.Harmony` version in the two `.csproj` files changes, update both notice
+files. v0.5.0 and earlier shipped Harmony without any notice.
+
+## Bundled game libraries must match the game version (RULE, 2026-12-31)
+
+The module folders bundle copies of the game's own libraries:
+`SandBox.dll` and `TaleWorlds.CampaignSystem.dll` (dedicated module, both `bin`
+folders) and `TaleWorlds.MountAndBlade.Multiplayer.dll` (client module; the
+host archive takes its copy from the dedicated server).
+
+`scripts/Install-CoopVerifiedBuild.ps1` replaces ONLY the five
+`CoopSpectator.dll` copies. After a game update the bundled libraries in
+`Module/*/bin` and in the installed game and server therefore stay at the old
+game version, and `-SkipBuild` packages exactly those. Found on 2026-12-31: the
+game was v1.5.8, the bundled copies were dated 2026-11-12, and every live run
+on v1.5.8 until then had used the old copies.
+
+Before `-SkipBuild` packaging, compare and refresh them:
+
+- `Module/CoopSpectatorDedicated/bin/Win64_Shipping_Server/SandBox.dll` and
+  `TaleWorlds.CampaignSystem.dll` from the dedicated build output (the target
+  `StageDedicatedSandBoxSceneScriptRuntime` copies them from the game);
+- `Module/CoopSpectator/bin/Win64_Shipping_Client/TaleWorlds.MountAndBlade.Multiplayer.dll`
+  from `Modules/Multiplayer/bin/Win64_Shipping_Client` of the game.
+
+Then bring the installed game and server in line with the archives, so the
+pre-release test runs what the release ships.
+
+## v0.6.0 release assets (2026-12-31)
+
+Published on GitHub on the user's word the same day: tag `v0.6.0` on branch
+`feature/war-sails-remaining-battles`, release "Coop Warhost v0.6.0" with the
+same six assets as v0.5.0 (two archives, four documents) and the English
+changelog as its text. `main` was not moved. The Nexus uploads are the user's.
+
+Built from `work/claude-build/v060` (client `D7633B88`, dedicated `F41755C3`),
+suite 26 of 29 (the three environment failures), five check scripts pass.
+Game v1.5.8 build 128017; bundled game libraries refreshed to it.
+
+| Asset under `dist/releases/v0.6.0/` | Files | SHA-256 |
+| --- | --- | --- |
+| `CoopWarhost_v0.6.0_Client.zip` | 34 | `A8D50117B3392704666582F46059A0161520721F579EBD5AE8753BCF4FF03134` |
+| `CoopWarhost_v0.6.0_Host.zip` | 17 | `43E808B4D4A93B9A4A08EBC2575CBC57B812BC5964895156A0F092CCBB609A50` |
+| `Nexus/CoopWarhost_v0.6.0_Client.zip` | 35 | `AC80A443BFEEE03DD774D6BEF661C3A73BAA4703777FF43E806804671FEA9830` |
+| `Nexus/CoopWarhost_v0.6.0_HostLite.zip` | 21 | `E3DBFCBF89021B19C5348FA3B51866EC5560889549AC071285A56555EEB976FD` |
+| `Nexus/CoopWarhost_v0.6.0_Launcher.zip` | 1 | `FB7F41B4CEACDB0C43AA4ABFAEDA487BE72214575F0104DE0D682A2D2B25C331` |
+
+The three Nexus archives were rebuilt once more the same day after the user
+added two items to the changelog (crew morale, tournament battles); the table
+holds the final hashes (the client and HostLite hashes changed, the launcher
+archive came out identical).
+
+Checked independently of the script: versions v0.6.0 in both descriptors, the
+notice in all four module archives, no script or `.pdb` file in the Nexus
+client and HostLite, Nexus entries identical to the GitHub ones.
+
+State on Nexus Mods at that moment: a TEST client archive (v0.5.0 inside, no
+notice) is public as "V0.6.0 Client" and must be replaced by the release one;
+the launcher file is uploaded, quarantined, and a review was requested by
+e-mail. Its `Warhost.cmd` is byte-identical to the one in the release launcher
+archive, so the launcher is NOT uploaded again.
+
+NOT verified in a battle with these exact files when published: the refreshed
+game libraries on the server, the Nexus launcher, the ws48 sea-battle changes.
+The user chose to publish without that run.
+
 ## Preferred commands
 
 Build once and create both GitHub and Nexus assets:
@@ -208,21 +282,109 @@ README_<version>_EN.md
 README_<version>_UA.md
 ```
 
-The Nexus client archive must not contain:
+The Nexus client archive must not contain any script file (the GitHub client
+archive keeps all three of these):
 
 ```text
 Warhost.cmd
+Modules/CoopSpectator/CoopPrepareContentProfile.ps1
 Modules/CoopSpectator/CoopShaderCacheModeSwitch.ps1
 ```
 
-OPEN (2026-12-11): the Nexus rules were written for the old `.bat`. They forbid
-`.ps1` files, but the module now ships `CoopPrepareContentProfile.ps1`, which
-`Warhost.cmd` requires. Nexus archives were NOT built for v0.5.0; decide the
-Nexus layout with the user before running `NexusAssetsOnly` or `ReleaseAssetsOnly`.
+### Nexus launcher
 
-The launcher is distributed separately on Nexus. Removing the shader-cache
-helper does not prevent the mod from loading, but Nexus users do not receive its
-automatic Direct3D 11 shader-cache cleanup behavior.
+Path:
+
+```text
+dist/releases/<version>/Nexus/CoopWarhost_<version>_Launcher.zip
+```
+
+One entry: `Warhost.cmd`, source `Nexus/Warhost.cmd` (NOT the `Warhost.cmd` of
+the repository root). It is uploaded to the mod page as a separate file.
+
+DECISION (2026-12-31, the user): this layout is for Nexus Mods only; GitHub
+releases stay as they are, with `Warhost.cmd` and both `.ps1` helpers.
+
+RULE (2026-12-31, evidence below): Nexus Mods quarantines EVERY upload that
+holds a script file (`.bat`, `.cmd`, `.ps1`), whatever the file does, until a
+moderator releases it by hand. No automatic check can be passed with a launcher
+inside. So:
+
+- the client and HostLite archives hold only XML, DLL and `.md` files and pass
+  on their own;
+- the launcher is its own upload; it is quarantined at once and needs ONE
+  request for a manual review (support@nexusmods.com or a site moderator, with a
+  link to the mod page; do not delete the quarantined file while waiting). A new
+  review is needed only when `Nexus/Warhost.cmd` itself changes;
+- until it is released, the mod description points to the launcher in the GitHub
+  release.
+
+Evidence, read from the mod page on 2026-12-31. Each file has a status icon:
+green "Safe to use" (automatic), blue "Manually verified" (a moderator), red
+"File under quarantine".
+
+| Contents | Uploads | Status |
+| --- | --- | --- |
+| XML + DLL (+ `.md`) only (6 read from their file lists; the four V0.1.2 uploads show no file list) | 10 | green, all 10 |
+| with a `.bat` (V0.1.3, V0.2.1, V0.3.2 Client; `CoopMPRun.bat` alone) | 4 | blue, all 4: released by a moderator |
+| with a `.bat`, `.cmd` or `.ps1`, not reviewed (two `.bat` alone, V0.3.0 Client with a `.ps1`, V0.5.0 Client, V0.6.0 Client) | 5 | red, all 5 |
+
+No upload with a script file ever passed automatically (0 of 9).
+
+CORRECTION: an earlier version of this section said "a plain `.bat` that only
+starts the game passes" and blamed the word PowerShell. That was wrong: those
+uploads carry the blue icon, a moderator released them. The proof was the upload
+of 2026-12-31 (`CoopWarhost V0.6.0 Client`: 27 XML, 3 DLL and the PowerShell-free
+`Warhost.cmd`): VirusTotal showed 0 of 61 engines, no Sigma rule and no
+PowerShell process, and Nexus still quarantined it.
+
+What the PowerShell-free launcher is still for: the GitHub `Warhost.cmd` needs
+two `.ps1` helpers INSIDE `Modules/CoopSpectator`, which put the whole client
+archive into quarantine. `Nexus/Warhost.cmd` needs no helper file, so the client
+archive can be clean and only one small file waits for a moderator. Its
+VirusTotal behaviour report is also clean (the GitHub layout shows one HIGH and
+five MEDIUM Sigma rules, all about PowerShell), which helps the manual review.
+`CreateReleasePackage.ps1` and `CoopBattleStartup.ContractTests` refuse the
+words `powershell`, `pwsh` and `.ps1` in it.
+
+How the Nexus start works without a script helper:
+
+- Host (items 1, 2): identical to the GitHub launcher.
+- Join (items 3, 4): the batch file holds the two module lists itself (same order
+  as `CoopPrepareContentProfile.ps1`; a contract test compares them) and empties
+  the Direct3D 11 shader cache with `rd` before and after the game.
+- Campaign resources: when `Modules/CoopSpectatorMapResources` (or, for War
+  Sails, `Modules/CoopSpectatorNavalCatalog`) is missing, the launcher first
+  starts the game with `COOPSPECTATOR_PREPARE=Base|Naval` and the short list
+  `Native*SandBoxCore*Sandbox*Multiplayer*CoopSpectator`. The mod
+  (`Infrastructure/CoopClientContentPreparation.cs`, first call of the
+  `SubModule` constructor) builds the resource modules with the same
+  `Prepare` methods the script calls, writes `prepared` or `failed|reason` to
+  the file named by `COOPSPECTATOR_LAUNCH_RESULT` and ends the process.
+- Outdated resources (a game update): in an ordinary start of this launcher the
+  mod writes `stale` and ends the process; the launcher runs the preparation
+  start once and starts the game again.
+- Without those two variables (the GitHub start) the mod neither prepares nor
+  ends the process.
+- RULE: a start that ends on purpose must restore `safely_exited = 1` in the
+  engine's `Configs/engine_config.txt` before it ends (the engine writes 0 at
+  start and 1 on a normal exit, and offers safe mode when it finds 0). The mod
+  does this in `CoopClientContentPreparation.MarkSafelyExited`, without a
+  byte-order mark. Found live on 2026-12-31: every test start that was only
+  killed made the next start wait at the safe-mode question.
+
+Differences from the script helper, accepted: no background cleanup of the
+shader cache when the player closes the launcher window during the game (the
+cache is emptied at the next start through the launcher), a cache that cannot be
+emptied gives a warning instead of blocking the start, and a second multiplayer
+client on the same PC is detected by a named marker
+(`Local\CoopWarhostMultiplayerClient`) instead of process command lines.
+
+`scripts/CreateReleasePackage.ps1` builds this layout (`$nexusLauncher`,
+`$nexusClientExclusions`, `$nexusLauncherZip`, `New-SingleFileZipArchive`). It
+was run end to end for v0.6.0 on 2026-12-31 with
+`powershell -NoProfile -ExecutionPolicy Bypass -File scripts/CreateReleasePackage.ps1 -SkipBuild -ReleaseAssetsOnly`
+(Windows PowerShell 5.1; `pwsh` is not installed on this PC and is not needed).
 
 ### Nexus HostLite
 
@@ -255,7 +417,7 @@ of these conditions hold:
    launcher/cache files.
 4. All four release documents are present at the archive root and match their
    local source files by SHA-256.
-5. Nexus archives contain no `.bat`, `.ps1`, or `.pdb` files.
+5. The Nexus client and HostLite archives contain no `.bat`, `.cmd`, `.ps1`, `.vbs`, `.js`, `.exe` or `.pdb` files; the Nexus launcher archive holds exactly `Warhost.cmd`.
 6. Nexus archives contain no unexpected wrapper directory or extra root entry.
 7. Temporary `.partial_*.zip` files are removed after success or failure.
 
