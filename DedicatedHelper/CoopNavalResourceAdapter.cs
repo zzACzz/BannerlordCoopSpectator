@@ -33,6 +33,24 @@ namespace CoopSpectator.DedicatedHelper
                 throw new IOException("Naval client catalog does not match the current official resources.");
         }
 
+        // Read-only: true when the installed client catalog is the mod's own and
+        // matches the current official War Sails resources.
+        internal static bool IsClientCatalogCurrent(string gameRoot)
+        {
+            try
+            {
+                gameRoot = WindowsDirectoryJunction.ResolveDirectory(gameRoot);
+                string target = Path.Combine(gameRoot, "Modules", CoopCampaignContentProfile.NavalClientCatalogId);
+                if (!WindowsDirectoryJunction.Exists(target)) return false;
+                ValidateClientCatalog(gameRoot, target);
+                return true;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
         private static string PrepareCore(string gameRoot, string installationRoot, bool catalogOnly)
         {
             gameRoot = WindowsDirectoryJunction.ResolveDirectory(gameRoot);

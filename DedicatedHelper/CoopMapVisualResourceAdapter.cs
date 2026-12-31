@@ -64,6 +64,23 @@ namespace CoopSpectator.DedicatedHelper
             }
         }
 
+        // Read-only: true when the installed adapter is the mod's own and matches
+        // the current official prefab, so Prepare would change nothing.
+        internal static bool IsCurrent(string gameRoot)
+        {
+            try
+            {
+                gameRoot = WindowsDirectoryJunction.ResolveDirectory(gameRoot);
+                string source = Path.Combine(gameRoot, CoopCampaignContentProfile.MapVisualSourceRelativePath);
+                string target = Path.Combine(gameRoot, "Modules", CoopCampaignContentProfile.MapVisualAdapterId);
+                return WindowsDirectoryJunction.Exists(target) && ValidateOwned(target, source)[2] == Hash(source);
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
         private static void Build(string staged, string source, string sourceHash)
         {
             XmlDocument original = CoopCampaignContentProfile.ReadXml(source);

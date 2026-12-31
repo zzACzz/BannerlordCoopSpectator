@@ -21,6 +21,7 @@ internal static class Program
             ValidateServerScoreboardDependencySourceWiring();
             ValidateLordsHallCampaignPowerHeader();
             ValidateStockLauncherRelaunchArguments();
+            ValidateScriptFreeLauncher();
             ValidateExactReliefUniqueSettlementResolution();
             ValidateExactReliefResolutionIsSideOrderIndependent();
             ValidateExactReliefAttachedPartyMatchesArmyLeader();
@@ -176,6 +177,109 @@ internal static class Program
         Assert(
             !Build("/singleplayer _MODULES_*Native*CoopSpectator", out _) && !Build(string.Empty, out _) && !Build(null, out _),
             "A malformed or empty command line must not restart.");
+    }
+
+    // The Nexus Mods package starts the game with a plain batch file; the mod
+    // prepares the campaign resources itself. The GitHub package keeps its
+    // script helpers and must not change.
+    private static void ValidateScriptFreeLauncher()
+    {
+        string root = FindRepositoryRoot();
+        string nexus = File.ReadAllText(Path.Combine(root, "Nexus", "Warhost.cmd"));
+        string github = File.ReadAllText(Path.Combine(root, "Warhost.cmd"));
+        string helper = File.ReadAllText(Path.Combine(root, "Module", "CoopSpectator", "CoopPrepareContentProfile.ps1"));
+        string submodule = File.ReadAllText(Path.Combine(root, "SubModule.cs"));
+        string preparation = File.ReadAllText(Path.Combine(root, "Infrastructure", "CoopClientContentPreparation.cs"));
+
+        foreach (string forbidden in new[] { "powershell", ".ps1", "pwsh", "wscript", "cscript", "mshta", "certutil", "bitsadmin", "curl", "reg add" })
+            Assert(nexus.IndexOf(forbidden, StringComparison.OrdinalIgnoreCase) < 0,
+                "The Nexus launcher must not use a script helper or a download tool: " + forbidden);
+        Assert(github.Contains("CoopPrepareContentProfile.ps1") && github.Contains("CoopShaderCacheModeSwitch.ps1") &&
+            File.Exists(Path.Combine(root, "Module", "CoopSpectator", "CoopShaderCacheModeSwitch.ps1")),
+            "The GitHub launcher keeps its script helpers.");
+
+        // The module order the script helper writes is the order the batch file must use.
+        Assert(helper.Contains("$modules='_MODULES_*Native*SandBoxCore*Sandbox*Multiplayer*'") &&
+            helper.Contains("if ($mode -eq 'Naval') { $modules+='CoopSpectatorNavalCatalog*' }") &&
+            helper.Contains("$modules+='CoopSpectatorMapResources*'") &&
+            helper.Contains("$modules+='CoopSpectator*'") &&
+            helper.Contains("if ($mode -eq 'Naval') { $modules+='NavalDLC*' }"),
+            "The script helper's module order is the reference for the Nexus launcher; update both together.");
+        Assert(nexus.Contains("set \"JOIN_MODULES=Native*SandBoxCore*Sandbox*Multiplayer*CoopSpectatorMapResources*CoopSpectator\"") &&
+            nexus.Contains("set \"JOIN_MODULES=Native*SandBoxCore*Sandbox*Multiplayer*CoopSpectatorNavalCatalog*CoopSpectatorMapResources*CoopSpectator*NavalDLC\""),
+            "The Nexus launcher joins with the same module order as the script helper, for both content profiles.");
+        Assert(nexus.Contains("set \"PREPARE_ARGUMENTS=/multiplayer _MODULES_*Native*SandBoxCore*Sandbox*Multiplayer*CoopSpectator*_MODULES_\""),
+            "The preparation start loads neither resource module, so the mod may rebuild them.");
+        Assert(nexus.Contains("set \"COOPSPECTATOR_PREPARE=%CONTENT_PROFILE%\"") &&
+            nexus.Contains("CoopWarhost_launch_%RANDOM%_%RANDOM%.txt") &&
+            nexus.Contains("if \"%PREPARED%\"==\"0\" goto prepare") &&
+            nexus.Contains("if \"%RESULT_STATE%\"==\"prepared\" goto play"),
+            "The Nexus launcher asks for one preparation start and plays only after the mod reported success.");
+        Assert(nexus.Contains("What to do: close every running copy of Bannerlord, verify the game files in Steam"),
+            "A failed preparation tells the player what to do.");
+        Assert(CoopClientContentPreparationContract.PrepareVariable == "COOPSPECTATOR_PREPARE" &&
+            CoopClientContentPreparationContract.ResultVariable == "COOPSPECTATOR_LAUNCH_RESULT",
+            "The mod reads the variables the Nexus launcher sets.");
+
+        // Nexus Mods quarantines an upload that holds any script file, so the
+        // launcher travels as its own archive and the client archive has none.
+        string release = File.ReadAllText(Path.Combine(root, "scripts", "CreateReleasePackage.ps1"));
+        Assert(release.Contains("'(?i)\\.(bat|cmd|ps1|vbs|js|exe|pdb)$'") &&
+            release.Contains("New-FilteredZipArchive $githubClientZip $nexusClientTempZip $nexusClientExclusions $documents") &&
+            release.Contains("New-SingleFileZipArchive $nexusLauncher \"Warhost.cmd\" $nexusLauncherTempZip"),
+            "The Nexus client archive holds no script file; the Nexus launcher is a separate archive.");
+
+        int first = submodule.IndexOf("CoopClientContentPreparation.RunBeforeSubmoduleConstruction();", StringComparison.Ordinal);
+        int admission = submodule.IndexOf("CoopNavalClientModuleAdmission.PrepareBeforeSubmoduleConstruction();", StringComparison.Ordinal);
+        Assert(first >= 0 && first < admission,
+            "The resource check runs before the War Sails admission, which throws on outdated resources.");
+        Assert(preparation.Contains("if (!reports) return;") && preparation.Contains("if (!string.IsNullOrEmpty(request))"),
+            "Without the launcher's variables (the GitHub start) the mod neither prepares nor ends the process.");
+
+        Assert(CoopClientContentPreparationContract.TryParseProfile("Base", out bool naval) && !naval &&
+            CoopClientContentPreparationContract.TryParseProfile("Naval", out naval) && naval &&
+            !CoopClientContentPreparationContract.TryParseProfile("naval", out _) &&
+            !CoopClientContentPreparationContract.TryParseProfile(null, out _),
+            "Only the two content profiles of the launcher are accepted.");
+
+        string temp = Path.Combine(Path.GetTempPath(), "warhost-contract");
+        string[] roots = { temp + Path.DirectorySeparatorChar, null, "" };
+        bool Accept(string path) => CoopClientContentPreparationContract.TryAcceptResultPath(path, roots, out _);
+        Assert(Accept(Path.Combine(temp, "CoopWarhost_launch_123_32767.txt")),
+            "A result file of the launcher's own pattern in the temporary folder is accepted.");
+        Assert(!Accept(Path.Combine(temp, "sub", "CoopWarhost_launch_1_2.txt")) &&
+            !Accept(Path.Combine(temp, "..", "CoopWarhost_launch_1_2.txt")) &&
+            !Accept(Path.Combine(temp, "CoopWarhost_launch_1_2.cmd")) &&
+            !Accept(Path.Combine(temp, "CoopWarhost_launch_12.txt")) &&
+            !Accept(Path.Combine(temp, "CoopWarhost_launch_1_2_3.txt")) &&
+            !Accept(Path.Combine(temp, "CoopWarhost_launch_a_2.txt")) &&
+            !Accept(Path.Combine(temp, "SubModule.xml")) &&
+            !Accept("CoopWarhost_launch_1_2.txt") && !Accept(null),
+            "The mod writes its launch result only to a file of the launcher's pattern directly in the temporary folder.");
+
+        Assert(CoopClientContentPreparationContract.FormatResult(CoopClientContentPreparationContract.Prepared, null) == "prepared" &&
+            CoopClientContentPreparationContract.FormatResult(CoopClientContentPreparationContract.Stale, " ") == "stale",
+            "A result without a detail is the state alone.");
+        string failed = CoopClientContentPreparationContract.FormatResult(CoopClientContentPreparationContract.Failed,
+            "Close it & run \"x\" | del %TEMP% > nul ^ <a>!\r\nC:\\Program Files (x86)\\Game");
+        Assert(failed.StartsWith("failed|", StringComparison.Ordinal) && failed.IndexOf('|', 7) < 0 &&
+            failed.IndexOfAny(new[] { '&', '"', '%', '>', '<', '^', '!', '\r', '\n' }) < 0 &&
+            failed.Contains("C:\\Program Files (x86)\\Game"),
+            "The detail the batch file prints holds no character with a meaning for the command interpreter.");
+
+        // The start that ends on purpose must not make the game offer safe mode.
+        string Mark(string text) => CoopClientContentPreparationContract.MarkSafelyExited(text);
+        Assert(Mark("a = 1\r\nsafely_exited = 0\r\nb = 0\r\n") == "a = 1\r\nsafely_exited = 1\r\nb = 0\r\n" &&
+            Mark("safely_exited = 0") == "safely_exited = 1" && Mark("a = 1\nsafely_exited = 0\n") == "a = 1\nsafely_exited = 1\n",
+            "The engine's own mark of a normal exit is restored and nothing else in its configuration changes.");
+        Assert(Mark("a = 1\r\nsafely_exited = 1\r\n") == null && Mark("not_safely_exited = 0\r\n") == null &&
+            Mark("safely_exited = 00\r\n") == null && Mark("safely_exited = 0\r\nsafely_exited = 0\r\n") == null &&
+            Mark("") == null && Mark(null) == null,
+            "An unexpected configuration text is left untouched.");
+        Assert(preparation.IndexOf("MarkSafelyExited();", StringComparison.Ordinal) <
+            preparation.IndexOf("Process.GetCurrentProcess().Kill();", StringComparison.Ordinal) &&
+            preparation.Contains("new UTF8Encoding(false)"),
+            "The mark is restored before the process ends, without a byte-order mark the engine would not expect.");
     }
 
     private static void ValidateLordsHallCampaignPowerHeader()

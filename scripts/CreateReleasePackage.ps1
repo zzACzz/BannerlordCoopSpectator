@@ -27,6 +27,15 @@ $clientModuleSource = Join-Path $repoRoot "Module\CoopSpectator"
 $dedicatedModuleSource = Join-Path $repoRoot "Module\CoopSpectatorDedicated"
 $portableLauncher = Join-Path $repoRoot "run_mp_with_mod_from_game_root.bat"
 $warhostLauncher = Join-Path $repoRoot "Warhost.cmd"
+# Nexus Mods quarantines every upload that holds a script file (.bat, .cmd,
+# .ps1), whatever it does, until a moderator releases it by hand. So the Nexus
+# client archive holds no launcher and no .ps1 helper, and the Nexus launcher,
+# which needs neither helper, is a separate upload of its own.
+$nexusLauncher = Join-Path $repoRoot "Nexus\Warhost.cmd"
+$nexusClientExclusions = @(
+    "Warhost.cmd",
+    "Modules/CoopSpectator/CoopPrepareContentProfile.ps1",
+    "Modules/CoopSpectator/CoopShaderCacheModeSwitch.ps1")
 $clientReadmeTemplate = Join-Path $distRoot "README_CLIENT_PACKAGE.txt"
 $releaseReadmeEnTemplate = Join-Path $distRoot "README_RELEASE_EN.md"
 $releaseReadmeUaTemplate = Join-Path $distRoot "README_RELEASE_UA.md"
@@ -60,6 +69,8 @@ $nexusClientZip = Join-Path $nexusAssetsDir ($releaseTag + "_Client.zip")
 $nexusHostZip = Join-Path $nexusAssetsDir ($releaseTag + "_HostLite.zip")
 $nexusClientTempZip = Join-Path $nexusAssetsDir (".partial_{0}_Client.zip" -f $releaseTag)
 $nexusHostTempZip = Join-Path $nexusAssetsDir (".partial_{0}_HostLite.zip" -f $releaseTag)
+$nexusLauncherZip = Join-Path $nexusAssetsDir ($releaseTag + "_Launcher.zip")
+$nexusLauncherTempZip = Join-Path $nexusAssetsDir (".partial_{0}_Launcher.zip" -f $releaseTag)
 
 function Reset-Path([string]$targetPath)
 {
@@ -533,12 +544,38 @@ function Assert-ZipPayloadMatches(
     }
 }
 
-function Validate-NexusReleasePayload([string]$clientZip, [string]$hostZip)
+function New-SingleFileZipArchive([string]$sourcePath, [string]$entryName, [string]$destinationZip)
+{
+    Assert-PathExists $sourcePath "file for a single-file ZIP archive"
+    if (Test-Path $destinationZip)
+    {
+        throw "Refusing to overwrite ZIP archive while creating it: $destinationZip"
+    }
+
+    $destinationArchive = [System.IO.Compression.ZipFile]::Open(
+        $destinationZip,
+        [System.IO.Compression.ZipArchiveMode]::Create)
+    try
+    {
+        [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile(
+            $destinationArchive,
+            $sourcePath,
+            $entryName,
+            [System.IO.Compression.CompressionLevel]::Optimal)
+    }
+    finally
+    {
+        $destinationArchive.Dispose()
+    }
+}
+
+function Validate-NexusReleasePayload([string]$clientZip, [string]$hostZip, [string]$launcherZip)
 {
     Assert-PathExists $githubClientZip "GitHub client package used as Nexus source"
     Assert-PathExists $githubHostZip "GitHub host package used as Nexus source"
     Assert-PathExists $clientZip "Nexus client package"
     Assert-PathExists $hostZip "Nexus HostLite package"
+    Assert-PathExists $launcherZip "Nexus launcher package"
 
     $documents = @(
         [pscustomobject]@{ EntryName = (Split-Path $releaseChangelogEnTemplate -Leaf); SourcePath = $releaseChangelogEnTemplate },
@@ -551,10 +588,28 @@ function Validate-NexusReleasePayload([string]$clientZip, [string]$hostZip)
         Assert-PathExists $document.SourcePath "Nexus package document"
     }
 
+    Assert-PathExists $nexusLauncher "Nexus launcher"
+    if ((Get-Content -LiteralPath $nexusLauncher -Raw) -match '(?i)powershell|pwsh|\.ps1')
+    {
+        throw "Nexus payload validation failed. The Nexus launcher must not call a script helper: $nexusLauncher"
+    }
+
+    $launcherMap = Get-ZipFileMap $launcherZip
+    $launcherHash = (Get-FileHash -LiteralPath $nexusLauncher -Algorithm SHA256).Hash
+    if ($launcherMap.Count -ne 1 -or
+        -not $launcherMap.ContainsKey("Warhost.cmd") -or
+        -not [string]::Equals(
+            $launcherHash,
+            $launcherMap["Warhost.cmd"].Sha256,
+            [System.StringComparison]::OrdinalIgnoreCase))
+    {
+        throw "Nexus payload validation failed. The launcher package must hold exactly Warhost.cmd from $nexusLauncher."
+    }
+
+    $clientDocuments = @($documents)
     $documentEntries = @($documents | ForEach-Object { $_.EntryName })
-    $clientExclusions = @(
-        "Warhost.cmd",
-        "Modules/CoopSpectator/CoopShaderCacheModeSwitch.ps1")
+    $clientDocumentEntries = @($clientDocuments | ForEach-Object { $_.EntryName })
+    $clientExclusions = $nexusClientExclusions
     $hostExclusions = @()
 
     $githubClientMap = Get-ZipFileMap $githubClientZip
@@ -562,7 +617,7 @@ function Validate-NexusReleasePayload([string]$clientZip, [string]$hostZip)
     $clientMap = Get-ZipFileMap $clientZip
     $hostMap = Get-ZipFileMap $hostZip
 
-    Assert-ZipPayloadMatches $githubClientMap $clientMap $clientExclusions $documentEntries "Nexus client"
+    Assert-ZipPayloadMatches $githubClientMap $clientMap $clientExclusions $clientDocumentEntries "Nexus client"
     Assert-ZipPayloadMatches $githubHostMap $hostMap $hostExclusions $documentEntries "Nexus HostLite"
 
     $payloads = @(
@@ -571,6 +626,7 @@ function Validate-NexusReleasePayload([string]$clientZip, [string]$hostZip)
             Map = $clientMap
             SourceMap = $githubClientMap
             Exclusions = $clientExclusions
+            Documents = $clientDocuments
             ModulePrefix = "Modules/CoopSpectator/"
         },
         [pscustomobject]@{
@@ -578,18 +634,20 @@ function Validate-NexusReleasePayload([string]$clientZip, [string]$hostZip)
             Map = $hostMap
             SourceMap = $githubHostMap
             Exclusions = $hostExclusions
+            Documents = $documents
             ModulePrefix = "Modules/CoopSpectatorDedicated/"
         })
 
     foreach ($payload in $payloads)
     {
-        $expectedCount = $payload.SourceMap.Count - $payload.Exclusions.Count + $documentEntries.Count
+        $payloadDocumentEntries = @($payload.Documents | ForEach-Object { $_.EntryName })
+        $expectedCount = $payload.SourceMap.Count - $payload.Exclusions.Count + $payloadDocumentEntries.Count
         if ($payload.Map.Count -ne $expectedCount)
         {
             throw "Nexus payload validation failed for $($payload.Label). Expected $expectedCount files, found $($payload.Map.Count)."
         }
 
-        foreach ($document in $documents)
+        foreach ($document in $payload.Documents)
         {
             if (-not $payload.Map.ContainsKey($document.EntryName))
             {
@@ -608,7 +666,7 @@ function Validate-NexusReleasePayload([string]$clientZip, [string]$hostZip)
 
         $forbiddenEntries = @(
             $payload.Map.Keys |
-                Where-Object { $_ -match '(?i)\.(bat|ps1|pdb)$' })
+                Where-Object { $_ -match '(?i)\.(bat|cmd|ps1|vbs|js|exe|pdb)$' })
         if ($forbiddenEntries.Count -ne 0)
         {
             throw "Nexus payload validation failed for $($payload.Label). Forbidden files: $($forbiddenEntries -join ', ')"
@@ -617,7 +675,7 @@ function Validate-NexusReleasePayload([string]$clientZip, [string]$hostZip)
         $unexpectedEntries = @(
             $payload.Map.Keys |
                 Where-Object {
-                    $_ -notin $documentEntries -and
+                    $_ -notin $payloadDocumentEntries -and
                     -not $_.StartsWith(
                         $payload.ModulePrefix,
                         [System.StringComparison]::Ordinal)
@@ -691,29 +749,36 @@ function Create-NexusReleaseAssets
 
     Reset-Path $nexusClientTempZip
     Reset-Path $nexusHostTempZip
+    Reset-Path $nexusLauncherTempZip
     Reset-Path $nexusClientZip
     Reset-Path $nexusHostZip
+    Reset-Path $nexusLauncherZip
 
     try
     {
-        New-FilteredZipArchive $githubClientZip $nexusClientTempZip @(
-            "Warhost.cmd",
-            "Modules/CoopSpectator/CoopShaderCacheModeSwitch.ps1") $documents
+        Assert-PathExists $nexusLauncher "Nexus launcher"
+        New-FilteredZipArchive $githubClientZip $nexusClientTempZip $nexusClientExclusions $documents
         New-FilteredZipArchive $githubHostZip $nexusHostTempZip @() $documents
+        New-SingleFileZipArchive $nexusLauncher "Warhost.cmd" $nexusLauncherTempZip
 
-        Validate-NexusReleasePayload $nexusClientTempZip $nexusHostTempZip
+        Validate-NexusReleasePayload $nexusClientTempZip $nexusHostTempZip $nexusLauncherTempZip
 
         Move-Item -LiteralPath $nexusClientTempZip -Destination $nexusClientZip
         Move-Item -LiteralPath $nexusHostTempZip -Destination $nexusHostZip
+        Move-Item -LiteralPath $nexusLauncherTempZip -Destination $nexusLauncherZip
     }
     finally
     {
         Reset-Path $nexusClientTempZip
         Reset-Path $nexusHostTempZip
+        Reset-Path $nexusLauncherTempZip
     }
 
     Write-Host ("Created Nexus client package: {0}" -f $nexusClientZip)
     Write-Host ("Created Nexus HostLite package: {0}" -f $nexusHostZip)
+    Write-Host ("Created Nexus launcher package (a script file: Nexus quarantines it until a moderator verifies it): {0}" -f $nexusLauncherZip)
+    Write-Host ("Nexus launcher SHA256: {0}" -f (
+        Get-FileHash -LiteralPath $nexusLauncherZip -Algorithm SHA256).Hash)
     Write-Host ("Nexus client SHA256: {0}" -f (
         Get-FileHash -LiteralPath $nexusClientZip -Algorithm SHA256).Hash)
     Write-Host ("Nexus HostLite SHA256: {0}" -f (

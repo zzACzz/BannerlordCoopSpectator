@@ -58,6 +58,9 @@ namespace CoopSpectator // Ð’Ð¸ÐºÐ¾Ñ€Ð¸ÑÑ‚Ð¾Ð²ÑƒÑ”�
 
         public SubModule()
         {
+            // The start without a script helper: prepare the campaign resources
+            // here, or ask its launcher to, before anything reads them.
+            CoopClientContentPreparation.RunBeforeSubmoduleConstruction();
             CoopNavalClientModuleAdmission.PrepareBeforeSubmoduleConstruction();
             // A player who is not the host: the emptied War Sails submodule list
             // loads none of its battle code, so bring that part in here, before
